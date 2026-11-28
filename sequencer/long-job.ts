@@ -44,22 +44,22 @@ export function awaited(db: Db, root: string, plan: number, now: Date): boolean 
 }
 
 /** Starts a fetcher or measurer reply's `**Run:**` command detached, writing to `folder` when given, else the reply's `**Output:**` folder. */
-export function launched(db: Db, root: string, plan: PlanRow, reply: string, folder?: string): Outcome {
+export function launched(db: Db, root: string, plan: PlanRow, reply: string, folder?: string, cwd = srcDir(root, plan.id)): Outcome {
   const [command = '', named] = [RUN, OUTPUT].map((line) => line.exec(reply)?.[1]?.trim())
   const out = folder ?? (named === undefined ? null : work(named))
   if (out === null) return { outcome: 'refuse', spans: ['research.long_job'], note: '**Run:** needs an **Output:** folder under ~/cf_work/' }
   mkdirSync(out, { recursive: true })
-  detach(db, root, plan, command, out)
+  detach(db, root, plan, command, out, cwd)
   return { outcome: 'pass', held: true, spans: [], note: `long job started: ${command}` }
 }
 
 /** `job.exit` is renamed into place, so a tick never reads it half written. */
-function detach(db: Db, root: string, plan: PlanRow, command: string, out: string): void {
+function detach(db: Db, root: string, plan: PlanRow, command: string, out: string, cwd: string): void {
   const log = join(out, 'job.log')
   rmSync(join(out, 'job.exit'), { force: true })
   const fd = openSync(log, 'w')
   const child = spawn('/bin/sh', ['-c', '(eval "$1"); echo $? > "$2.part"; mv "$2.part" "$2"', 'sh', command, join(out, 'job.exit')],
-    { cwd: srcDir(root, plan.id), detached: true, stdio: ['ignore', fd, fd], env: credential().env })
+    { cwd, detached: true, stdio: ['ignore', fd, fd], env: credential().env })
   child.unref()
   closeSync(fd)
   put(root, plan.id, 'job.json', JSON.stringify({ command, out, pid: child.pid, at: new Date().toISOString(), ask: askDigest(root, plan.id) }))

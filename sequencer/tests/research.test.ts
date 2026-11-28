@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -13,6 +13,7 @@ import { fingerprint, refusalsOf, refused, WHY } from '../../store/refusals.ts'
 import { check, gather, question, record, sourced } from '../../templates/research.ts'
 import { hold } from '../hold.ts'
 import { tick } from '../index.ts'
+import { longJobs } from '../long-job.ts'
 import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
 import { output } from '../output.ts'
@@ -815,6 +816,53 @@ test('fuzz-rig: a clone npm ci cannot install is refused', async () => {
   expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry('x')), () => undefined)))
     .toEqual({ outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: npm ci exited 1` })
   expect(ran(w)).toEqual([])
+})
+
+const PWD = '**Run:** pwd -P\n'
+
+test('fuzz-rig: a long job runs in its clone, kept on re-gather', async () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  const sha = fuzzRig(w)
+  headed(w)
+  question(w.root, plan(w.db, 1))
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(`${PWD}**Output:** ~/cf_work/measure/1/out/\n`, () => undefined, '')))
+    .toMatchObject({ outcome: 'pass', held: true })
+  expect(JSON.parse(maybe(w.root, 1, 'job.json') ?? '')).toMatchObject({ out: join(clone, 'out') })
+  const log = join(clone, 'out/job.log')
+  await vi.waitFor(() => { expect(existsSync(join(clone, 'out/job.exit'))).toBe(true) })
+  expect(readFileSync(log, 'utf8')).toBe(`${realpathSync(clone)}\n`)
+  longJobs(w.db, w.root, new Date())
+  const cites = `  - run:\n      command: pwd -P\n      commit: ${sha}\n      quote: ${realpathSync(clone)}\n      claim: The job ran in the clone\n`
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(cites), () => undefined, '')))
+    .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
+  expect(existsSync(log)).toBe(true)
+  expect(headSha(clone)).toBe(sha)
+  expect(JSON.parse(maybe(w.root, 1, 'runs.json') ?? '')).toEqual([{ command: 'pwd -P', output: `${realpathSync(clone)}\n` }])
+})
+
+test("a non-fuzz-rig measurer's long job runs in srcDir", async () => {
+  const dir = home()
+  const w = researching(MEASURE)
+  headed(w)
+  question(w.root, plan(w.db, 1))
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(`${PWD}**Output:** ~/cf_work/job/\n`, () => undefined, '')))
+    .toMatchObject({ outcome: 'pass', held: true })
+  await vi.waitFor(() => { expect(existsSync(join(dir, 'cf_work/job/job.exit'))).toBe(true) })
+  expect(readFileSync(join(dir, 'cf_work/job/job.log'), 'utf8')).toBe(`${realpathSync(srcDir(w.root, 1))}\n`)
+  expect(existsSync(join(dir, 'cf_work/measure/1'))).toBe(false)
+})
+
+test('fuzz-rig: a Run reply with no Output folder starts no job', async () => {
+  home()
+  const w = researching(RIGGED)
+  fuzzRig(w)
+  headed(w)
+  question(w.root, plan(w.db, 1))
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(PWD, () => undefined, '')))
+    .toEqual({ outcome: 'refuse', spans: ['research.long_job'], note: '**Run:** needs an **Output:** folder under ~/cf_work/' })
+  expect(eventsOf(w.db, 1, 'long_job')).toEqual([])
+  expect(maybe(w.root, 1, 'job.json')).toBeNull()
 })
 
 const SCORED = 'fuzz-bench/suites/fizz/euler-earn-m01'

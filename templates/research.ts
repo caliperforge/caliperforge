@@ -207,7 +207,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const measure = measured || ownMeasure(ask)
   const runs = fetch || (!measure && out !== undefined) ? 'fetcher' : measure || job !== null ? 'measurer' : null
   const clone = runs === 'measurer' ? rig(ask, plan.id) : null
-  if (clone !== null) {
+  if (clone !== null && job === null) {
     const why = rigged(root, clone)
     if (why !== null) return { outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: ${why}` }
   }
@@ -223,7 +223,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   rmSync(draft, { force: true })
   const fired = await ran(db, root, plan, seat, fires, input, false, true, out, clone ?? undefined)
   if (fired.ended !== 'completed') return { outcome: 'refuse', spans: [fired.stop_reason ?? 'seat.exit'], note: `${seat.runs} ${fired.ended}` }
-  if (runs !== null && RUN.test(fired.text)) return launched(db, root, plan, fired.text, runs === 'measurer' ? out : undefined)
+  if (runs !== null && RUN.test(fired.text)) return launched(db, root, plan, fired.text, runs === 'measurer' ? out : undefined, clone ?? undefined)
   const needs = NEEDS.exec(fired.text)?.[1]
   if ((runs === null && needs === 'needs_run') || (runs === 'measurer' && out !== undefined && needs === 'needs_build')) return gathering(db, root, plan, step, provider, read, true, runs !== null)
   if (runs !== null && needs === 'needs_build') {

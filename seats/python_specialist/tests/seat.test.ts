@@ -38,11 +38,12 @@ test('D1: the prompt names pytest for a tree with no project', () => {
 test('D2: the prompt names the submodule commands', () => {
   const prompt = seat(join(import.meta.dirname, '../../..'), 'python_specialist').prompt.replace(/\s+/g, ' ')
   for (const words of [
-    'git submodule add <url> lib/<name>',
-    'git -C lib/<name> checkout <sha>',
-    'only when the brief lists `.gitmodules`',
+    '`git submodule add <url> <path>`',
+    '`git -C <path> checkout <sha>`',
+    'only when the brief lists `.gitmodules` and `<path>`',
   ])
     expect(prompt).toContain(words)
+  expect(prompt).not.toContain('lib/<name>')
 })
 
 test('the prompt names no pay-kit or Solana rule', () => {

@@ -140,6 +140,12 @@
   column: at
   where: "kind = 'fetcher.websearch'"
   gap: 14d
+- name: measurer_fuzzrig
+  table: events
+  column: at
+  where: "kind = 'gather' AND outcome = 'refuse' AND message LIKE 'fuzz-rig clone at %'"
+  gap: 14d
+  expected: 0
 - name: brief_writer
   table: runs
   column: at

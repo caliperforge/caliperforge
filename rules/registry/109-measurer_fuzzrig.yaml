@@ -1,0 +1,6 @@
+- name: measurer_fuzzrig
+  table: events
+  column: at
+  where: "kind = 'gather' AND outcome = 'refuse' AND message LIKE 'fuzz-rig clone at %'"
+  gap: 14d
+  expected: 0

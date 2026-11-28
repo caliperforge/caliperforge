@@ -25,6 +25,7 @@ import { transcripts } from '../store/runs.ts'
 import { byRun, outputs, pending } from '../store/transcript.ts'
 import { labelled, measured as ownMeasure, said, unasked } from './asked.ts'
 import { DEFAULT_BUILDER, type Step } from './pr-path.ts'
+import { rig, rigged } from './rig.ts'
 import { planted } from './rooted.ts'
 import { verified, type Ran } from './verified.ts'
 
@@ -117,7 +118,7 @@ export function sourced(db: Db, root: string, plan: PlanRow, reply: string, read
 }
 
 function against(root: string, plan: PlanRow, answer: string, sources: Source[], stated?: (answer: string) => void): Promise<Outcome> {
-  return verified(askOf(root, plan), answer, sources, JSON.parse(maybe(root, plan.id, 'runs.json') ?? '[]') as Ran[], () => headSha(srcDir(root, plan.id)), stated)
+  return verified(askOf(root, plan), answer, sources, JSON.parse(maybe(root, plan.id, 'runs.json') ?? '[]') as Ran[], () => headSha(rig(askOf(root, plan), plan.id) ?? srcDir(root, plan.id)), stated)
 }
 
 export function check(db: Db, root: string, plan: PlanRow): Promise<Outcome> {
@@ -205,17 +206,22 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const job = exited(db, root, plan)
   const measure = measured || ownMeasure(ask)
   const runs = fetch || (!measure && out !== undefined) ? 'fetcher' : measure || job !== null ? 'measurer' : null
+  const clone = runs === 'measurer' ? rig(ask, plan.id) : null
+  if (clone !== null) {
+    const why = rigged(root, clone)
+    if (why !== null) return { outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: ${why}` }
+  }
   const seat = runs === null ? step : { ...step, seat: runs, runs }
   if (out !== undefined) mkdirSync(out, { recursive: true })
   const last = maybe(root, plan.id, 'answer.md')
   const input = `# Ask\n\n${askOf(root, plan)}\n\n# question.json\n\n${get(root, plan.id, 'question.json')}${
     maybe(root, plan.id, 'refusal.md')?.replace(/^/, '\n\n# Refused — fix what this names\n\n') ?? ''}${last === null ? '' : `\n\n# Your last answer — repair what the ask and the refusal name, keep the rest\n\n${
-    last}\n\n# Its sources, [source:n] counting from 1\n\n${get(root, plan.id, 'sources.json')}`}${runs === null ? '' : `\n\n# HEAD\n\n${headSha(srcDir(root, plan.id))}`}${
+    last}\n\n# Its sources, [source:n] counting from 1\n\n${get(root, plan.id, 'sources.json')}`}${runs === null ? '' : `\n\n# HEAD\n\n${headSha(clone ?? srcDir(root, plan.id))}`}${
     out === undefined ? '' : `\n\n# Output\n\n${out}`}${job ?? ''}${runs === null ? BEFORE : ''}`
   const fires: Provider = runs === null ? { ...provider, fire: (packet) => provider.fire({ ...packet, idle: Number.POSITIVE_INFINITY }) } : provider
   const draft = join(srcDir(root, plan.id), '.cf/draft.md')
   rmSync(draft, { force: true })
-  const fired = await ran(db, root, plan, seat, fires, input, false, true, out)
+  const fired = await ran(db, root, plan, seat, fires, input, false, true, out, clone ?? undefined)
   if (fired.ended !== 'completed') return { outcome: 'refuse', spans: [fired.stop_reason ?? 'seat.exit'], note: `${seat.runs} ${fired.ended}` }
   if (runs !== null && RUN.test(fired.text)) return launched(db, root, plan, fired.text, runs === 'measurer' ? out : undefined)
   const needs = NEEDS.exec(fired.text)?.[1]

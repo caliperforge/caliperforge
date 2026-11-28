@@ -115,7 +115,7 @@ test('tickPathHasSolanaRelease', async () => {
   const solana = join(home, '.local/share/solana/install/active_release/bin')
   const path = (): string[] => (readFileSync(log, 'utf8').trimEnd().split('\n').at(-1) ?? '').split(':')
   await expect.poll(path, { timeout: 5000 }).toContain(solana)
-  expect(path()).toEqual(expect.arrayContaining([join(home, '.cargo/bin'), join(home, '.foundry/bin')]))
+  expect(path()).toEqual(expect.arrayContaining([join(home, '.cargo/bin'), join(home, '.foundry/bin'), join(home, '.avm/bin')]))
   const cf = path().findIndex((p) => p.endsWith('/.cf/bin'))
   expect(cf).toBeGreaterThanOrEqual(0)
   expect(cf).toBeLessThan(path().indexOf(solana))

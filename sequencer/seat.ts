@@ -255,14 +255,15 @@ function askOf(root: string, plan: number): string {
 }
 
 export async function ran(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider,
-  issue: string, ours: boolean, checkout = true, out?: string): Promise<Fired> {
+  issue: string, ours: boolean, checkout = true, out?: string, cwd?: string): Promise<Fired> {
   load(db, root)
   const { manifest, prompt, hash } = seat(root, step.runs, step.mode)
-  const src = srcDir(root, plan.id)
+  const src = cwd ?? srcDir(root, plan.id)
   const spec = languageOfSeat(step.runs) === null ? tight(root) : `${tight(root)}\n\n${discipline(root)}`
   const fence = fenceFor(db, plan.id, manifest.write_paths)
   const built = packet(manifest, prompt + noteSection(db, root, plan, step), spec, issue, src,
-    transcriptOf(root, plan.id, step.step), ours, out === undefined ? fence : step.runs === 'measurer' ? [...fence, out] : [out])
+    transcriptOf(root, plan.id, step.step), ours,
+    cwd !== undefined ? [cwd] : out === undefined ? fence : step.runs === 'measurer' ? [...fence, out] : [out])
   const staffing = staffedOn(db, root, plan, step.step)
   const fired = await provider.fire(checkout ? {
     ...built,

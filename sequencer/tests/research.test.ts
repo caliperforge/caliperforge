@@ -749,19 +749,72 @@ const headed = (w: World): string => {
   return headSha(src)
 }
 
+const home = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), 'cf-home-'))
+  vi.stubEnv('HOME', dir)
+  return dir
+}
+
 test('measure D1: a Measure line fires measurer with HEAD', async () => {
+  const dir = home()
   const w = researching(MEASURE)
   const head = headed(w)
   question(w.root, plan(w.db, 1))
-  let prompt = ''
-  let idle: number | undefined
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => { prompt = p.prompt; idle = p.idle })))
+  const seen: Packet[] = []
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p))))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
-  expect(prompt).toContain(`# HEAD\n\n${head}`)
-  expect(idle).toBeUndefined()
+  const [packet] = seen
+  expect(packet?.prompt).toContain(`# HEAD\n\n${head}`)
+  expect(packet?.idle).toBeUndefined()
+  expect(packet?.cwd).toBe(srcDir(w.root, 1))
+  expect(packet?.env).toBeUndefined()
+  expect(existsSync(join(dir, 'cf_work/measure/1'))).toBe(false)
   expect(ran(w)).toEqual(['measurer'])
   expect(JSON.parse(maybe(w.root, 1, 'runs.json') ?? '')).toEqual([{ command: RUN, output: 'cold start:\n  41 ms' }])
   expect(existsSync(join(srcDir(w.root, 1), '.cf/measure/suite'))).toBe(false)
+})
+
+const RIGGED = `${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`
+
+const LOCK = { name: 'fuzz-rig', version: '0.0.0', lockfileVersion: 3, requires: true, packages: { '': { name: 'fuzz-rig', version: '0.0.0' } } }
+
+/** `remotes/caliperforge/fuzz-rig` on `main`, with a lockfile when `locked`; its sha. */
+const fuzzRig = (w: World, locked = true): string => {
+  const dir = join(w.root, 'remotes/caliperforge/fuzz-rig')
+  mkdirSync(dir, { recursive: true })
+  git(dir, ['init', '-q', '-b', 'main'])
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fuzz-rig', version: '0.0.0' }))
+  if (locked) writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(LOCK))
+  git(dir, ['add', '.'])
+  return committed(dir)
+}
+
+test('fuzz-rig: the measurer runs in a fresh clone of main', async () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  const sha = fuzzRig(w)
+  headed(w)
+  question(w.root, plan(w.db, 1))
+  const seen: Packet[] = []
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(sha)), (p) => seen.push(p))))
+    .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
+  const [packet] = seen
+  expect(packet?.cwd).toBe(clone)
+  expect(headSha(clone)).toBe(sha)
+  expect(packet?.prompt).toContain(`# HEAD\n\n${sha}`)
+  expect(packet?.refuse('src/x.ts')).toBeNull()
+  for (const path of [join(srcDir(w.root, 1), 'x.ts'), join(clone, '../2/x.ts')]) expect(packet?.refuse(path)).toMatchObject({ origin_ref: 'seat.write_paths' })
+  expect(await check(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass' })
+})
+
+test('fuzz-rig: a clone npm ci cannot install is refused', async () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  fuzzRig(w, false)
+  question(w.root, plan(w.db, 1))
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry('x')), () => undefined)))
+    .toEqual({ outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: npm ci exited 1` })
+  expect(ran(w)).toEqual([])
 })
 
 const SCORED = 'fuzz-bench/suites/fizz/euler-earn-m01'
@@ -888,12 +941,6 @@ test.each([ASK, `${ASK}\n## Parent ticket\n\n**Measure:** time the cold start\n`
   expect(ran(w)).toEqual(['researcher'])
   expect(maybe(w.root, 1, 'runs.json')).toBeNull()
 })
-
-const home = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'cf-home-'))
-  vi.stubEnv('HOME', dir)
-  return dir
-}
 
 test('fetch D1: a Measure line with Output fires measurer', async () => {
   const out = join(home(), 'cf_work/rubin-post')

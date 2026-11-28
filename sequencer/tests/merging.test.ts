@@ -144,7 +144,7 @@ async function reseeded(hello: boolean): Promise<World> {
   return w
 }
 
-test('D3 D4 a seed-only conflict is refilled, not re-cut', async () => {
+test('a seed-only conflict is refilled, not re-cut', async () => {
   const w = await reseeded(false)
   const src = srcDir(w.root, ID)
 
@@ -161,7 +161,7 @@ test('D3 D4 a seed-only conflict is refilled, not re-cut', async () => {
   expect((await ruleHashes.run(src)).map((f) => f.message)).toContain('row hash is stale')
 })
 
-test('D5 a seed and .ts conflict still refuses and re-cuts', async () => {
+test('a seed and .ts conflict still refuses and re-cuts', async () => {
   const w = await reseeded(true)
 
   const refused = (await tick(w.db, w.root, stub(SEEDING), undefined, undefined, watched([], w.root, ID)))[0]

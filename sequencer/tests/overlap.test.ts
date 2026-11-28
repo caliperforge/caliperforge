@@ -60,7 +60,7 @@ test('D1 a shared path under .cf/ alone holds nothing up', async () => {
   expect(plan(w.db, SECOND).wait_reason).toBeNull()
 })
 
-test('D1 D2 a shared seed alone holds nothing at the rails', async () => {
+test('a shared seed alone holds nothing at the rails', async () => {
   const w = pair()
   await oneBuilding(w)
   recordFiles(w.db, ID, [{ path: SEED, is_new: false }])

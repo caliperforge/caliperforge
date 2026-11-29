@@ -32,7 +32,9 @@ const askDigest = (root: string, plan: number): string =>
 function current(db: Db, root: string, plan: number): (Job & { code: string }) | null {
   const newest = eventsOf(db, plan, KIND).at(-1)
   if (newest?.actor !== 'exited') return null
-  const job = jobOf(root, plan)
+  const text = maybe(root, plan, 'job.json')
+  if (text === null) return null
+  const job = JSON.parse(text) as Job
   return job.ask === askDigest(root, plan) ? { ...job, code: newest.message.slice('exit '.length) } : null
 }
 

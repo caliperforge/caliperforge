@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -142,6 +142,20 @@ test('a ruling after the job exits starts a new job', async () => {
   expect(prompts[2]).not.toContain('\n\n# Long job\n\n')
   expect(eventsOf(w.db, 1, 'long_job').map((e) => e.actor)).toEqual(['started', 'exited', 'started'])
   expect(JSON.parse(get(w.root, 1, 'job.json'))).toMatchObject({ out: join(process.env.HOME ?? '', 'cf_work/ruled') })
+})
+
+test('a gather with job.json gone runs without the job', async () => {
+  const prompts: string[] = []
+  const replies = [JOB]
+  const w = await ruled(prompts, replies)
+  rmSync(join(w.root, '.cf/work/1/job.json'))
+  replies.push(replies[1] ?? '')
+  const before = eventsOf(w.db, 1, 'gather').length
+  await tick(w.db, w.root, answering(replies, prompts))
+  expect(prompts).toHaveLength(3)
+  expect(prompts[2]).not.toContain('\n\n# Long job\n\n')
+  expect(eventsOf(w.db, 1, 'gather').slice(before)).toMatchObject([{ outcome: 'pass' }])
+  expect(JSON.parse(get(w.root, 1, 'runs.json'))).toEqual([])
 })
 
 test('a cite of the old job after a ruling is refused', async () => {

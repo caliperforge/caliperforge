@@ -22,7 +22,7 @@ import { held as holding, take } from '../../store/leases.ts'
 import { busy } from '../../store/now.ts'
 import { addPart } from '../../store/parts.ts'
 import { allPlans, held, needsCeo, pipeNamed, pipeOf, planById, planRows, putPlan, requeue, retry } from '../../store/plans.ts'
-import { alike, clear, fingerprint, overBudget } from '../../store/refusals.ts'
+import { alike, clear, fingerprint, overBudget, refusalAt } from '../../store/refusals.ts'
 import { runTokens } from '../../store/runs.ts'
 import { gather, question } from '../../templates/research.ts'
 import { split } from '../brief.ts'
@@ -1115,6 +1115,32 @@ async function filedParks() {
   expect(pointers(db, 'director')).toEqual([FILED])
 }
 
+const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString()
+
+async function refiled() {
+  for (const [later, at, done, holds] of [[SAME, 29, true, true], ['f'.repeat(64), 29, true, false],
+    [SAME, 49, true, false], [SAME, 29, false, false]] as const) {
+    const { db, home } = seeded('1')
+    refusalAt(db, 7, 0, hoursAgo(at + 1), SAME)
+    logged(db, { plan: 7, kind: 'director', actor: 'director', outcome: 'pass', message: 'file: the tick counts a turn twice', pointer: FILED, run: null }, hoursAgo(at))
+    const ticket = file(db, 'coo', 'internal', 'machine', LANE.machine.seat, FILED, 0)
+    if (done) {
+      db.exec(`UPDATE plans SET state = 'done' WHERE id = ${String(ticket)}`)
+      pushedRow(db, { plan: ticket, step: 6, seat: 'typescript_specialist', diff_digest: 'c'.repeat(64),
+        evidence: 'https://github.com/caliperforge/caliperforge/pull/2' }, gates(db, ticket, 'c'.repeat(64)))
+    }
+    const repeat = runAt(db, 7, 0, 'typescript_specialist', hoursAgo(1))
+    refusalAt(db, 7, 0, hoursAgo(1), later)
+    const bodies: string[] = []
+    await cooLite(db, home, row(db), stub(REPLY.file ?? ''), now, () => undefined, filing(bodies))
+    if (holds) {
+      expect(plan7(db)).toMatchObject({ held_by: 'coo', held_why: expect.stringMatching(new RegExp(`${FILED}.*run ${String(repeat)} `)) as string })
+      expect(told(db).at(-1)?.outcome).toBe('needs_coo')
+    }
+    expect(bodies).toHaveLength(holds ? 0 : 1)
+  }
+}
+
 async function filedResumes() {
   const { db, home } = seeded('1')
   await cooLite(db, home, row(db), stub((REPLY.file ?? '').replace(/---\n$/, 'resume at: step 2\n---\n')), now, () => undefined, filing([]))
@@ -1239,6 +1265,7 @@ describe('file', () => {
   test('a file with resume at keeps the step for the landing', filedResumes)
   test('a file whose ticketing throws is told once, not re-woken', LONG, throwsOnce)
   test('a filed job asked again an hour later stays parked', replayed)
+  test('a repeat after its filed ticket landed holds for the coo', LONG, refiled)
   test('the same stop on three plans in a day files one ticket', LONG, repeats)
   test('a plan sent round since its refusal files no repeat', LONG, sentRound)
   test('a refusal its step settled again after is no stop', settledAgain)

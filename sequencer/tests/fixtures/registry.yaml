@@ -157,6 +157,13 @@
   where: "kind = 'park' AND message GLOB 'waits on plan *''s files' AND NOT EXISTS (SELECT 1 FROM plan_files mine JOIN plan_files f ON f.path = mine.path WHERE mine.plan = events.plan AND f.plan = CAST(substr(events.message, 15) AS INTEGER) AND mine.path <> 'rules.seed.sql' AND mine.path NOT LIKE '.cf/%')"
   gap: 7d
   expected: 0
+- name: director_no_refile
+  switch: { key: director.apply, value: '1' }
+  table: events
+  column: at
+  where: "kind = 'director' AND outcome = 'pass' AND message GLOB 'file: *' AND EXISTS (SELECT 1 FROM events a JOIN plans t ON t.origin = a.pointer WHERE a.plan = events.plan AND a.kind = 'director' AND a.outcome = 'pass' AND a.message GLOB 'file: *' AND a.id < events.id AND julianday(a.at) > julianday(events.at, '-2 days') AND t.state = 'done' AND (SELECT f.fingerprint FROM refusals f WHERE f.plan = events.plan AND f.blip = 0 AND julianday(f.at) <= julianday(events.at) ORDER BY f.id DESC LIMIT 1) = (SELECT g.fingerprint FROM refusals g WHERE g.plan = a.plan AND g.blip = 0 AND julianday(g.at) <= julianday(a.at) ORDER BY g.id DESC LIMIT 1))"
+  gap: 7d
+  expected: 0
 - name: measure_output_kept
   table: events
   column: at

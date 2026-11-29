@@ -30,6 +30,7 @@ VALUES
   ('rules/registry/109-measurer_fuzzrig.yaml', 'card', 'rules/registry/109-measurer_fuzzrig.yaml', '3d1202130244bc01f39f09231199901ba4248a6f3bf6d7a9e30e6a13dafd82a8', '2026-11-28'),
   ('rules/registry/11-brief_writer.yaml', 'card', 'rules/registry/11-brief_writer.yaml', '35990c92b827768465b12194a7bda4a5b7a8e14d73c383840c8c8a71556c3d15', '2026-10-04'),
   ('rules/registry/110-seed_no_overlap.yaml', 'card', 'rules/registry/110-seed_no_overlap.yaml', '408302013042c4ee87ae9597d975c7e7d6dd7988b08f8664f0dbeeca514cf6f2', '2026-11-28'),
+  ('rules/registry/113-director_no_refile.yaml', 'card', 'rules/registry/113-director_no_refile.yaml', '635586fbd511b1d8244cca6fc1a3920d11bddc370c747e272720f023f7a44ea8', '2026-11-29'),
   ('rules/registry/115-measure_output_kept.yaml', 'card', 'rules/registry/115-measure_output_kept.yaml', '4eee6b0c979b9373e44c90cede2f19ec8bb4cb6182b115ba2fb10082bd0eb775', '2026-11-29'),
   ('rules/registry/116-heavy_slot.yaml', 'card', 'rules/registry/116-heavy_slot.yaml', 'c2107c5f2d143bd67d640d66af5e71839555f2d085de8db76a7b4377fe8b586f', '2026-11-29'),
   ('rules/registry/12-text_review.yaml', 'card', 'rules/registry/12-text_review.yaml', '8a3b3fc3d609a0e6deca3e6411e5f2242aa28dc7b560f1e2ea5c06b2c834342e', '2026-10-04'),

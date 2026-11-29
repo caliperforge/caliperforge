@@ -147,6 +147,18 @@ export function diffAt(db: Db, plan: number, step: number): string | null {
   return row?.diff ?? null
 }
 
+/** The director's `file` moves on the plan within 2 days of `now`, newest first, whose refusal is again the plan's newest after them, with the run that newest refusal judged. */
+export function refusedAgain(db: Db, plan: number, now: Date): { url: string; run: number | null }[] {
+  return db.prepare(`SELECT e.pointer AS url, (SELECT max(r.id) FROM runs r WHERE r.plan = f.plan AND r.step = f.step
+      AND julianday(r.at) <= julianday(f.at)) AS run
+    FROM events e JOIN refusals f ON f.id = (SELECT max(id) FROM refusals WHERE plan = e.plan AND blip = 0)
+    WHERE e.plan = ? AND e.kind = 'director' AND e.outcome = 'pass' AND e.message GLOB 'file: *' AND e.pointer IS NOT NULL
+      AND julianday(e.at) > julianday(?, '-2 days') AND julianday(f.at) > julianday(e.at)
+      AND f.fingerprint = (SELECT g.fingerprint FROM refusals g WHERE g.plan = e.plan AND g.blip = 0
+        AND julianday(g.at) <= julianday(e.at) ORDER BY g.id DESC LIMIT 1)
+    ORDER BY e.id DESC`).all(plan, now.toISOString()) as { url: string; run: number | null }[]
+}
+
 export function refusalAt(db: Db, plan: number, blip: number, at: string, fingerprint = '0'.repeat(64)): number {
   return Number(db.prepare('INSERT INTO refusals (plan, step, fingerprint, diff, blip, at) VALUES (?, 0, ?, NULL, ?, ?)')
     .run(plan, fingerprint, blip, at).lastInsertRowid)

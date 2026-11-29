@@ -5,7 +5,7 @@ import type { Provider } from '../providers/kind.ts'
 import { packet } from '../runner/index.ts'
 import { load, seat, tight } from '../runner/rules.ts'
 import { decision } from '../store/ask.ts'
-import { appliedOf, decided, decisions } from '../store/decisions.ts'
+import { appliedOf, decisions } from '../store/decisions.ts'
 import { pushed } from '../store/deliverables.ts'
 import { asked, setting } from '../store/drift.ts'
 import { dropped, eventsOf, kindsOf, logged, lookedSince } from '../store/events.ts'
@@ -29,6 +29,7 @@ import { prose } from './prose.ts'
 import { builderWork, outOfReach, WAITING } from './reach.ts'
 import { WIRE, type Wire } from './push.ts'
 import { redundant } from './redundant.ts'
+import { refiling, twice } from './refiling.ts'
 import { rewait } from './rehold.ts'
 import { rerouted, unresearchable } from './reroute.ts'
 import { accepted, edits, excusing, fenced, opened, owned, rule, stray } from './rule.ts'
@@ -76,7 +77,7 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   wire: Wire = WIRE, tried?: string): Promise<string> {
   const left = unasked(db, root, plan, now, post)
   if (left !== null) return left
-  if (plan.wait_reason === 'token_ceiling' && sentOnce(db, plan.id)) return twice(db, root, plan, now, post)
+  if (plan.wait_reason === 'token_ceiling' && sentOnce(db, plan.id)) return told(db, root, plan, now, { outcome: 'needs_coo', message: `ask_ceo: ${twice(db, plan)}` }, post)
   const filed = applying(db) ? repeated(db, root, plan, wire, now) : null
   if (filed !== null) return told(db, root, plan, now, { outcome: 'pass', message: `file: ${filed.why}`, pointer: filed.url })
   let { m, said } = await ask(db, root, plan, provider, tried)
@@ -94,7 +95,8 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   }
   if (m === null) return handUp(db, root, plan, { outcome: 'needs_coo', message: 'ask_ceo: no readable answer' }, said, provider, now, post, wire)
   const message = `${m.move}: ${m.why}`
-  if (!applying(db)) return told(db, root, plan, now, { outcome: 'needs_coo', message, note: `proposes ${message}` })
+  const unmoved = withheld(db, root, plan, now, m, message, post)
+  if (unmoved !== null) return unmoved
   const done = m.move === 'fix' ? await fixed(db, root, plan, m.why, provider, now, post, wire)
     : m.move !== 'ask_ceo' && m.move !== 'ask_coo' && attempted(db, plan.id, apply, db, root, plan, m, wire, now)
   if (done !== false && !(done instanceof Error)) return told(db, root, plan, now, { outcome: 'pass', message, pointer: done === true ? null : done })
@@ -122,13 +124,10 @@ function unasked(db: Db, root: string, plan: PlanRow, now: Date, post: Post): st
   return told(db, root, plan, now, { outcome: 'pass', message: 'return: Greptile\'s quota is spent, so ready goes on without it' })
 }
 
-function twice(db: Db, root: string, plan: PlanRow, now: Date, post: Post): string {
-  const why = 'class 1, money beyond the job: it reached its token ceiling again after the director sent it round'
-  db.transaction(() => {
-    decided(db, { plan: plan.id, step: plan.step, wait_reason: 'token_ceiling', verb: 'ask_ceo', why, evidence: null, tokens: 0 })
-    held(db, plan.id, 'ceo', why)
-  })()
-  return told(db, root, plan, now, { outcome: 'needs_coo', message: `ask_ceo: ${why}` }, post)
+function withheld(db: Db, root: string, plan: PlanRow, now: Date, m: Move, message: string, post: Post): string | null {
+  if (!applying(db)) return told(db, root, plan, now, { outcome: 'needs_coo', message, note: `proposes ${message}` })
+  const repeat = m.move === 'file' ? refiling(db, root, plan, now) : null
+  return repeat === null ? null : told(db, root, plan, now, { outcome: 'needs_coo', message: `file: held for the coo, ${repeat}` }, post)
 }
 
 function refused(m: Move | null, said: string, n: number, root: string, plan: number, only: Only | null,

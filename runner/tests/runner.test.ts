@@ -260,8 +260,10 @@ test('every other worktree or init shape is refused', () => {
   for (const command of rigged) {
     for (const q of [fenced([cwd], ['Read']), held([])]) expect(gate(q, bash(command))).toMatchObject(refusal(command))
   }
-  const init = 'git submodule update --init --recursive'
-  expect(gate(fenced(['.cf/measure'], WORKTREE), bash(init))).toMatchObject(refusal(init))
+  for (const command of ['git submodule update --init --recursive', 'git worktree add .cf/measure/pre 3f1c9a2',
+    'git -C .cf/measure/pre submodule update --init --recursive']) {
+    expect(gate(fenced(['.cf/measure'], WORKTREE), bash(command))).toMatchObject(refusal(command))
+  }
 })
 
 test('the fetcher dispatches one workflow on main of our repo', () => {

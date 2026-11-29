@@ -5,6 +5,7 @@ import type { Reading } from '../../store/lanes.ts'
 import { credential } from '../credential.ts'
 import { admitted, bare, type CostWall, type Fired, type Miss, type Packet, type Provider } from '../kind.ts'
 import { ghWrite } from './gh.ts'
+import { gitlink } from './gitlink.ts'
 import { cut, sealed } from './offline.ts'
 import { judged, real } from './read.ts'
 
@@ -244,8 +245,9 @@ function ran(packet: Packet, args: unknown): SyncHookJSONOutput {
   if (ghWrite(rest)) return deny(`ruling:seat.tools refuses ${JSON.stringify(command)}: gh runs only as a gh api GET read`)
   const refused = deny(`ruling:seat.tools refuses the command ${JSON.stringify(command)}`)
   if (packet.tools.includes('Bash(git submodule add:*)') && /^git(?:\s|$)/.test(rest)) {
-    const dir = (SUBMODULE.exec(rest) ?? INIT.exec(rest) ?? PINNED.exec(rest))?.[1]
-    return dir !== undefined && packet.refuse('.gitmodules') === null && packet.refuse(dir) === null ? allow() : refused
+    const added = SUBMODULE.exec(rest)?.[1]
+    const dir = added ?? (INIT.exec(rest) ?? PINNED.exec(rest))?.[1]
+    return dir !== undefined && packet.refuse(dir) === null && (packet.refuse('.gitmodules') === null || (added === undefined && gitlink(packet.cwd, dir))) ? allow() : refused
   }
   if (packet.tools.includes('Bash(git clone:*)') && /^git(?:\s|$)/.test(rest)) {
     const dir = (CLONE.exec(rest) ?? MEASURED.exec(rest))?.[1]
@@ -261,7 +263,6 @@ const CD = /^cd\s+(?:"([\w./ -]+)"|([\w./-]+))\s+&&\s+/
 const SUBMODULE = /^git submodule add https:\/\/github\.com\/[\w-]+\/[\w.-]+ ([\w-][\w.-]*(?:\/[\w-][\w.-]*)*)$/
 const INIT = /^git submodule update --init ([\w-][\w.-]*(?:\/[\w-][\w.-]*)*)$/
 const PINNED = /^git -C ([\w-][\w.-]*(?:\/[\w-][\w.-]*)*) checkout [0-9a-f]{7,40}$/
-
 /** The only git a seat holding `Bash(git clone:*)` runs: a github https clone under `.cf/measure/`, and its pin. */
 const CLONE = /^git clone https:\/\/github\.com\/[\w-]+\/[\w.-]+ \.cf\/measure\/([\w-][\w.-]*)$/
 const MEASURED = /^git -C \.cf\/measure\/([\w-][\w.-]*) checkout [0-9a-f]{7,40}$/

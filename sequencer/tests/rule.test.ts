@@ -3,6 +3,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, relative } from 'node:path'
 import { expect, test } from 'vitest'
 import type { Provider } from '../../providers/kind.ts'
+import { refuse } from '../../runner/index.ts'
 import { appliedOf } from '../../store/decisions.ts'
 import { eventsOf } from '../../store/events.ts'
 import { edit, filesOf, recorded, strays } from '../../store/files.ts'
@@ -308,6 +309,8 @@ test('D1 a director files line adds its paths to the fence', async () => {
   expect(fenceFor(db, 7, ['brief:files'])).toContain('package.json')
 })
 
+const SUBMODULE = 'git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui'
+
 test('D2 files: none adds nothing, a missing path is refused', () => {
   const { db, home } = seeded(3)
   put(home, 7, 'rulings.md', '**Ruling (COO, 2026-10-08):** add it.\nfiles: none\n')
@@ -316,14 +319,35 @@ test('D2 files: none adds nothing, a missing path is refused', () => {
   put(home, 7, 'rulings.md', '**Ruling (COO, 2026-10-08):** add it.\nfiles: src/gone.ts\n')
   expect(opened(db, home, 7)).toEqual(['src/gone.ts'])
   expect(eventsOf(db, 7, 'files')).toEqual([{ actor: 'ruling', outcome: 'refuse', message: 'not in the checkout: src/gone.ts' }])
+  put(home, 7, 'rulings.md', '**Ruling (COO, 2026-10-08):** add it.\nfiles: site/sky-ui\n')
+  expect(opened(db, home, 7)).toEqual(['site/sky-ui'])
+  expect(eventsOf(db, 7, 'files')).toContainEqual({ actor: 'ruling', outcome: 'refuse', message: 'not in the checkout: site/sky-ui' })
+  put(home, 7, 'rulings.md', `**Ruling (COO, 2026-10-09):** ${SUBMODULE}.\nfiles: src/gone.ts, site/sky-ui\n`)
+  expect(opened(db, home, 7)).toEqual(['src/gone.ts'])
 })
 
 test('D3 an older ruling\'s files line opens nothing', () => {
   const { db, home } = made()
-  put(home, 7, 'rulings.md', '**Ruling (COO, 2026-10-07):** add it.\nfiles: src/x.ts\n**Ruling (COO, 2026-10-08):** done.\n')
-  put(home, 7, 'issue.md', ['# hello', '## Ruling (COO, 2026-10-07)\n\nfiles: src/x.ts', '## Ruling (COO, 2026-10-08)\n\ndone.\n'].join('\n\n'))
+  put(home, 7, 'rulings.md', `**Ruling (COO, 2026-10-07):** ${SUBMODULE}.\nfiles: src/x.ts\n**Ruling (COO, 2026-10-08):** done.\n`)
+  put(home, 7, 'issue.md', ['# hello', `## Ruling (COO, 2026-10-07)\n\n${SUBMODULE}\nfiles: src/x.ts`, '## Ruling (COO, 2026-10-08)\n\ndone.\n'].join('\n\n'))
   expect(opened(db, home, 7)).toEqual([])
   expect(filesOf(db, 7)).toEqual([])
+})
+
+test('a ruling\'s submodule add lists its path before it exists', () => {
+  const { db, home } = seeded(3)
+  put(home, 7, 'issue.md', ISSUE.replace('## Standing', `## Answer from the director (2026-10-08)\n\n${SUBMODULE}, then pin it.\nfiles: .gitmodules, site/sky-ui\n\n## Standing`))
+  expect(opened(db, home, 7)).not.toContain('site/sky-ui')
+  expect(filesOf(db, 7)).toEqual([{ path: 'site/sky-ui', is_new: true }])
+  expect(eventsOf(db, 7, 'files')).toContainEqual({ actor: 'ruling', outcome: 'pass', message: 'add site/sky-ui: named in issue.md' })
+  const fence = fenceFor(db, 7, ['brief:files'])
+  expect(fence).toContain('site/sky-ui')
+  expect(refuse(srcDir(home, 7), fence, 'site/sky-ui')).toBeNull()
+  const other = seeded(3)
+  put(other.home, 7, 'rulings.md', `**Ruling (COO, 2026-10-07):** done.\n**Ruling (COO, 2026-10-08):** ${SUBMODULE}.\n`)
+  expect(opened(other.db, other.home, 7)).toEqual([])
+  expect(filesOf(other.db, 7)).toEqual([{ path: 'site/sky-ui', is_new: true }])
+  expect(eventsOf(other.db, 7, 'files')).toEqual([{ actor: 'ruling', outcome: 'pass', message: 'add site/sky-ui: named in rulings.md' }])
 })
 
 async function aliased(answer: (alias: string) => string, setup: (s: { db: Db; home: string }) => void = () => undefined) {

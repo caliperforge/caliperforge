@@ -250,7 +250,8 @@ function cases(brief: string): Refused | null {
 function folders(brief: string, ask: string): Refused | null {
   const rows = section(brief, '## Files').split('\n').filter((l) => /^\s*[-*]/.test(l))
   if (measured(ask) && rows.length === 1 && rows.every((l) => /^\s*[-*]\s*none:/.test(l))) return null
-  const bare = rows.find((l) => files(`## Files\n${l}`).length === 0)
+  const linked = files(brief).some((f) => f.path === '.gitmodules')
+  const bare = rows.find((l) => files(`## Files\n${l}`, linked).length === 0)
   return bare === undefined ? null : { span: bare.trim(), reason: 'this ## Files row names no file; list each file, not the folder' }
 }
 
@@ -386,17 +387,21 @@ export function references(brief: string): { path: string; line: number }[] {
 /** A path in backticks anywhere on a `## Files` row; the directory in it is what tells it from a symbol. */
 const TICKED = /`(?!\.\.?\/)([A-Za-z0-9_.+-]*\/[A-Za-z0-9_./+-]*\.[A-Za-z0-9]+)(?::[\d,-]+)?`/g
 
+/** A submodule path, in backticks or leading the row, read when the brief lists a root `.gitmodules`: the gate's path shape with no extension. */
+const LINKED = /`([\w-][\w.-]*(?:\/[\w-][\w.-]*)*\/[\w-]+)`|^\s*[-*]\s*([\w-][\w.-]*(?:\/[\w-][\w.-]*)*\/[\w-]+)(?![\w./-])/g
+
 /**
  * The one reader of `## Files`: every path the brief says the job touches, in the order it listed them,
  * once each. A row may name several (`- Tests: \`a\`, \`b\``): an outside builder's fence is this list,
  * so a path the reader drops is a file the builder cannot write.
  */
-export function files(brief: string): PlanFile[] {
+export function files(brief: string, linked: boolean = files(brief, false).some((f) => f.path === '.gitmodules')): PlanFile[] {
   const found = new Map<string, boolean>()
   for (const line of section(brief, '## Files').split('\n')) {
     const lead = PATH.exec(line)
-    const named = [...(lead === null ? [] : [lead]), ...(/^\s*[-*]/.test(line) ? line.matchAll(TICKED) : [])]
-      .map((m) => ({ path: String(m[1]), end: m.index + m[0].length })).sort((a, b) => a.end - b.end)
+    const row = /^\s*[-*]/.test(line)
+    const named = [...(lead === null ? [] : [lead]), ...(row ? line.matchAll(TICKED) : []), ...(row && linked ? line.matchAll(LINKED) : [])]
+      .map((m) => ({ path: String(m[1] ?? m[2]), end: m.index + m[0].length })).sort((a, b) => a.end - b.end)
     const marked = [...line.matchAll(/\(new\)/g)].map((n) => named.filter((p) => p.end <= n.index).at(-1)?.path)
     for (const { path } of named) found.set(path, found.get(path) === true || marked.includes(path))
   }

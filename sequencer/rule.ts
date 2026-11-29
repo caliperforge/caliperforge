@@ -22,6 +22,7 @@ export function opened(db: Db, root: string, plan: number): string[] {
     for (const m of newest(text).matchAll(GITLINK)) {
       const t = (m[1] ?? '').replace(/\.+$/, '')
       if (!linked.has(t)) linked.set(t, name)
+      if (!linked.has('.gitmodules')) linked.set('.gitmodules', name)
     }
   }
   const tokens = [...from.keys()]
@@ -29,7 +30,7 @@ export function opened(db: Db, root: string, plan: number): string[] {
   const file = (dir: string, t: string) => statSync(join(dir, t), { throwIfNoEntry: false })?.isFile() === true
   const here = tokens.filter((t) => !t.includes('..') && !t.startsWith('/') && file(srcDir(root, plan), t))
   for (const t of here.filter((h) => !listed.has(h))) edit(db, plan, 'add', t, 'ruling', `named in ${from.get(t) ?? ''}`, false)
-  for (const [t, name] of linked) if (!listed.has(t)) edit(db, plan, 'add', t, 'ruling', `named in ${name}`, true)
+  for (const [t, name] of linked) if (!listed.has(t) && !here.includes(t)) edit(db, plan, 'add', t, 'ruling', `named in ${name}`, !file(srcDir(root, plan), t))
   const missed = tokens.filter((t) => !here.includes(t) && !linked.has(t) && (t.includes('..') || t.includes('/') || !file(planDir(root, plan), t)))
   if (missed.length > 0) logged(db, { plan, kind: 'files', actor: 'ruling', outcome: 'refuse', message: `not in the checkout: ${missed.join(', ')}`, pointer: null, run: null })
   return missed

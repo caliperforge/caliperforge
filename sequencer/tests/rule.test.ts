@@ -337,17 +337,30 @@ test('D3 an older ruling\'s files line opens nothing', () => {
 test('a ruling\'s submodule add lists its path before it exists', () => {
   const { db, home } = seeded(3)
   put(home, 7, 'issue.md', ISSUE.replace('## Standing', `## Answer from the director (2026-10-08)\n\n${SUBMODULE}, then pin it.\nfiles: .gitmodules, site/sky-ui\n\n## Standing`))
-  expect(opened(db, home, 7)).not.toContain('site/sky-ui')
-  expect(filesOf(db, 7)).toEqual([{ path: 'site/sky-ui', is_new: true }])
+  const missed = opened(db, home, 7)
+  expect(missed).not.toContain('site/sky-ui')
+  expect(missed).not.toContain('.gitmodules')
+  expect(filesOf(db, 7)).toEqual([{ path: 'site/sky-ui', is_new: true }, { path: '.gitmodules', is_new: true }])
   expect(eventsOf(db, 7, 'files')).toContainEqual({ actor: 'ruling', outcome: 'pass', message: 'add site/sky-ui: named in issue.md' })
+  expect(eventsOf(db, 7, 'files')).toContainEqual({ actor: 'ruling', outcome: 'pass', message: 'add .gitmodules: named in issue.md' })
   const fence = fenceFor(db, 7, ['brief:files'])
   expect(fence).toContain('site/sky-ui')
   expect(refuse(srcDir(home, 7), fence, 'site/sky-ui')).toBeNull()
   const other = seeded(3)
   put(other.home, 7, 'rulings.md', `**Ruling (COO, 2026-10-07):** done.\n**Ruling (COO, 2026-10-08):** ${SUBMODULE}.\n`)
   expect(opened(other.db, other.home, 7)).toEqual([])
-  expect(filesOf(other.db, 7)).toEqual([{ path: 'site/sky-ui', is_new: true }])
-  expect(eventsOf(other.db, 7, 'files')).toEqual([{ actor: 'ruling', outcome: 'pass', message: 'add site/sky-ui: named in rulings.md' }])
+  expect(filesOf(other.db, 7)).toEqual([{ path: 'site/sky-ui', is_new: true }, { path: '.gitmodules', is_new: true }])
+  expect(eventsOf(other.db, 7, 'files')).toEqual([{ actor: 'ruling', outcome: 'pass', message: 'add site/sky-ui: named in rulings.md' },
+    { actor: 'ruling', outcome: 'pass', message: 'add .gitmodules: named in rulings.md' }])
+})
+
+test('a submodule add lists an existing .gitmodules once', () => {
+  const { db, home } = seeded(3)
+  writeFileSync(join(srcDir(home, 7), '.gitmodules'), '')
+  put(home, 7, 'issue.md', ISSUE.replace('## Standing', `## Answer from the director (2026-10-08)\n\n${SUBMODULE}.\nfiles: .gitmodules, site/sky-ui\n\n## Standing`))
+  expect(opened(db, home, 7)).toEqual([])
+  expect(filesOf(db, 7)).toEqual([{ path: '.gitmodules', is_new: false }, { path: 'site/sky-ui', is_new: true }])
+  expect(eventsOf(db, 7, 'files').filter((e) => e.message.startsWith('add .gitmodules'))).toHaveLength(1)
 })
 
 test('a director waive\'s submodule add lists its path in the fence', async () => {
@@ -363,9 +376,13 @@ test('a director waive\'s submodule add lists its path in the fence', async () =
   expect(eventsOf(got.db, 7, 'files')).toContainEqual({ actor: 'ruling', outcome: 'pass', message: 'add site/sky-ui: named in issue.md' })
   expect(got.fence).toContain('site/sky-ui')
   expect(refuse(got.src, got.fence, 'site/sky-ui')).toBeNull()
+  expect(got.fence).toContain('.gitmodules')
+  expect(refuse(got.src, got.fence, '.gitmodules')).toBeNull()
   const gitlab = await waived('https://gitlab.com/caliperforge/sky-ui.git')
   expect(filesOf(gitlab.db, 7).map((f) => f.path)).not.toContain('site/sky-ui')
+  expect(filesOf(gitlab.db, 7).map((f) => f.path)).not.toContain('.gitmodules')
   expect(refuse(gitlab.src, gitlab.fence, 'site/sky-ui')).not.toBeNull()
+  expect(refuse(gitlab.src, gitlab.fence, '.gitmodules')).not.toBeNull()
 })
 
 async function aliased(answer: (alias: string) => string, setup: (s: { db: Db; home: string }) => void = () => undefined) {

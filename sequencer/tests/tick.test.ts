@@ -516,9 +516,15 @@ test('a review needs_ceo holds for the coo with its question', async () => {
 test('a repeat escalate on an unchanged tree logs nothing', async () => {
   const w = await ESCALATED()
   const escalates = (): string[] => allEvents(w.db).filter((e) => e.plan === 1 && e.actor === 'code_quality').map((e) => e.outcome)
+  const asked = eventsOf(w.db, 1, 'needs_ceo').length
+  const why = holdOf(w.db, 1)?.held_why
   resume(w.db, 1)
-  expect((await tick(w.db, w.root, stub(CARRIED, 0, ASK)))).toMatchObject([{ outcome: 'needs_ceo', state: 'running' }])
+  expect((await tick(w.db, w.root, stub(CARRIED, 0, ASK)))).toMatchObject([{ outcome: 'needs_ceo', state: 'blocked_on_ceo' }])
+  expect(plan(w.db, 1)).toMatchObject({ state: 'blocked_on_ceo' })
+  expect(holdOf(w.db, 1)).toEqual({ held_by: 'coo', held_why: why })
   expect(escalates()).toEqual(['escalate'])
+  expect(eventsOf(w.db, 1, 'needs_ceo')).toHaveLength(asked)
+  resume(w.db, 1)
   built(w.root, 1, 'export const two = (): number => 2')
   await tick(w.db, w.root, stub(CARRIED, 0, ASK))
   expect(escalates()).toEqual(['escalate', 'escalate'])

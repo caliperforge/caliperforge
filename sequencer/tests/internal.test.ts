@@ -11,7 +11,7 @@ import { approved, deliverablesOf } from '../../store/deliverables.ts'
 import { record as recordFiles } from '../../store/files.ts'
 import { eventsOf, runRows } from '../../store/events.ts'
 import { width } from '../../store/lanes.ts'
-import { advance, dropPlan } from '../../store/plans.ts'
+import { advance, dropPlan, resume } from '../../store/plans.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { tick } from '../index.ts'
 import { headOf, push, type Wire } from '../push.ts'
@@ -85,6 +85,23 @@ test('two at batch: the first lands, the second goes again',async () => {
   expect(git(remote, ['rev-parse', 'main'])).toBe(git(srcDir(w.root, ID), ['rev-parse', 'HEAD']))
   expect([ID, SECOND].filter((id) => deliverablesOf(w.db, id).some((d) => d.state === 'pushed'))).toEqual([ID])
   expect(plan(w.db, SECOND).step).toBe(3)
+})
+
+const CANNOT = CARRIED.replace('id: D2\n    status: done', 'id: D2\n    status: cannot-be-done')
+
+test('a repeated rails needs_ceo frees the lane behind it', async () => {
+  const w = mine()
+  internalPlan(w.db, w.root, SECOND, 'let a second internal plan run', 35)
+  width(w.db, 1, 1)
+  for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CANNOT))
+  expect(plan(w.db, ID)).toMatchObject({ state: 'blocked_on_ceo', step: 3 })
+  expect(plan(w.db, SECOND)).toMatchObject({ state: 'queued', step: 0 })
+  resume(w.db, ID)
+
+  const rails = eventsOf(w.db, ID, 'rails').length
+  expect(await tick(w.db, w.root, stub(CANNOT))).toMatchObject([{ plan: ID, step: 3, outcome: 'needs_ceo', state: 'blocked_on_ceo' }])
+  expect(eventsOf(w.db, ID, 'rails')).toHaveLength(rails)
+  expect((await tick(w.db, w.root, stub(CANNOT))).map((f) => f.plan)).toEqual([SECOND])
 })
 
 test('origin, no target: measure and ruling pass unapproved',async () => {

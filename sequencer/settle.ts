@@ -258,8 +258,8 @@ function settle(db: Db, root: string, plan: PlanRow, step: Step, outcome: Outcom
     return 'running'
   }
   if (outcome.outcome === 'needs_ceo' || outcome.outcome === 'needs_coo') {
-    if (repeated(root, plan, step)) { outcome.quiet = true; if (step.fires !== 'brief') return plan.state }
-    needsCeo(db, plan, outcome.note)
+    const again = repeated(root, plan, step); if (again) outcome.quiet = true
+    needsCeo(db, plan, again ? outcome.note.split('\n')[0] ?? null : outcome.note)
     return 'blocked_on_ceo'
   }
   if (outcome.outcome !== 'refuse') {

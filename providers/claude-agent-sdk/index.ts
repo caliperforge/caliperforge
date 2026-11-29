@@ -244,7 +244,7 @@ function ran(packet: Packet, args: unknown): SyncHookJSONOutput {
   if (ghWrite(rest)) return deny(`ruling:seat.tools refuses ${JSON.stringify(command)}: gh runs only as a gh api GET read`)
   const refused = deny(`ruling:seat.tools refuses the command ${JSON.stringify(command)}`)
   if (packet.tools.includes('Bash(git submodule add:*)') && /^git(?:\s|$)/.test(rest)) {
-    const dir = (SUBMODULE.exec(rest) ?? PINNED.exec(rest))?.[1]
+    const dir = (SUBMODULE.exec(rest) ?? INIT.exec(rest) ?? PINNED.exec(rest))?.[1]
     return dir !== undefined && packet.refuse('.gitmodules') === null && packet.refuse(dir) === null ? allow() : refused
   }
   if (packet.tools.includes('Bash(git clone:*)') && /^git(?:\s|$)/.test(rest)) {
@@ -257,8 +257,9 @@ function ran(packet: Packet, args: unknown): SyncHookJSONOutput {
 /** `cd <cwd> && ` moves nowhere, so what follows it is judged alone; a folder bash would expand is never stripped. */
 const CD = /^cd\s+(?:"([\w./ -]+)"|([\w./-]+))\s+&&\s+/
 
-/** The only git a seat holding `Bash(git submodule add:*)` runs: a github https submodule at a relative path, and its pin. */
+/** The only git a seat holding `Bash(git submodule add:*)` runs: a github https submodule at a relative path, its init, and its pin. */
 const SUBMODULE = /^git submodule add https:\/\/github\.com\/[\w-]+\/[\w.-]+ ([\w-][\w.-]*(?:\/[\w-][\w.-]*)*)$/
+const INIT = /^git submodule update --init ([\w-][\w.-]*(?:\/[\w-][\w.-]*)*)$/
 const PINNED = /^git -C ([\w-][\w.-]*(?:\/[\w-][\w.-]*)*) checkout [0-9a-f]{7,40}$/
 
 /** The only git a seat holding `Bash(git clone:*)` runs: a github https clone under `.cf/measure/`, and its pin. */

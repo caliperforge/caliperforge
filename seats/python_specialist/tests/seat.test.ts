@@ -39,6 +39,7 @@ test('D2: the prompt names the submodule commands', () => {
   const prompt = seat(join(import.meta.dirname, '../../..'), 'python_specialist').prompt.replace(/\s+/g, ' ')
   for (const words of [
     '`git submodule add <url> <path>`',
+    '`git submodule update --init <path>`',
     '`git -C <path> checkout <sha>`',
     'only when the brief lists `.gitmodules` and `<path>`',
   ])

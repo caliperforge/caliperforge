@@ -1299,6 +1299,26 @@ test('a submodule Files row beside .gitmodules is not a folder', () => {
     .toMatchObject({ span: '- sequencer/tests/ — the tests', reason: 'this ## Files row names no file; list each file, not the folder' })
 })
 
+const adding = `${ask}\nRun \`git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui\`.\n`
+
+const linking = (...lines: string[]): Refused | null => shape(swap(brief, '## Files', lines), adding, repo)
+
+test('a submodule the ask adds is refused off its own Files row', () => {
+  expect(linking('- .gitmodules (new), with the gitlink site/sky-ui at 2f257aae7e2be7393e810234090a693c8e544587')).toEqual({
+    span: 'site/sky-ui',
+    reason: 'site/sky-ui is the submodule the ask adds; list it and .gitmodules under ## Files, each on its own row',
+  })
+  expect(linking('- site/sky-ui (new)')?.span).toBe('.gitmodules')
+})
+
+test('a submodule the ask adds passes on its own Files row', () => {
+  expect(linking('- .gitmodules (new)', '- site/sky-ui (new)')).toBeNull()
+})
+
+test('.gitmodules with no submodule add is not refused', () => {
+  expect(on(swap(brief, '## Files', ['- .gitmodules (new)']))).toBeNull()
+})
+
 test('a backticked + path keeps the line it points at', () => {
   expect(pointed(plus(`- \`${PLUS}:27\``))).toEqual([{ path: PLUS, line: 27 }])
 })

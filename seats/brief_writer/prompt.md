@@ -29,6 +29,10 @@ the `applies to`, `instruction`, `files`, `resume at` and `verify` lines -- unde
 Every row under `## Files` and `## Tests` names one file, by its path from the checkout root: never a
 folder (`sequencer/tests/`), never an absolute path, never a path starting `../`.
 
+When the ask adds a git submodule, `## Files` lists `.gitmodules` and the submodule's path, each on its own
+row with the path leading it (`- site/sky-ui (new)`), the one row that names a folder: the builder runs
+`git submodule add <url> <path>` and `git -C <path> checkout <sha>` only for a path that list holds.
+
 `## Tests` for an Atelier ticket names service and model tests, and names an accessibility-tree test only
 for a control.
 

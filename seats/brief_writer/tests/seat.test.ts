@@ -105,6 +105,12 @@ test('the prompt states the brief check\'s path and length rules', () => {
   ]) expect(prompt).toContain(rule)
 })
 
+test('the prompt lists a submodule path on its own Files row', () => {
+  expect(seat(root, 'brief_writer').prompt.replace(/\s+/g, ' ')).toContain(
+    'When the ask adds a git submodule, `## Files` lists `.gitmodules` and the submodule\'s path, each on its own row with the path leading it (`- site/sky-ui (new)`), the one row that names a folder: the builder runs `git submodule add <url> <path>` and `git -C <path> checkout <sha>` only for a path that list holds.',
+  )
+})
+
 test('an outside brief carries ## Reproduced, ours does not', () => {
   const prompt = seat(root, 'brief_writer').prompt.replace(/\s+/g, ' ')
   expect(prompt).toContain('On someone else\'s repository the brief also carries `## Reproduced`, after `## Settled facts`')

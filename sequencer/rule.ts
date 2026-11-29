@@ -5,14 +5,13 @@ import { edit, filesOf } from '../store/files.ts'
 import type { Db } from '../store/index.ts'
 import { builderRan, type PlanRow } from '../store/plans.ts'
 import { cited, newest } from './cited.ts'
+import { GITLINK } from './gitlinked.ts'
 import { unruled } from './unruled.ts'
 import { get, maybe, planDir, put, srcDir, tried } from './workspace.ts'
 
 const OUTSIDE = /^ {2}- (\S+):1 authority\.outside_files$/gm
 
 const RULED = /^## (?:Ruling|Answer from the director)/
-
-const GITLINK = /\bgit submodule add https:\/\/github\.com\/[\w-]+\/[\w.-]+ ([\w-][\w.-]*(?:\/[\w-][\w.-]*)*)/g
 
 export function opened(db: Db, root: string, plan: number): string[] {
   const from = new Map<string, string>()

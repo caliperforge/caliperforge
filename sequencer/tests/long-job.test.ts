@@ -1,4 +1,5 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -7,8 +8,10 @@ import { allEvents, eventsOf } from '../../store/events.ts'
 import { set } from '../../store/lanes.ts'
 import { dropPlan, end, putPlan } from '../../store/plans.ts'
 import { refusalRows } from '../../store/refusals.ts'
+import { free, holder, take } from '../heavy.ts'
 import { unhold } from '../hold.ts'
 import { tick } from '../index.ts'
+import { launched, longJobs } from '../long-job.ts'
 import { route } from '../next.ts'
 import { rule } from '../rule.ts'
 import { get, headSha, maybe, put, srcDir } from '../workspace.ts'
@@ -212,6 +215,53 @@ test('a long job sees the host credential and never records it', async () => {
 test('a long job aimed at another endpoint gets no OAuth token', async () => {
   const { log } = await credentialed('https://proxy.example')
   expect(log).toBe('\n')
+})
+
+test('a held heavy slot queues the job and route waits long_job', async () => {
+  const out = join(home(), 'cf_work/job')
+  take('hand', process.pid)
+  const w = researching(FETCH)
+  const seats = answering([JOB], [], 'fetcher')
+  await tick(w.db, w.root, seats)
+  await tick(w.db, w.root, seats)
+  expect(eventsOf(w.db, 1, 'gather')).toMatchObject([{ outcome: 'pass', message: 'long job queued for the heavy slot: echo measured; exit 3' }])
+  expect(eventsOf(w.db, 1, 'long_job')).toEqual([{ actor: 'queued', outcome: 'pass', message: 'echo measured; exit 3' }])
+  expect(maybe(w.root, 1, 'job.json')).toBeNull()
+  expect(existsSync(join(out, 'job.log'))).toBe(false)
+  expect(route(w.db, plan(w.db, 1), new Date())).toEqual({ wait: 'long_job', on: null })
+  free(spawnSync('true').pid)
+  expect(holder()).toMatchObject({ pid: process.pid, label: 'hand' })
+})
+
+test('the oldest queued plan starts first when the slot frees', () => {
+  const dir = home()
+  const w = researching()
+  set(w.db, 'research.long_job_seconds', '0', 'ceo', '2026-11-08')
+  const { queued_at } = plan(w.db, 1)
+  for (const id of [2, 3, 4]) putPlan(w.db, { id, pipe_id: 1, target_id: 1, template: 'research', state: 'queued', queued_at, step: 0, retries: 0 })
+  const cwd = mkdtempSync(join(tmpdir(), 'cf-cwd-'))
+  for (const [id, command] of [[3, 'sleep 30'], [4, 'echo 4'], [2, 'echo 2'], [1, 'echo 1']] as const) {
+    launched(w.db, w.root, plan(w.db, id), `**Run:** ${command}\n`, join(dir, `job${String(id)}`), cwd)
+  }
+  end(w.db, 4, 'halted', 'ended')
+  longJobs(w.db, w.root, new Date())
+  const actors = (id: number): string[] => eventsOf(w.db, id, 'long_job').map((e) => e.actor)
+  expect([3, 2, 1, 4].map(actors)).toEqual([['started', 'walled'], ['queued', 'started'], ['queued'], ['queued']])
+  const { pid } = JSON.parse(get(w.root, 2, 'job.json')) as { pid: number }
+  expect(holder()).toMatchObject({ pid, label: 'plan 2: echo 2' })
+})
+
+test('a heavy slot with a dead pid is cleared and taken', () => {
+  const dir = home()
+  const lock = join(dir, 'cf_v2/.cf/heavy.lock')
+  mkdirSync(lock, { recursive: true })
+  writeFileSync(join(lock, 'pid'), `${String(spawnSync('true').pid)}\n`)
+  const w = researching()
+  launched(w.db, w.root, plan(w.db, 1), '**Run:** echo measured\n', join(dir, 'job'), mkdtempSync(join(tmpdir(), 'cf-cwd-')))
+  const { pid } = JSON.parse(get(w.root, 1, 'job.json')) as { pid: number }
+  expect(readFileSync(join(lock, 'pid'), 'utf8')).toBe(`${String(pid)}\n`)
+  expect(readFileSync(join(lock, 'label'), 'utf8')).toBe('plan 1: echo measured\n')
+  expect(eventsOf(w.db, 1, 'long_job')).toEqual([{ actor: 'started', outcome: 'pass', message: 'echo measured' }])
 })
 
 test.each([

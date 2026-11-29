@@ -2,10 +2,12 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { migrate, open } from '../../store/index.ts'
+import { logged } from '../../store/events.ts'
+import { migrate, open, type Db } from '../../store/index.ts'
 import { pipeNamed, planById } from '../../store/plans.ts'
 import { question } from '../../templates/research.ts'
-import { rerouted } from '../reroute.ts'
+import { rig } from '../../templates/rig.ts'
+import { rerouted, UNBUILT, unresearchable } from '../reroute.ts'
 import { maybe, put, srcDir } from '../workspace.ts'
 
 const repo = join(import.meta.dirname, '../..')
@@ -37,6 +39,33 @@ test('an empty-diff build moves to the research lane', () => {
   expect(maybe(home, 7, 'ask.md')).toContain('**Measure:**')
   expect(['refusal.md', 'issue.md', 'refusal.prev.md', 'issue.prev.md'].map((name) => maybe(home, 7, name))).toEqual([null, null, REFUSAL, ISSUE])
   expect(question(home, planById(db, 7)).outcome).toBe('pass')
+})
+
+const RIGGED = `${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`
+
+const sentBack = (db: Db, message: string): void =>
+  void logged(db, { plan: 7, kind: 'return', actor: 'tick', outcome: 'pass', message: `research → machine: ${message}`, pointer: null, run: null })
+
+test('a fuzz-rig send-back with no clone moves to research', () => {
+  const { db, home } = built()
+  put(home, 7, 'ask.md', RIGGED)
+  sentBack(db, UNBUILT)
+  expect(rerouted(db, home, planById(db, 7), ANSWER)).toBe(true)
+  expect(planById(db, 7)).toMatchObject({ template: 'research', step: 0 })
+})
+
+test('a fuzz-rig send-back from its clone is refused', () => {
+  const { db, home } = built()
+  put(home, 7, 'ask.md', RIGGED)
+  sentBack(db, `${UNBUILT} in ${rig(RIGGED, planById(db, 7)) ?? ''}`)
+  expect(rerouted(db, home, planById(db, 7), ANSWER)).toBe(false)
+  expect(unresearchable(db, home, planById(db, 7))).toBe('the measurer sent it back for a build')
+})
+
+test('a plain send-back on an ask off fuzz-rig is refused', () => {
+  const { db, home } = built()
+  sentBack(db, UNBUILT)
+  expect(rerouted(db, home, planById(db, 7), ANSWER)).toBe(false)
 })
 
 test('a build with a diff is not moved to research', () => {

@@ -208,7 +208,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const runs = fetch || (!measure && out !== undefined) ? 'fetcher' : measure || job !== null ? 'measurer' : null
   const clone = runs === 'measurer' ? rig(ask, plan.id) : null
   if (clone !== null && job === null) {
-    const why = rigged(root, clone)
+    const why = rigged(root, clone, plan.id)
     if (why !== null) return { outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: ${why}` }
   }
   const seat = runs === null ? step : { ...step, seat: runs, runs }

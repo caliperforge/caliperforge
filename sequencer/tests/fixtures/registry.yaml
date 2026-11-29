@@ -246,11 +246,6 @@
 - name: dispositions
   table: dispositions
   column: id
-- name: signoffs
-  table: events
-  column: at
-  where: kind = 'signoff'
-  gap: 7d
 - name: proposals
   table: approvals
   column: approved_at

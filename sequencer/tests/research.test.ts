@@ -1212,6 +1212,17 @@ test('a fuzz-rig measurer needs_build names its clone', async () => {
   expect(eventsOf(w.db, 1, 'return')).toMatchObject([{ actor: 'tick', message: `${UNBUILT} in ${clone}` }])
 })
 
+test('a fetcher needs_build on a fuzz-rig ask names its clone', async () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(`${RIGGED}**Output:** ~/cf_work/rigged/\n`, 1, ORIGIN)
+  fuzzRig(w)
+  headed(w)
+  question(w.root, plan(w.db, 1))
+  await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(NEEDS_BUILD, () => undefined))
+  expect(ran(w)).toEqual(['measurer', 'fetcher'])
+  expect(eventsOf(w.db, 1, 'return')).toMatchObject([{ actor: 'tick', message: `${UNBUILT} in ${clone}` }])
+})
+
 test('needs_build D2: a ticked needs_build builds with no refusal', async () => {
   const w = researching(MEASURE, 1, ORIGIN)
   headed(w)

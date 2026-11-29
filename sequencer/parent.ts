@@ -16,9 +16,13 @@ export function cut(root: string, plan: number, dir: string, branch: string, hea
  * Only never-initialised submodules (`-`): a plain update moves a builder's pinned submodule back to the index's commit.
  * `status` fails on a gitlink with no `.gitmodules` url, which no update could fetch either.
  */
+export function fill(dir: string): void {
+  const empty = (tried(dir, ['submodule', 'status']) ?? '').split('\n').filter((line) => line.startsWith('-'))
+  if (empty.length > 0) git(dir, ['submodule', 'update', '--init', '--recursive', '--', ...empty.map((line) => line.slice(line.indexOf(' ') + 1))])
+}
+
 export function filled(out: Checkout): Checkout {
-  const empty = (tried(out.dir, ['submodule', 'status']) ?? '').split('\n').filter((line) => line.startsWith('-'))
-  if (empty.length > 0) git(out.dir, ['submodule', 'update', '--init', '--recursive', '--', ...empty.map((line) => line.slice(line.indexOf(' ') + 1))])
+  fill(out.dir)
   return out
 }
 

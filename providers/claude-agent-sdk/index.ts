@@ -4,6 +4,7 @@ import { query, type HookInput, type SDKMessage, type SDKRateLimitInfo, type SDK
 import type { Reading } from '../../store/lanes.ts'
 import { credential } from '../credential.ts'
 import { admitted, bare, type CostWall, type Fired, type Miss, type Packet, type Provider } from '../kind.ts'
+import { allow } from './allow.ts'
 import { ghWrite } from './gh.ts'
 import { gitlink } from './gitlink.ts'
 import { cut, sealed } from './offline.ts'
@@ -278,11 +279,6 @@ function unmoved(cwd: string, command: string): string {
   if (cd === null) return command
   const dir = cd[1] ?? cd[2] ?? ''
   return real(resolve(cwd, dir)) === real(resolve(cwd)) ? command.slice(cd[0].length) : command
-}
-
-/** The CLI's own checks hold no pattern for a pin and treat `.gitmodules` as sensitive, so what the gate admits of either is allowed outright. */
-function allow(): SyncHookJSONOutput {
-  return { continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } }
 }
 
 function deny(reason: string): SyncHookJSONOutput {

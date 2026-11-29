@@ -1,0 +1,6 @@
+- name: measure_output_kept
+  table: events
+  column: at
+  where: "kind = 'check' AND outcome = 'refuse' AND message LIKE 'quote not in the run''s output%'"
+  gap: 14d
+  expected: 0

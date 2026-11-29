@@ -11,6 +11,7 @@ import { returnToLane } from '../../store/holds.ts'
 import { dropPlan, end, held, planRows, putPlan } from '../../store/plans.ts'
 import { fingerprint, refusalsOf, refused, WHY } from '../../store/refusals.ts'
 import { check, gather, question, record, sourced } from '../../templates/research.ts'
+import { rigged } from '../../templates/rig.ts'
 import { hold } from '../hold.ts'
 import { tick } from '../index.ts'
 import { longJobs } from '../long-job.ts'
@@ -816,6 +817,37 @@ test('fuzz-rig: a clone npm ci cannot install is refused', async () => {
   expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry('x')), () => undefined)))
     .toEqual({ outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: npm ci exited 1` })
   expect(ran(w)).toEqual([])
+})
+
+test("fuzz-rig: a finished job's output survives a second rigged()", () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  const sha = fuzzRig(w)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  const out = join(clone, 'out')
+  mkdirSync(out)
+  put(w.root, 1, 'job.json', JSON.stringify({ out }))
+  writeFileSync(join(out, 'job.exit'), '0\n')
+  writeFileSync(join(out, 'job.log'), 'score 41\n')
+  const remote = join(w.root, 'remotes/caliperforge/fuzz-rig')
+  writeFileSync(join(remote, 'newer.txt'), '')
+  git(remote, ['add', '.'])
+  committed(remote)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  expect(readFileSync(join(out, 'job.log'), 'utf8')).toBe('score 41\n')
+  expect(headSha(clone)).toBe(sha)
+})
+
+test('fuzz-rig: a folder with no finished job is re-cloned', () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  fuzzRig(w)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  mkdirSync(join(clone, 'out'))
+  put(w.root, 1, 'job.json', JSON.stringify({ out: join(clone, 'out') }))
+  writeFileSync(join(clone, 'stray.txt'), '')
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  expect(existsSync(join(clone, 'stray.txt'))).toBe(false)
 })
 
 const PWD = '**Run:** pwd -P\n'

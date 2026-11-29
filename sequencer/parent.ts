@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { CARRY, git, maybe, planDir, put } from './workspace.ts'
+import { CARRY, git, maybe, planDir, put, tried, type Checkout } from './workspace.ts'
 
 /** A split parent's builder diff, which its first part that is not a measure part is cut with. */
 export const PARENT = 'parent.diff'
@@ -10,6 +10,16 @@ export function cut(root: string, plan: number, dir: string, branch: string, hea
   git(dir, ['checkout', '-B', branch, head])
   if (maybe(root, plan, PARENT) !== null && maybe(root, plan, CARRY) === null) applied(dir, join(planDir(root, plan), PARENT))
   put(root, plan, 'base.sha', `${head}\n`)
+}
+
+/**
+ * Only never-initialised submodules (`-`): a plain update moves a builder's pinned submodule back to the index's commit.
+ * `status` fails on a gitlink with no `.gitmodules` url, which no update could fetch either.
+ */
+export function filled(out: Checkout): Checkout {
+  const empty = (tried(out.dir, ['submodule', 'status']) ?? '').split('\n').filter((line) => line.startsWith('-'))
+  if (empty.length > 0) git(out.dir, ['submodule', 'update', '--init', '--recursive', '--', ...empty.map((line) => line.slice(line.indexOf(' ') + 1))])
+  return out
 }
 
 /** A throw removes `dir`, as `prBranch` does: a clone left on bare `main` would be reused on the next tick. */

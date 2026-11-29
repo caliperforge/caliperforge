@@ -4,7 +4,7 @@ import { join, relative, resolve } from 'node:path'
 import { run, type Run } from '../cli/gh.ts'
 import type { Narrowing } from '../runner/packet.ts'
 import { BUILT, excluded } from './checks.ts'
-import { cut } from './parent.ts'
+import { cut, filled } from './parent.ts'
 
 /** The plan's scratch checkout. No `plans/` segment: `runner/packet.ts:admits()` bars one from a reviewer cwd. */
 export function planDir(root: string, plan: number): string {
@@ -232,7 +232,7 @@ export function checkout(root: string, plan: number, repo: string, branch: strin
   const dir = srcDir(root, plan)
   const done = maybe(root, plan, 'base.sha')
   if (done === null && readdirSync(dir).length > 0) renameSync(dir, `${dir}.stale-${String(Date.now())}`)
-  if (done !== null && cloned(dir)) { fetchMain(dir); standOn(dir, branch, done.trim()); excluded(dir, [], listed); unstage(dir); return { dir, branch, base: done.trim(), recut } }
+  if (done !== null && cloned(dir)) { fetchMain(dir); standOn(dir, branch, done.trim()); excluded(dir, [], listed); unstage(dir); return filled({ dir, branch, base: done.trim(), recut }) }
   const base = gitBase(root)
   const fork = remote(base, `${FORK}/${repoName(repo)}`)
   if (!found(planDir(root, plan), fork)) exec(['repo', 'fork', source, '--org', FORK, '--clone=false'])
@@ -250,10 +250,10 @@ export function checkout(root: string, plan: number, repo: string, branch: strin
     git(dir, ['checkout', '-B', restored, start])
     const forked = git(dir, ['merge-base', 'HEAD', MAIN]).trim()
     put(root, plan, 'base.sha', `${forked}\n`)
-    return { dir, branch: restored, base: forked, recut }
+    return filled({ dir, branch: restored, base: forked, recut })
   }
   cut(root, plan, dir, branch, head)
-  return { dir, branch, base: head, recut }
+  return filled({ dir, branch, base: head, recut })
 }
 
 /** A clone cut from another branch than the one the plan is now cut from is cut again, its diff carried: the base the old clone was cut from, or null. */

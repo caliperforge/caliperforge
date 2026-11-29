@@ -10,6 +10,7 @@ import type { Db } from '../../store/index.ts'
 import { planById, putPlan, type PlanRow } from '../../store/plans.ts'
 import { addAccount, putTarget } from '../../store/targets.ts'
 import { at, builder, languageOfSeat } from '../../templates/pr-path.ts'
+import { files } from '../brief.ts'
 import { BRIEF_FILES, fenceFor, languageFor, languageOfPath, languageOfSpan, majority } from '../route.ts'
 
 const schema = join(import.meta.dirname, '../../schema')
@@ -297,6 +298,14 @@ test('1353a D4 a root .gitmodules admits lib', () => {
   expect(fenceFor(w.db, 1, [BRIEF_FILES])).toEqual(['python/.gitmodules'])
   record(w.db, 1, listed(['src/X.sol']))
   expect(fenceFor(w.db, 1, [BRIEF_FILES])).toEqual(['src/X.sol'])
+})
+
+test('a brief submodule row puts its path in the fence', () => {
+  const w = world()
+  record(w.db, 1, files('# t\n\n## Files\n\n- `.gitmodules` (new)\n- `site/sky-ui` (new)\n\n## Out of scope\n'))
+  const fence = fenceFor(w.db, 1, [BRIEF_FILES])
+  expect(fence).toEqual(['.gitmodules', 'site/sky-ui', 'lib'])
+  expect(refuse(mkdtempSync(join(tmpdir(), 'cf-route-')), fence, 'site/sky-ui')).toBeNull()
 })
 
 test('1353a D5 authority passes a gitlink only under .gitmodules', () => {

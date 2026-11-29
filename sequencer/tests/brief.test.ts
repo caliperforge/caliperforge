@@ -241,6 +241,8 @@ test('D1-D3: a Files row on a file over 300 lines names its range', () => {
   expect(row('- a/short.ts')).toBeNull()
   expect(row('- a/new.ts (new)')).toBeNull()
   expect(row('- a/long.ts (new)')).toMatchObject({ span: 'a/long.ts', reason: holding('already in the tree') })
+  mkdirSync(join(dir, 'a/sub'))
+  expect(row('- `.gitmodules` (new)', '- `a/sub`')).toBeNull()
 })
 
 test('D1-D4: a dependency name cites its .d.ts line', () => {
@@ -1272,6 +1274,29 @@ test('D2: a Files row skips a backticked ../ import specifier', () => {
 
 test('D3: a Files row still yields a backticked root path', () => {
   expect(files(plus('- `sequencer/coolite.ts`'))).toEqual([{ path: 'sequencer/coolite.ts', is_new: false }])
+})
+
+const SKY = [{ path: '.gitmodules', is_new: true }, { path: 'site/sky-ui', is_new: true }]
+
+const rows = (...lines: string[]): string => ['# t', '', '## Files', '', ...lines, '', '## Out of scope', ''].join('\n')
+
+test('a Files row yields a submodule path beside .gitmodules', () => {
+  expect(files(rows('- `.gitmodules` (new) and `site/sky-ui` (new)'))).toEqual(SKY)
+  expect(files(rows('- `.gitmodules` (new)', '- `site/sky-ui` (new)'))).toEqual(SKY)
+  expect(files(rows('- `.gitmodules` (new)', '- site/sky-ui (new) — the submodule'))).toEqual(SKY)
+})
+
+test('a submodule path needs a root .gitmodules and a clean shape', () => {
+  expect(files(rows('- `site/sky-ui` (new)'))).toEqual([])
+  expect(files(rows('- `python/.gitmodules`', '- `site/sky-ui` (new)'))).toEqual([{ path: 'python/.gitmodules', is_new: false }])
+  expect(files(rows('- `.gitmodules`: `site/sky-ui/`, `site/../x`, `./x`, `sky`', '- site/sky-ui/ — the folder')))
+    .toEqual([{ path: '.gitmodules', is_new: false }])
+})
+
+test('a submodule Files row beside .gitmodules is not a folder', () => {
+  expect(on(swap(brief, '## Files', ['- `.gitmodules` (new)', '- `site/sky-ui` (new)']))?.reason ?? '').not.toContain('names no file')
+  expect(on(swap(brief, '## Files', ['- `.gitmodules` (new)', '- sequencer/tests/ — the tests'])))
+    .toMatchObject({ span: '- sequencer/tests/ — the tests', reason: 'this ## Files row names no file; list each file, not the folder' })
 })
 
 test('a backticked + path keeps the line it points at', () => {

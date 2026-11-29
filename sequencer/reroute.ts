@@ -9,6 +9,7 @@ import { clear } from '../store/refusals.ts'
 import { researchParts, toBuild, toResearch } from '../store/reroute.ts'
 import { labelled, measured } from '../templates/asked.ts'
 import { unasked, work } from '../templates/research.ts'
+import { rig } from '../templates/rig.ts'
 import { estimate, files, TEST } from './brief.ts'
 import { unhold } from './hold.ts'
 import type { Outcome } from './kind.ts'
@@ -27,14 +28,16 @@ function asked(text: string): boolean {
   return unasked(text).length === 0 && (out === undefined ? measured(text) : work(out) !== null)
 }
 
-export function unresearchable(db: Db, root: string, plan: PlanRow): string | null {
+export function unresearchable(db: Db, root: string, plan: PlanRow, ask = maybe(root, plan.id, 'ask.md') ?? ''): string | null {
   if (plan.template !== 'pr_path' || !internal(plan) || plan.target_id !== null) return 'it is not a pr_path job of ours'
   if (builderRan(db, plan.id) && diffOf(root, plan.id).trim() !== '') return 'its builder already changed files'
-  return eventsOf(db, plan.id, 'return').some((e) => e.actor === 'tick' && e.message.endsWith(UNBUILT)) ? 'the measurer sent it back for a build' : null
+  const clone = rig(ask, plan)
+  const unbuilt = clone === null ? UNBUILT : `${UNBUILT} in ${clone}`
+  return eventsOf(db, plan.id, 'return').some((e) => e.actor === 'tick' && e.message.endsWith(unbuilt)) ? 'the measurer sent it back for a build' : null
 }
 
 function researchable(db: Db, root: string, plan: PlanRow, text: string): boolean {
-  return unresearchable(db, root, plan) === null && asked(text)
+  return unresearchable(db, root, plan, text) === null && asked(text)
 }
 
 export function moved(db: Db, root: string, id: number): void {

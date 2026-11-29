@@ -2,11 +2,11 @@ import { Command } from 'commander'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
 import { registerLanes } from '../cf-lanes.ts'
 import { registerPlans } from '../cf-plans.ts'
-import { actors, actorSection, costs, costSection, fileWaits, hands, heldBy, line, misses, missSection, rulings, section, ticketSection,
+import { actors, actorSection, costs, costSection, fileWaits, hands, heavySection, heldBy, line, misses, missSection, rulings, section, ticketSection,
   tickets, unkeptLines, unpriced, waitLine, waits, caught, caughtSection } from '../brief.ts'
 import type { Answer, Desk } from '../gh.ts'
 import { greptileLine } from '../greptile.ts'
@@ -17,7 +17,9 @@ import { benchSection } from '../underpowered.ts'
 import { directorSection, fixerLine, handUpLine } from '../director.ts'
 import { decisionSection, driftSection } from '../drift.ts'
 import { escapeSection } from '../escapes.ts'
+import { holder, take } from '../../sequencer/heavy.ts'
 import { hold } from '../../sequencer/hold.ts'
+import { queued } from '../../sequencer/long-job.ts'
 import { monthly } from '../../sequencer/ready.ts'
 import { put } from '../../sequencer/workspace.ts'
 import type { Listed } from '../../precedents/openings.ts'
@@ -666,6 +668,31 @@ test('D3 a plan waiting on another job\'s files is not parked', () => {
 test('files section: waiting plan, holder and file, or none', () => {
   expect(fileWaits([{ plan: 3, on: 2, path: 'x.ts' }])).toBe('waiting on files (1)\n  plan 3\ton plan 2\tx.ts\n')
   expect(fileWaits([])).toBe('waiting on files (0)\n  none\n')
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+const home = (): void => {
+  vi.stubEnv('HOME', mkdtempSync(join(tmpdir(), 'cf-home-')))
+}
+
+test('heavy slot: holder and age, live queued plans oldest first', () => {
+  home()
+  const db = world()
+  for (const id of [1, 3, 5]) plan(db, id, 'running', null)
+  plan(db, 4, 'halted', null)
+  take('plan 2: echo 2', process.pid, new Date(NOW.getTime() - 15 * 60_000))
+  for (const id of [3, 1, 4, 5]) event(db, 'queued', 'long_job', IN, id)
+  event(db, 'started', 'long_job', IN, 5)
+  expect(heavySection(holder(), queued(db), NOW)).toBe(`heavy slot\tpid ${String(process.pid)}\tplan 2: echo 2\t15 min\n` +
+    'waiting for the heavy slot (2)\n  plan 3\n  plan 1\n')
+})
+
+test('a free slot and an empty queue print free and none', () => {
+  home()
+  expect(heavySection(holder(), queued(world()), NOW)).toBe('heavy slot free\nwaiting for the heavy slot (0)\n  none\n')
 })
 
 test('runs/usage: tokens by type, null cache write 0, same totals', () => {

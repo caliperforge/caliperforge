@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -1740,4 +1740,45 @@ test('a red cargo test without compile_error! skips base', () => {
   const { run, cwds } = trees(src, red, red)
   expect(checks(src, {}, run, [], { language: 'rust', files: ['src/lib.rs'], base })?.base).toBeUndefined()
   expect(cwds).toEqual([src])
+})
+
+/** The heavy slot under a stubbed HOME, held by a spawned node that frees it 1500 ms after it starts, and a bin dir of `scripts`. */
+async function weighing(scripts: Record<string, string>): Promise<{ lock: string; bin: string; began: number; holder: ReturnType<typeof spawn> }> {
+  const home = mkdtempSync(join(tmpdir(), 'cf-heavy-'))
+  vi.stubEnv('HOME', home)
+  const bin = mkdtempSync(join(tmpdir(), 'cf-bin-'))
+  for (const [name, body] of Object.entries(scripts)) writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+  const lock = join(home, 'cf_v2/.cf/heavy.lock')
+  const began = Date.now()
+  const holder = spawn(process.execPath, ['-e', `const fs = require('fs'); fs.mkdirSync(${JSON.stringify(lock)}, { recursive: true });
+    fs.writeFileSync(${JSON.stringify(join(lock, 'pid'))}, String(process.pid)); setTimeout(() => fs.rmSync(${JSON.stringify(lock)}, { recursive: true }), 1500)`])
+  while (!existsSync(join(lock, 'pid'))) await new Promise((r) => setTimeout(r, 10))
+  return { lock, bin, began, holder }
+}
+
+test('a heavy check waits for the heavy slot, a light one does not', async () => {
+  const { lock, bin, began, holder } = await weighing({ npm: 'exit 0', cargo: 'cat "$HOME/cf_v2/.cf/heavy.lock/pid"' })
+  try {
+    expect(npm(['test'], tmpdir(), join(bin, 'npm'))).toEqual({ ok: true, output: '' })
+    expect(readFileSync(join(lock, 'pid'), 'utf8')).toBe(String(holder.pid))
+    const seen: string[][] = []
+    const cargo = `${join(bin, 'cargo')} build-sbf`
+    expect(npm(['build-sbf'], tmpdir(), join(bin, 'cargo'), undefined, (doing, detail) => void seen.push([doing, detail])))
+      .toEqual({ ok: true, output: `${String(process.pid)}\n` })
+    expect(Date.now() - began).toBeGreaterThanOrEqual(1500)
+    expect(seen).toEqual([['waiting for the heavy slot', cargo], ['checks', cargo]])
+    expect(existsSync(lock)).toBe(false)
+  } finally {
+    holder.kill()
+  }
+})
+
+test('a scoped forge build is not heavy', async () => {
+  const { lock, bin, holder } = await weighing({ forge: 'exit 0' })
+  try {
+    expect(npm(['build', '--force', 'src'], tmpdir(), join(bin, 'forge'))).toEqual({ ok: true, output: '' })
+    expect(readFileSync(join(lock, 'pid'), 'utf8')).toBe(String(holder.pid))
+  } finally {
+    holder.kill()
+  }
 })

@@ -368,6 +368,18 @@ test('a submodule add lists an existing .gitmodules once', () => {
   expect(eventsOf(db, 7, 'files').filter((e) => e.message.startsWith('add .gitmodules'))).toHaveLength(1)
 })
 
+test('a ruling\'s update --init lists a gitlink already on main', () => {
+  const { db, home } = seeded(3)
+  writeFileSync(join(srcDir(home, 7), '.gitmodules'), '')
+  mkdirSync(join(srcDir(home, 7), 'site/sky-ui'), { recursive: true })
+  put(home, 7, 'rulings.md', '**Ruling (COO, 2026-10-08):** git submodule update --init site/sky-ui.\nfiles: .gitmodules, site/sky-ui\n')
+  expect(opened(db, home, 7)).toEqual([])
+  expect(filesOf(db, 7)).toEqual([{ path: '.gitmodules', is_new: false }, { path: 'site/sky-ui', is_new: true }])
+  const fence = fenceFor(db, 7, ['brief:files'])
+  expect(refuse(srcDir(home, 7), fence, 'site/sky-ui')).toBeNull()
+  expect(refuse(srcDir(home, 7), fence, '.gitmodules')).toBeNull()
+})
+
 test('a director waive\'s submodule add lists its path in the fence', async () => {
   const waived = async (url: string) => {
     const { db, home } = seeded(3)

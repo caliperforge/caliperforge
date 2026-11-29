@@ -160,12 +160,13 @@ const SUBMODULE = ['Read', 'Bash(git submodule add:*)']
 const fenced = (paths: string[], tools = SUBMODULE): Packet => ({ ...held(tools), refuse: (path) => refuse(cwd, paths, path) })
 const refusal = (command: string) => ({ continue: true, hookSpecificOutput: { permissionDecision: 'deny',
   permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` } })
-const shapes = ['git submodule add https://github.com/foundry-rs/forge-std lib/forge-std', 'git -C lib/v4-core checkout 3f1c9a2']
+const shapes = ['git submodule add https://github.com/foundry-rs/forge-std lib/forge-std', 'git submodule update --init lib/forge-std',
+  'git -C lib/v4-core checkout 3f1c9a2']
 const allowed = { continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } }
-const sky = ['git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui', 'git -C site/sky-ui checkout 2f257aae',
-  `git -C site/sky-ui checkout ${'a'.repeat(40)}`]
+const sky = ['git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui', 'git submodule update --init site/sky-ui',
+  'git -C site/sky-ui checkout 2f257aae', `git -C site/sky-ui checkout ${'a'.repeat(40)}`]
 
-test('1353a D1 D2 the gate admits a submodule add and its pin', () => {
+test('1353a D1 D2 the gate admits a submodule add, init and pin', () => {
   const p = fenced(['.gitmodules', 'lib'])
   for (const command of [...shapes, 'git submodule add https://github.com/foundry-rs/forge-std.git lib/forge-std',
     `git -C lib/v4-core checkout ${'a'.repeat(40)}`]) expect(gate(p, bash(command))).toEqual(allowed)
@@ -187,7 +188,10 @@ test('1353a D3 every other git is refused and the seat stays', () => {
   const site = fenced(['.gitmodules', 'site/sky-ui'])
   const url = 'git submodule add https://github.com/caliperforge/sky-ui.git'
   for (const command of [`${url} site/other`, `${url} site/../x`, `${url} /tmp/x`, `${url} site/sky-ui/`, `${url} .`,
-    'git -C site/other checkout 2f257aae', 'git -C site/../x checkout 2f257aae']) expect(gate(site, bash(command))).toMatchObject(refusal(command))
+    'git -C site/other checkout 2f257aae', 'git -C site/../x checkout 2f257aae', 'git submodule update site/sky-ui',
+    'git submodule update --init', 'git submodule update --init --recursive site/sky-ui', 'git submodule update --init site/../x',
+    'git submodule update --init site/sky-ui && git push', 'git submodule update --init /tmp/x',
+    'git submodule update --init site/other']) expect(gate(site, bash(command))).toMatchObject(refusal(command))
   for (const command of sky) expect(gate(fenced(['site/sky-ui']), bash(command))).toMatchObject(refusal(command))
 })
 

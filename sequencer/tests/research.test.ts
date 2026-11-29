@@ -809,6 +809,21 @@ test('fuzz-rig: the measurer runs in a fresh clone of main', async () => {
   expect(await check(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass' })
 })
 
+test('fuzz-rig: an ask filed on fuzz-rig runs in its clone', async () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(MEASURE, null, 'https://github.com/caliperforge/fuzz-rig/issues/117')
+  const sha = fuzzRig(w)
+  headed(w)
+  question(w.root, plan(w.db, 1))
+  const seen: Packet[] = []
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(sha)), (p) => seen.push(p))))
+    .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
+  const [packet] = seen
+  expect(packet?.cwd).toBe(clone)
+  expect(packet?.prompt).toContain(`# HEAD\n\n${sha}`)
+  expect(packet?.refuse(join(srcDir(w.root, 1), 'x.ts'))).toMatchObject({ origin_ref: 'seat.write_paths' })
+})
+
 test('fuzz-rig: a clone npm ci cannot install is refused', async () => {
   const clone = join(home(), 'cf_work/measure/1')
   const w = researching(RIGGED)

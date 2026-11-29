@@ -25,7 +25,9 @@ import { counted, powered } from '../../templates/powered.ts'
 import { KINDS } from '../../templates/report.ts'
 import { drift, mechanisms } from '../drift.ts'
 import { evict } from '../evict.ts'
+import { free, holder, take } from '../heavy.ts'
 import { hold, unhold } from '../hold.ts'
+import { slotted } from '../night.ts'
 import { dry, tick } from '../index.ts'
 import { route } from '../next.ts'
 import { kernel, mapOf } from '../steps.ts'
@@ -1285,6 +1287,39 @@ test('a rescored plan scores only inside the refuzz window', async () => {
   expect(eventsOf(db, 1, 'bench.fired')).toEqual([])
   await tick(db, root, provider, NIGHT)
   expect(eventsOf(db, 1, 'bench.fired')).toHaveLength(1)
+})
+
+const LABEL = `import shutil\nlabel = os.path.expanduser('~/cf_v2/.cf/heavy.lock/label')\nif os.path.exists(label): shutil.copy(label, f'results/{name}/label')\n`
+
+test('a rescored plan waits for the heavy slot and holds it', async () => {
+  vi.stubEnv('HOME', mkdtempSync(join(tmpdir(), 'cf-home-')))
+  const { root, db } = scoring(writes('.jsonl', PAIRS) + LABEL)
+  staffedIn(root)
+  dial(db, 3, AT)
+  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
+  end(db, 1, 'done')
+  reap(root, [1])
+  rescore(db, root, 1, 'coo', 'error rows')
+  expect(take('hand', process.pid)).toBe(true)
+  const { provider } = stub(1000, 'completed', true)
+  await tick(db, root, provider, NIGHT)
+  expect(planById(db, 1).wait_reason).toBe('long_job')
+  expect(eventsOf(db, 1, 'bench.fired')).toEqual([])
+  free(process.pid)
+  await tick(db, root, provider, NIGHT)
+  expect(eventsOf(db, 1, 'bench.fired')).toHaveLength(1)
+  expect(readFileSync(join(planDir(root, 1), 'fuzz-bench/results/euler-earn-m01/label'), 'utf8').trim()).toBe('plan 1: bench score')
+  expect(holder()).toBeNull()
+})
+
+test('a fuzzing step whose slot is taken does not run', () => {
+  vi.stubEnv('HOME', mkdtempSync(join(tmpdir(), 'cf-home-')))
+  const db = fresh(schema)
+  queued(db, 'bench', 2)
+  take('hand', process.pid)
+  const run = (): never => { throw new Error('ran') }
+  expect(slotted(planById(db, 1), mapOf('bench').at(2), run)).toMatchObject({ outcome: 'pass', held: true, spans: ['heavy_slot'], note: 'the heavy slot is taken: hand' })
+  expect(holder()).toMatchObject({ pid: process.pid, label: 'hand' })
 })
 
 test('D3 a root medusa.json that does not parse is refused', () => {

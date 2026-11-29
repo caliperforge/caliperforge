@@ -27,7 +27,7 @@ import { greenSince } from './base.ts'
 import { fireBrief, fireLanded, fireSeat } from './seat.ts'
 import { proved } from './ready.ts'
 import { kernel, mapOf, targetOf } from './steps.ts'
-import { fuzzes } from './night.ts'
+import { fuzzes, slotted } from './night.ts'
 import { kept } from './merge.ts'
 import { keyLock } from './keyring.ts'
 import { languageFor } from './route.ts'
@@ -224,7 +224,7 @@ function fire(db: Db, root: string, plan: PlanRow, step: Step, provider: Provide
     return standing === null ? model(db, plan, step, () => fireLanded(db, root, plan, step, provider)) : Promise.resolve(standing)
   }
   if (step.name === 'check') return check(db, root, plan)
-  return Promise.resolve(kernel(db, root, plan, wire, read))
+  return Promise.resolve(slotted(plan, step, () => kernel(db, root, plan, wire, read)))
 }
 
 const SEATS: Partial<Record<PlanRow['template'], Record<string, typeof grow>>> = {

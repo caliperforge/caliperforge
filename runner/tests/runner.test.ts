@@ -233,6 +233,25 @@ test('1433a D2 D3 every other git is refused and the seat stays', () => {
     'git checkout 2aee380', 'git status', 'git push']) expect(gate(p, bash(command))).toMatchObject(refusal(command))
 })
 
+const WORKTREE = ['Read', 'Bash(git worktree add:*)']
+const rigged = ['git worktree add pre 3f1c9a2', 'git submodule update --init --recursive', 'git -C pre submodule update --init --recursive']
+
+test('a measurer worktree and submodule init pass in its fence', () => {
+  for (const command of rigged) expect(gate(fenced([cwd], WORKTREE), bash(command))).toEqual(allowed)
+})
+
+test('every other worktree or init shape is refused', () => {
+  const p = fenced([cwd], WORKTREE)
+  for (const command of ['git worktree add ../2/pre 3f1c9a2', 'git worktree add /tmp/pre 3f1c9a2', 'git worktree add pre main',
+    'git -C ../2 submodule update --init --recursive', 'git submodule update --init --recursive && git push',
+    'git worktree remove pre', 'git push']) expect(gate(p, bash(command))).toMatchObject(refusal(command))
+  for (const command of rigged) {
+    for (const q of [fenced([cwd], ['Read']), held([])]) expect(gate(q, bash(command))).toMatchObject(refusal(command))
+  }
+  const init = 'git submodule update --init --recursive'
+  expect(gate(fenced(['.cf/measure'], WORKTREE), bash(init))).toMatchObject(refusal(init))
+})
+
 test('the fetcher dispatches one workflow on main of our repo', () => {
   const p = held(seat(root, 'fetcher').manifest.tools)
   const run = 'gh workflow run keychain-runbook.yml --repo caliperforge/ledger-rig --ref main'

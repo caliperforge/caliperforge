@@ -7,6 +7,7 @@ import { admitted, bare, type CostWall, type Fired, type Miss, type Packet, type
 import { ghWrite } from './gh.ts'
 import { cut, sealed } from './offline.ts'
 import { judged, real } from './read.ts'
+import { rigged } from './rigged.ts'
 
 const WRITES = new Set(['Write', 'Edit', 'NotebookEdit'])
 
@@ -251,6 +252,7 @@ function ran(packet: Packet, args: unknown): SyncHookJSONOutput {
     const dir = (CLONE.exec(rest) ?? MEASURED.exec(rest))?.[1]
     return dir !== undefined && packet.refuse(`.cf/measure/${dir}`) === null ? { continue: true } : refused
   }
+  if (packet.tools.includes('Bash(git worktree add:*)') && /^git(?:\s|$)/.test(rest)) return rigged(packet, rest) ? allow() : refused
   return admitted(packet.tools, rest) ? { continue: true } : refused
 }
 

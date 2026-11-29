@@ -802,6 +802,7 @@ test('fuzz-rig: the measurer runs in a fresh clone of main', async () => {
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
   const [packet] = seen
   expect(packet?.cwd).toBe(clone)
+  expect(packet?.offline).toBeUndefined()
   expect(headSha(clone)).toBe(sha)
   expect(packet?.prompt).toContain(`# HEAD\n\n${sha}`)
   expect(packet?.refuse('src/x.ts')).toBeNull()

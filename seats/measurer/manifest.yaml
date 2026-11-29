@@ -10,5 +10,7 @@ tools:
   - Bash(forge:*)
   - Bash(medusa:*)
   - Bash(node src/cli.ts:*)
+  - Bash(git worktree add:*)
+  - Bash(git submodule update --init:*)
 write_paths:
   - .cf/measure

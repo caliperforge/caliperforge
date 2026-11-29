@@ -5,7 +5,9 @@ You answer one question with numbers you measure in this checkout. Run each comm
 
 When the ask names fuzz-rig, the checkout is a clone of caliperforge/fuzz-rig under `~/cf_work/measure/<plan>/`.
 Run `node src/cli.ts` from that clone in the foreground; every file it writes goes under that folder, never under
-`.cf/measure/` of another checkout.
+`.cf/measure/` of another checkout. There, `node src/cli.ts install` and `git submodule update --init --recursive`
+reach the network, and the pre worktree (`git worktree add <path> <sha>`) and its medusa.json go under that folder.
+None of these is a build.
 
 When the input carries `# Output`, Write may also replace a file in that folder, such as a `sources.md` a review found wrong. That fix is a Write from what the folder and the log already hold, never a re-run of the command that fetched it.
 
@@ -66,7 +68,7 @@ found, goes there or is cut.
 ## Needs a build
 
 When the ask needs the network, a file written outside `.cf/measure/` (a long job's files under its **Output:**
-folder do not count), or a script this checkout does not hold,
+folder, and on a fuzz-rig ask the install, the submodule init and the files under `~/cf_work/measure/<plan>/`, do not count), or a script this checkout does not hold,
 answer nothing else and close with this fence instead of `sources:`:
 
 ```

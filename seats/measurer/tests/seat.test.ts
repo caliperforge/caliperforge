@@ -12,7 +12,8 @@ const root = join(import.meta.dirname, '../../..')
 test('D7: the manifest runs uv and writes only .cf/measure', () => {
   expect(seat(root, 'measurer').manifest).toEqual({
     seat: 'measurer', model: 'claude-opus-5-5', effort: 'medium',
-    tools: ['Read', 'Grep', 'Glob', 'Write', 'Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(node src/cli.ts:*)'], write_paths: ['.cf/measure'],
+    tools: ['Read', 'Grep', 'Glob', 'Write', 'Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(node src/cli.ts:*)',
+      'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)'], write_paths: ['.cf/measure'],
   })
 })
 
@@ -54,7 +55,10 @@ test('D2: the prompt runs forge and medusa', () => {
 
 test('D3: the prompt answers needs_build for network or writes', () => {
   const prompt = seat(root, 'measurer').prompt
-  for (const part of ['## Needs a build', 'outcome: needs_build', 'network', 'outside `.cf/measure/`', '`# Output`', 'never a re-run']) expect(prompt).toContain(part)
+  for (const part of ['## Needs a build', 'outcome: needs_build', 'network', 'outside `.cf/measure/`', '`# Output`', 'never a re-run',
+    '`node src/cli.ts install`', '`git submodule update --init --recursive`', '`git worktree add <path> <sha>`']) expect(prompt).toContain(part)
+  const needs = prompt.slice(prompt.indexOf('## Needs a build'), prompt.indexOf('## Closing fence'))
+  for (const part of ['the install, the submodule init', '`~/cf_work/measure/<plan>/`, do not count']) expect(needs).toContain(part)
 })
 
 test('the prompt names a Run command for a job past one call', () => {

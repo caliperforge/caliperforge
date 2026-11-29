@@ -102,6 +102,13 @@ export function jobRun(db: Db, root: string, plan: PlanRow): Ran[] {
   return job === null ? [] : [{ command: job.command, output: readFileSync(join(job.out, 'job.log'), 'utf8') }]
 }
 
+export function queued(db: Db): number[] {
+  const ended = new Set(terminal(db))
+  const newest = new Map(ofKind(db, KIND).map((e, order) => [e.plan ?? 0, { actor: e.actor, order }]))
+  return [...newest].filter(([plan, { actor }]) => actor === 'queued' && !ended.has(plan))
+    .sort(([, a], [, b]) => a.order - b.order).map(([plan]) => plan)
+}
+
 export function longJobs(db: Db, root: string, now: Date): void {
   const seconds = count(db, 'research.long_job_seconds')
   const ended = new Set(terminal(db))
@@ -127,8 +134,7 @@ export function longJobs(db: Db, root: string, now: Date): void {
     if (ended.has(plan)) continue
     end(db, plan, 'halted', `long job walled at ${String(seconds)}s: ${job.command}`)
   }
-  const [next] = [...newest].filter(([plan, { actor }]) => actor === 'queued' && !ended.has(plan))
-    .sort(([, a], [, b]) => a.order - b.order).map(([plan]) => plan)
+  const [next] = queued(db)
   if (next === undefined) return
   const job = JSON.parse(get(root, next, 'queued.json')) as { command: string; out: string; cwd: string }
   if (take(label(next, job.command))) detach(db, root, next, job.command, job.out, job.cwd)

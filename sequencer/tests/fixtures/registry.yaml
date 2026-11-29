@@ -163,6 +163,12 @@
   where: "kind = 'check' AND outcome = 'refuse' AND message LIKE 'quote not in the run''s output%'"
   gap: 14d
   expected: 0
+- name: heavy_slot
+  table: events
+  column: at
+  where: "kind = 'long_job' AND actor = 'started' AND EXISTS (SELECT 1 FROM events o WHERE o.kind = 'long_job' AND o.actor = 'started' AND o.plan <> events.plan AND o.id < events.id AND julianday(o.at) >= julianday(events.at, '-' || (SELECT value FROM settings WHERE key = 'research.long_job_seconds') || ' seconds') AND NOT EXISTS (SELECT 1 FROM events x WHERE x.plan = o.plan AND x.kind = 'long_job' AND x.actor IN ('exited', 'walled') AND x.id > o.id AND x.id < events.id))"
+  gap: 7d
+  expected: 0
 - name: text_review
   table: runs
   column: at

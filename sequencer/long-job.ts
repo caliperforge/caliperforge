@@ -10,6 +10,7 @@ import { alive } from '../store/leases.ts'
 import { end, type PlanRow, terminal } from '../store/plans.ts'
 import { work } from '../templates/research.ts'
 import type { Ran } from '../templates/verified.ts'
+import { free, handOver, take } from './heavy.ts'
 import type { Outcome } from './kind.ts'
 import { get, maybe, put, srcDir } from './workspace.ts'
 
@@ -38,8 +39,9 @@ function current(db: Db, root: string, plan: number): (Job & { code: string }) |
   return job.ask === askDigest(root, plan) ? { ...job, code: newest.message.slice('exit '.length) } : null
 }
 
-/** The plan's job has exited, or its process group is alive and inside `research.long_job_seconds`. */
+/** The plan's job is queued for the heavy slot or has exited, or its process group is alive and inside `research.long_job_seconds`. */
 export function awaited(db: Db, root: string, plan: number, now: Date): boolean {
+  if (eventsOf(db, plan, KIND).at(-1)?.actor === 'queued') return true
   const job = jobOf(root, plan)
   if (existsSync(join(job.out, 'job.exit'))) return true
   return alive(-job.pid) && now.getTime() - Date.parse(job.at) < count(db, 'research.long_job_seconds') * 1000
@@ -51,12 +53,19 @@ export function launched(db: Db, root: string, plan: PlanRow, reply: string, fol
   const out = folder ?? (named === undefined ? null : work(named))
   if (out === null) return { outcome: 'refuse', spans: ['research.long_job'], note: '**Run:** needs an **Output:** folder under ~/cf_work/' }
   mkdirSync(out, { recursive: true })
-  detach(db, root, plan, command, out, cwd)
+  if (!take(label(plan.id, command))) {
+    put(root, plan.id, 'queued.json', JSON.stringify({ command, out, cwd }))
+    logged(db, { plan: plan.id, kind: KIND, actor: 'queued', outcome: 'pass', message: command, pointer: null, run: null })
+    return { outcome: 'pass', held: true, spans: [], note: `long job queued for the heavy slot: ${command}` }
+  }
+  detach(db, root, plan.id, command, out, cwd)
   return { outcome: 'pass', held: true, spans: [], note: `long job started: ${command}` }
 }
 
+const label = (plan: number, command: string): string => `plan ${String(plan)}: ${command}`
+
 /** `job.exit` is renamed into place, so a tick never reads it half written. */
-function detach(db: Db, root: string, plan: PlanRow, command: string, out: string, cwd: string): void {
+function detach(db: Db, root: string, plan: number, command: string, out: string, cwd: string): void {
   const log = join(out, 'job.log')
   rmSync(join(out, 'job.exit'), { force: true })
   const fd = openSync(log, 'w')
@@ -64,11 +73,19 @@ function detach(db: Db, root: string, plan: PlanRow, command: string, out: strin
     { cwd, detached: true, stdio: ['ignore', fd, fd], env: credential().env })
   child.unref()
   closeSync(fd)
-  put(root, plan.id, 'job.json', JSON.stringify({ command, out, pid: child.pid, at: new Date().toISOString(), ask: askDigest(root, plan.id) }))
-  logged(db, { plan: plan.id, kind: KIND, actor: 'started', outcome: 'pass', message: command, pointer: log, run: null })
+  if (child.pid === undefined) {
+    free(process.pid)
+    throw new Error(`long job did not spawn: ${command}`)
+  }
+  handOver(child.pid)
+  put(root, plan, 'job.json', JSON.stringify({ command, out, pid: child.pid, at: new Date().toISOString(), ask: askDigest(root, plan) }))
+  logged(db, { plan, kind: KIND, actor: 'started', outcome: 'pass', message: command, pointer: log, run: null })
 }
 
-export const running = (db: Db, plan: PlanRow): boolean => eventsOf(db, plan.id, KIND).at(-1)?.actor === 'started'
+export const running = (db: Db, plan: PlanRow): boolean => {
+  const actor = eventsOf(db, plan.id, KIND).at(-1)?.actor
+  return actor === 'started' || actor === 'queued'
+}
 
 /** The `# Long job` section gather's input gains once the job has exited. */
 export function exited(db: Db, root: string, plan: PlanRow): string | null {
@@ -88,13 +105,15 @@ export function jobRun(db: Db, root: string, plan: PlanRow): Ran[] {
 export function longJobs(db: Db, root: string, now: Date): void {
   const seconds = count(db, 'research.long_job_seconds')
   const ended = new Set(terminal(db))
-  for (const [plan, actor] of new Map(ofKind(db, KIND).map((e) => [e.plan ?? 0, e.actor]))) {
+  const newest = new Map(ofKind(db, KIND).map((e, order) => [e.plan ?? 0, { actor: e.actor, order }]))
+  for (const [plan, { actor }] of newest) {
     if (actor !== 'started') continue
     const job = jobOf(root, plan)
     const log = join(job.out, 'job.log')
     const exit = join(job.out, 'job.exit')
     if (existsSync(exit)) {
       logged(db, { plan, kind: KIND, actor: 'exited', outcome: 'pass', message: `exit ${readFileSync(exit, 'utf8').trim()}`, pointer: log, run: null })
+      free(job.pid)
       continue
     }
     if (now.getTime() - Date.parse(job.at) < seconds * 1000) continue
@@ -104,7 +123,13 @@ export function longJobs(db: Db, root: string, now: Date): void {
       if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
     }
     logged(db, { plan, kind: KIND, actor: 'walled', outcome: 'refuse', message: `walled at ${String(seconds)}s`, pointer: log, run: null })
+    free(job.pid)
     if (ended.has(plan)) continue
     end(db, plan, 'halted', `long job walled at ${String(seconds)}s: ${job.command}`)
   }
+  const [next] = [...newest].filter(([plan, { actor }]) => actor === 'queued' && !ended.has(plan))
+    .sort(([, a], [, b]) => a.order - b.order).map(([plan]) => plan)
+  if (next === undefined) return
+  const job = JSON.parse(get(root, next, 'queued.json')) as { command: string; out: string; cwd: string }
+  if (take(label(next, job.command))) detach(db, root, next, job.command, job.out, job.cwd)
 }

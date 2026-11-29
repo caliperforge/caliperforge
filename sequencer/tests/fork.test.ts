@@ -1,12 +1,37 @@
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
-import { checkout, cloned, maybe } from '../workspace.ts'
+import { afterEach, expect, test, vi } from 'vitest'
+import { checkout, cloned, maybe, type Checkout } from '../workspace.ts'
 import { git } from './bases.ts'
 import { world } from './world.ts'
 
 const BRANCH = 'widget-12-a1'
+
+afterEach(() => { vi.unstubAllEnvs() })
+
+/** Adds `lib/dep`, a submodule of `remotes/acme/dep` at the second of its two commits whose `.gitmodules` url is `url`, to the upstream's main. */
+function submoduled(root: string, url = join(root, 'remotes/acme/dep')): void {
+  vi.stubEnv('GIT_CONFIG_COUNT', '1')
+  vi.stubEnv('GIT_CONFIG_KEY_0', 'protocol.file.allow')
+  vi.stubEnv('GIT_CONFIG_VALUE_0', 'always')
+  const dep = join(root, 'remotes/acme/dep')
+  mkdirSync(dep, { recursive: true })
+  git(dep, ['init', '-q'])
+  for (const body of ['one\n', 'two\n']) committed(dep, 'Dep.txt', body)
+  const upstream = join(root, 'remotes/acme/widget')
+  git(upstream, ['submodule', 'add', '-q', dep, 'lib/dep'])
+  committed(upstream, '.gitmodules', `[submodule "lib/dep"]\n\tpath = lib/dep\n\turl = ${url}\n`)
+}
+
+function committed(dir: string, path: string, body: string): void {
+  writeFileSync(join(dir, path), body)
+  git(dir, ['add', '-A'])
+  git(dir, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', path])
+}
+
+const head = (dir: string): string => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim()
+const again = (root: string): Checkout => checkout(root, 1, 'acme/widget', BRANCH, 'main', () => '')
 
 test('D1 a missing fork is forked once, then cloned from main', () => {
   const w = world()
@@ -89,4 +114,38 @@ test('D3 empty remotes throw and write no base', () => {
 
   expect(() => checkout(w.root, 1, 'acme/widget', BRANCH, 'main', () => '')).toThrow(/couldn't find remote ref HEAD/)
   expect(maybe(w.root, 1, 'base.sha')).toBeNull()
+})
+
+test('a fresh checkout fills the submodule main carries', () => {
+  const w = world()
+  submoduled(w.root)
+
+  expect(readFileSync(join(again(w.root).dir, 'lib/dep/Dep.txt'), 'utf8')).toBe('two\n')
+})
+
+test('a reused checkout fills a submodule left empty', () => {
+  const w = world()
+  submoduled(w.root)
+  git(again(w.root).dir, ['submodule', 'deinit', '-q', '-f', 'lib/dep'])
+
+  expect(readFileSync(join(again(w.root).dir, 'lib/dep/Dep.txt'), 'utf8')).toBe('two\n')
+})
+
+test('a submodule moved in the checkout keeps its commit', () => {
+  const w = world()
+  submoduled(w.root)
+  const sub = join(again(w.root).dir, 'lib/dep')
+  git(sub, ['checkout', '-q', 'HEAD~1'])
+  const pinned = head(sub)
+
+  again(w.root)
+  expect(head(sub)).toBe(pinned)
+})
+
+test('a submodule url that does not resolve throws every time', () => {
+  const w = world()
+  submoduled(w.root, join(w.root, 'remotes/acme/gone'))
+
+  expect(() => again(w.root)).toThrow(/remotes\/acme\/gone/)
+  expect(() => again(w.root)).toThrow(/remotes\/acme\/gone/)
 })

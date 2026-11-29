@@ -350,6 +350,24 @@ test('a ruling\'s submodule add lists its path before it exists', () => {
   expect(eventsOf(other.db, 7, 'files')).toEqual([{ actor: 'ruling', outcome: 'pass', message: 'add site/sky-ui: named in rulings.md' }])
 })
 
+test('a director waive\'s submodule add lists its path in the fence', async () => {
+  const waived = async (url: string) => {
+    const { db, home } = seeded(3)
+    const said = `---\nmove: waive\nwhy: the ruling names it\ninstruction: git submodule add ${url} site/sky-ui, then pin it\n`
+      + 'files: .gitmodules, site/sky-ui\nresume at: step 2\n---\n'
+    await woke(db, home, stub('', said), now, () => undefined, wire)
+    return { db, fence: fenceFor(db, 7, ['brief:files']), src: srcDir(home, 7) }
+  }
+  const got = await waived('https://github.com/caliperforge/sky-ui.git')
+  expect(filesOf(got.db, 7)).toContainEqual({ path: 'site/sky-ui', is_new: true })
+  expect(eventsOf(got.db, 7, 'files')).toContainEqual({ actor: 'ruling', outcome: 'pass', message: 'add site/sky-ui: named in issue.md' })
+  expect(got.fence).toContain('site/sky-ui')
+  expect(refuse(got.src, got.fence, 'site/sky-ui')).toBeNull()
+  const gitlab = await waived('https://gitlab.com/caliperforge/sky-ui.git')
+  expect(filesOf(gitlab.db, 7).map((f) => f.path)).not.toContain('site/sky-ui')
+  expect(refuse(gitlab.src, gitlab.fence, 'site/sky-ui')).not.toBeNull()
+})
+
 async function aliased(answer: (alias: string) => string, setup: (s: { db: Db; home: string }) => void = () => undefined) {
   const { db, home } = seeded(3)
   const alias = join(mkdtempSync(join(tmpdir(), 'cf-alias-')), 'root')

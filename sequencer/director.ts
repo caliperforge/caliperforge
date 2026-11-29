@@ -306,11 +306,11 @@ const resumeAt = (m: z.infer<typeof Said>): number | undefined => /^(?:step )?(\
 
 function waiving(db: Db, root: string, plan: PlanRow, m: z.infer<typeof Said>): boolean {
   if (plan.state !== 'blocked_on_ceo' || rule(db, root, plan, 'director', written(m)) === null) return false
+  opened(db, root, plan.id)
   const refusal = maybe(root, plan.id, 'refusal.md') ?? ''
   if (DESIGN.test(refusal)) waive(root, plan.id, m.why)
   const from = /^step (\d+) /.exec(refusal)?.[1]
-  const src = srcDir(root, plan.id)
-  const tree = cloned(src) ? snapshot(src) : undefined
+  const src = srcDir(root, plan.id), tree = cloned(src) ? snapshot(src) : undefined
   if (from !== undefined && tree !== undefined && resumed(db, plan.id, Number(from), tree, 'director')) {
     move(root, plan.id, 'refusal.md', 'refusal.prev.md')
   } else afresh(root, plan.id, retried(db, plan.id, 'director'))

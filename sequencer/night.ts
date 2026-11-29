@@ -3,15 +3,31 @@ import { hhmm } from '../store/lanes.ts'
 import { held as leased } from '../store/leases.ts'
 import { allPlans, inWindow, pipeNamed, type PipeRow, type PlanRow } from '../store/plans.ts'
 import type { Step } from '../templates/pr-path.ts'
+import { free, holder, take } from './heavy.ts'
+import type { Outcome } from './kind.ts'
 
 /** The bench steps that run Medusa. */
 export function fuzzes(plan: PlanRow, step: Step): boolean {
   return plan.template === 'bench' && (step.name === 'score' || step.name === 'null_check')
 }
 
-export function benchWait(db: Db, plan: PlanRow, step: Step, now: Date): 'bench_score_busy' | 'bench_night' | null {
+export function benchWait(db: Db, plan: PlanRow, step: Step, now: Date): 'bench_score_busy' | 'bench_night' | 'long_job' | null {
   if (plan.template === 'bench' && step.name === 'score' && scoring(db, plan)) return 'bench_score_busy'
-  return fuzzes(plan, step) && !night(db, now) ? 'bench_night' : null
+  if (fuzzes(plan, step) && !night(db, now)) return 'bench_night'
+  return fuzzes(plan, step) && holder() !== null ? 'long_job' : null
+}
+
+/** A fuzzing step runs inside the tick, so the tick's own pid holds the slot until it returns. */
+export function slotted(plan: PlanRow, step: Step, run: () => Outcome): Outcome {
+  if (!fuzzes(plan, step)) return run()
+  if (!take(`plan ${String(plan.id)}: bench ${step.name}`)) {
+    return { outcome: 'pass', held: true, spans: ['heavy_slot'], note: `the heavy slot is taken: ${holder()?.label ?? ''}` }
+  }
+  try {
+    return run()
+  } finally {
+    free(process.pid)
+  }
 }
 
 /** Another open bench plan at this step is leased by a live tick: scores share the host, so one runs at a time. */

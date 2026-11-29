@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import ts from 'typescript'
 import { walk } from '../checks/tree.ts'
-import { parse } from '../rails/diff.ts'
+import { type FileDiff, parse } from '../rails/diff.ts'
 import { exported, lineAt, touched } from '../rails/tight/source.ts'
 import { block } from '../sequencer/handout.ts'
 import { languageOfPath } from '../sequencer/route.ts'
@@ -35,12 +35,18 @@ export interface Changed {
 export function inContext(db: Db, plan: number, repo: string, diff: string): string | undefined {
   const listed = new Set(filesOf(db, plan).map((f) => f.path))
   const changed = parse(diff)
-    .filter((f) => !f.deleted && listed.has(f.path) && statSync(join(repo, f.path), { throwIfNoEntry: false })?.isFile() === true)
-    .map((f) => (f.path.endsWith('.ts') ? declarations : windows)(repo, f.path, new Set([...f.added, ...f.removed].map((l) => l.line))))
+    .filter((f) => !f.deleted && listed.has(f.path) && statSync(join(repo, f.path), { throwIfNoEntry: false }) !== undefined)
+    .map((f) => statSync(join(repo, f.path)).isDirectory() ? pinned(f)
+      : (f.path.endsWith('.ts') ? declarations : windows)(repo, f.path, new Set([...f.added, ...f.removed].map((l) => l.line))))
   const blocks = changed.flatMap((c) => c.blocks)
   if (blocks.length === 0) return undefined
   const users = importers(repo, new Map(changed.map((c) => [c.path, c.names])))
   return (users.length === 0 ? blocks : [...blocks, `## Imported by\n\n${users.map((p) => `- ${p}`).join('\n')}`]).join('\n\n')
+}
+
+function pinned(f: FileDiff): Changed {
+  const sha = f.added.map((l) => /^Subproject commit ([0-9a-f]+)/.exec(l.text)?.[1]).find((s) => s !== undefined)
+  return { path: f.path, blocks: sha === undefined ? [] : [`## ${f.path}\n\nSubmodule pinned at ${sha}`], names: new Set() }
 }
 
 function declarations(repo: string, path: string, hunks: Set<number>): Changed {

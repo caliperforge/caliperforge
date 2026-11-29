@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import ts from 'typescript'
 import { walk } from '../checks/tree.ts'
@@ -35,7 +35,7 @@ export interface Changed {
 export function inContext(db: Db, plan: number, repo: string, diff: string): string | undefined {
   const listed = new Set(filesOf(db, plan).map((f) => f.path))
   const changed = parse(diff)
-    .filter((f) => !f.deleted && listed.has(f.path) && existsSync(join(repo, f.path)))
+    .filter((f) => !f.deleted && listed.has(f.path) && statSync(join(repo, f.path), { throwIfNoEntry: false })?.isFile() === true)
     .map((f) => (f.path.endsWith('.ts') ? declarations : windows)(repo, f.path, new Set([...f.added, ...f.removed].map((l) => l.line))))
   const blocks = changed.flatMap((c) => c.blocks)
   if (blocks.length === 0) return undefined

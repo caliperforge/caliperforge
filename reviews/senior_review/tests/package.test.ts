@@ -54,7 +54,15 @@ test('D6: only listed files, never a stray; no rows, no context',() => {
   expect(inContext(bare.db, bare.plan, bare.repo, diff)).toBeUndefined()
 })
 
-const BOTH = `${fenced('src/a.ts:1-4', A.slice(0, 4))}\n\n${fenced('src/b.ts:3-5', B.slice(2, 5))}`
+test('a listed gitlink folder gets no block', () => {
+  const { db, plan, repo } = setup(['src/a.ts', 'site/sky-ui'])
+  mkdirSync(join(repo, 'site/sky-ui'), { recursive: true })
+  const gitlink = '--- /dev/null\n+++ b/site/sky-ui\n@@ -0,0 +1 @@\n+Subproject commit 2f257aae\n'
+  expect(inContext(db, plan, repo, ONE + gitlink)).toBe(fenced('src/a.ts:1-4', A.slice(0, 4)))
+  expect(inContext(db, plan, repo, gitlink)).toBeUndefined()
+})
+
+const BOTH =`${fenced('src/a.ts:1-4', A.slice(0, 4))}\n\n${fenced('src/b.ts:3-5', B.slice(2, 5))}`
 
 test('85b D1: a diff lists the importers of its changed exports',() => {
   const { db, plan, repo } = setup(['src/a.ts', 'src/b.ts'], { 'd.ts': "import { one } from './a.ts'\n", 'e.ts': "import { three } from './b.ts'\n" })

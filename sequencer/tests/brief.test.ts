@@ -241,6 +241,8 @@ test('D1-D3: a Files row on a file over 300 lines names its range', () => {
   expect(row('- a/short.ts')).toBeNull()
   expect(row('- a/new.ts (new)')).toBeNull()
   expect(row('- a/long.ts (new)')).toMatchObject({ span: 'a/long.ts', reason: holding('already in the tree') })
+  mkdirSync(join(dir, 'a/sub'))
+  expect(row('- `.gitmodules` (new)', '- `a/sub`')).toBeNull()
 })
 
 test('D1-D4: a dependency name cites its .d.ts line', () => {

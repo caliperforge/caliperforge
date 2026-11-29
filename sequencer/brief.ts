@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseDocument } from 'yaml'
 import { z } from 'zod'
@@ -361,7 +361,7 @@ function meant(path: string, src: string): string {
 function ranged(brief: string, src: string): Refused | null {
   const rows = section(brief, '## Files').split('\n').filter((l) => /^\s*[-*]/.test(l))
   for (const { path, is_new } of files(brief)) {
-    if (is_new || !existsSync(join(src, path))) continue
+    if (is_new || statSync(join(src, path), { throwIfNoEntry: false })?.isFile() !== true) continue
     const n = readFileSync(join(src, path), 'utf8').split('\n').length
     const named = rows.some((row) => row.split(`${path}:`).slice(1).some((after) => /^\d+-\d+/.test(after)))
     if (n > WHOLE && !named) return { span: path, reason: `${path} is ${String(n)} lines; name the range` }

@@ -54,12 +54,31 @@ test('D6: only listed files, never a stray; no rows, no context',() => {
   expect(inContext(bare.db, bare.plan, bare.repo, diff)).toBeUndefined()
 })
 
-test('a listed gitlink folder gets no block', () => {
-  const { db, plan, repo } = setup(['src/a.ts', 'site/sky-ui'])
-  mkdirSync(join(repo, 'site/sky-ui'), { recursive: true })
-  const gitlink = '--- /dev/null\n+++ b/site/sky-ui\n@@ -0,0 +1 @@\n+Subproject commit 2f257aae\n'
-  expect(inContext(db, plan, repo, ONE + gitlink)).toBe(fenced('src/a.ts:1-4', A.slice(0, 4)))
-  expect(inContext(db, plan, repo, gitlink)).toBeUndefined()
+const OLD = 'a'.repeat(40)
+const NEW = 'b'.repeat(40)
+const PIN = `--- /dev/null\n+++ b/site/sky-ui\n@@ -0,0 +1 @@\n+Subproject commit ${NEW}\n`
+
+function gitlinked(): ReturnType<typeof setup> {
+  const made = setup(['site/sky-ui', 'src/a.ts'])
+  mkdirSync(join(made.repo, 'site/sky-ui'), { recursive: true })
+  return made
+}
+
+test('a listed gitlink shows as its pinned sha', () => {
+  const { db, plan, repo } = gitlinked()
+  expect(inContext(db, plan, repo, PIN)).toBe(`## site/sky-ui\n\nSubmodule pinned at ${NEW}`)
+  const moved = hunk('site/sky-ui', `@@ -1 +1 @@\n-Subproject commit ${OLD}\n+Subproject commit ${NEW}`)
+  expect(inContext(db, plan, repo, moved)).toBe(`## site/sky-ui\n\nSubmodule pinned at ${NEW}`)
+})
+
+test('a gitlink beside a .ts hunk keeps the .ts block', () => {
+  const { db, plan, repo } = gitlinked()
+  expect(inContext(db, plan, repo, PIN + ONE)).toBe(`## site/sky-ui\n\nSubmodule pinned at ${NEW}\n\n${fenced('src/a.ts:1-4', A.slice(0, 4))}`)
+})
+
+test('a listed folder with no pinned sha gives no context', () => {
+  const { db, plan, repo } = gitlinked()
+  expect(inContext(db, plan, repo, hunk('site/sky-ui', '@@ -0,0 +1 @@\n+x'))).toBeUndefined()
 })
 
 const BOTH = `${fenced('src/a.ts:1-4', A.slice(0, 4))}\n\n${fenced('src/b.ts:3-5', B.slice(2, 5))}`

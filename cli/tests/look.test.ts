@@ -1,14 +1,14 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { world } from '../../sequencer/tests/world.ts'
-import { planDir, put } from '../../sequencer/workspace.ts'
+import { SELF, git, headSha, planDir, put } from '../../sequencer/workspace.ts'
 import { ofKind } from '../../store/events.ts'
 import { migrate, open, type Db } from '../../store/index.ts'
 import { select } from '../../store/look.ts'
 import type { Read } from '../gh.ts'
-import { looked, planFile, ref, thread } from '../look.ts'
+import { history, looked, planFile, ref, thread } from '../look.ts'
 
 /** A migrated file database with its writer left open, as a live tick holds one. */
 function file(): { dir: string; path: string; handle: Db } {
@@ -105,6 +105,38 @@ test('D3 thread reads an issue and a PR as before', () => {
     ['pr', 'view', '2', '--repo', 'acme/widget', '--json', 'title,body,comments,reviews'],
   ])
   expect(() => thread('acme/widget', 'commit', 3, recorded)).toThrow('issue or pr')
+})
+
+function commit(dir: string, file: string, text: string, date: string, message: string): string {
+  writeFileSync(join(dir, file), text)
+  git(dir, ['add', file])
+  git(dir, ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-q',
+    `--date=${date}T00:00:00`, '-m', message])
+  return headSha(dir)
+}
+
+test('history prints commits changing the string, oldest first', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cf-look-'))
+  git(dir, ['init', '-q'])
+  const added = commit(dir, 'x.ts', 'const CAP = 10\n', '2026-01-01', 'Add the cap\n\nA reason.\n\nCloses caliperforge/caliperforge#1\nPlan 7')
+  const copied = commit(dir, 'y.ts', 'const CAP = 10\n', '2026-01-02', 'Copy the cap\n\nCloses caliperforge/caliperforge#2')
+  const raised = commit(dir, 'x.ts', 'const CAP = 20\n', '2026-01-03', 'Raise the cap\n\nPlan 8')
+  git(dir, ['update-ref', 'refs/remotes/origin/main', 'HEAD'])
+  commit(dir, 'y.ts', '', '2026-01-04', 'Drop the copy')
+  expect(history(dir, SELF, 'log', 'CAP = 10', 'x.ts')).toBe(
+    `${added} 2026-01-01 Add the cap\nCloses caliperforge/caliperforge#1\nPlan 7\n${raised} 2026-01-03 Raise the cap\nPlan 8`)
+  expect(history(dir, SELF, 'log', 'CAP = 10')).toBe(`${added} 2026-01-01 Add the cap\nCloses caliperforge/caliperforge#1\nPlan 7\n`
+    + `${copied} 2026-01-02 Copy the cap\nCloses caliperforge/caliperforge#2\n${raised} 2026-01-03 Raise the cap\nPlan 8`)
+})
+
+test.each([
+  { name: 'another repo', repo: 'pashov/skills', verb: 'log', string: 'CAP', path: undefined },
+  { name: 'another verb', repo: SELF, verb: 'show', string: 'CAP', path: undefined },
+  { name: 'an empty string', repo: SELF, verb: 'log', string: '', path: undefined },
+  { name: 'an absolute path', repo: SELF, verb: 'log', string: 'CAP', path: '/etc/passwd' },
+  { name: 'a path with ..', repo: SELF, verb: 'log', string: 'CAP', path: 'x/../../y' },
+])('history refuses $name before git runs', ({ repo, verb, string, path }) => {
+  expect(() => history(mkdtempSync(join(tmpdir(), 'cf-look-')), repo, verb, string, path)).toThrow(/^cf look git/)
 })
 
 test('D5 looked names the plan the command ran from', () => {

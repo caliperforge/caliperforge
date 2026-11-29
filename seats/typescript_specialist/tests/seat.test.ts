@@ -83,13 +83,15 @@ test('D1: What to check opens the prompt with TypeScript checks', () => {
   for (const word of ['caller', 'import', 'Date.parse', 'second = 60', 'description', 'result: {}']) expect(checks).toContain(word)
 })
 
-test('D4: the seat resolves a ref and runs no other look', () => {
+test('D4: the seat reads refs and history, runs no other look', () => {
   const { manifest, prompt } = seat(root, 'typescript_specialist')
   const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'), true)
   const ran = (command: string) =>
     gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
   expect(ran('cf look gh pashov/skills ref main')).toEqual({ continue: true })
-  for (const command of ['git ls-remote https://github.com/pashov/skills', 'cf look store "SELECT 1"', 'cf look plan 1 ask.md', 'cf look gh a/b ref main && curl x']) {
+  expect(ran('cf look git caliperforge/caliperforge log -S CAP -- sequencer/checks.ts')).toEqual({ continue: true })
+  for (const command of ['git ls-remote https://github.com/pashov/skills', 'cf look store "SELECT 1"', 'cf look plan 1 ask.md',
+    'cf look gh a/b ref main && curl x', 'git log -S CAP', 'cf look git caliperforge/caliperforge log -S CAP && curl x']) {
     expect(ran(command)).toMatchObject({
       continue: true,
       hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` },

@@ -5,6 +5,8 @@ import { openings } from '../precedents/openings.ts'
 import { claudeAgentSdk } from '../providers/claude-agent-sdk/index.ts'
 import { self } from '../rails/tight/index.ts'
 import { fire } from '../runner/index.ts'
+import { holder } from '../sequencer/heavy.ts'
+import { queued } from '../sequencer/long-job.ts'
 import { relabel } from '../sequencer/priority.ts'
 import { liveTree, SIGNOFF } from '../sequencer/workspace.ts'
 import { dump, migrate, open as openDb, type Db } from '../store/index.ts'
@@ -19,7 +21,7 @@ import { holderOf, HOLDERS, overlapWaits, parked, pipeNamed } from '../store/pla
 import { tally } from '../store/record.ts'
 import { backfillTickets } from '../store/tickets.ts'
 import { backfill } from '../store/transcript.ts'
-import { actors, actorSection, byType, type ByType, caught, caughtSection, costs, costSection, day, fileWaits, halted, hands, heldBy, laneLine, misses, missSection, open as openPlans,
+import { actors, actorSection, byType, type ByType, caught, caughtSection, costs, costSection, day, fileWaits, halted, hands, heavySection, heldBy, laneLine, misses, missSection, open as openPlans,
   rulings, section, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
 import { check, fill } from './digests.ts'
 import { directorSection, fixerLine, handUpLine } from './director.ts'
@@ -218,6 +220,7 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     out(staffingSection(unstaffed(root)))
     out(laneLine(lanes(handle, hhmm(handle))))
     out(waitLine(waits(handle)) + fileWaits(overlapWaits(handle)))
+    out(heavySection(holder(), queued(handle), new Date()))
     out(greptileLine(root, new Date()))
     out(missSection(misses(handle, root, new Date())))
     out(caughtSection(caught(handle, root, new Date())))

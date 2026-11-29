@@ -22,7 +22,7 @@ import { capped, faulted, narrow, offline } from '../rails.ts'
 import { recipes } from '../recipes.ts'
 import { streak } from '../refusal.ts'
 import { get, put, srcDir } from '../workspace.ts'
-import { ATELIER, BROKEN, GREEN, GREETED, NAPPING, ORPHANED, pkg, RED, TIMEOUT } from './bases.ts'
+import { ATELIER, BROKEN, git, GREEN, GREETED, NAPPING, ORPHANED, pkg, RED, TIMEOUT } from './bases.ts'
 import { approve, built as edited, CARRIED, internalPlan, moveMain, ours, plan, stub, watched, world, type World } from './world.ts'
 
 const ID = 2
@@ -735,6 +735,46 @@ test('a workflow checkout path is excluded once before gates run', () => {
   expect(checks(src, OWN, run, [], outside)).toBeNull()
   expect(held).toEqual([true, true, true, true, true, true])
   expect(lines().filter((l) => l === 'keychain/')).toHaveLength(1)
+})
+
+/** A plain clone, so with `lib/dep` empty, of an upstream holding `pyproject.toml` and a `lib/dep` submodule whose `.gitmodules` url is `url`. */
+function subcloned(root: string, url = join(root, 'dep')): string {
+  vi.stubEnv('GIT_CONFIG_COUNT', '1')
+  vi.stubEnv('GIT_CONFIG_KEY_0', 'protocol.file.allow')
+  vi.stubEnv('GIT_CONFIG_VALUE_0', 'always')
+  const commit = (dir: string, path: string, body: string): void => {
+    writeFileSync(join(dir, path), body)
+    git(dir, ['add', '-A'])
+    git(dir, ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-qm', path])
+  }
+  const [dep, upstream] = [join(root, 'dep'), join(root, 'upstream')]
+  for (const [dir, path] of [[dep, 'Dep.txt'], [upstream, 'pyproject.toml']] as const) {
+    mkdirSync(dir)
+    git(dir, ['init', '-q'])
+    commit(dir, path, '')
+  }
+  git(upstream, ['submodule', 'add', '-q', dep, 'lib/dep'])
+  commit(upstream, '.gitmodules', `[submodule "lib/dep"]\n\tpath = lib/dep\n\turl = ${url}\n`)
+  git(root, ['clone', '-q', upstream, 'src'])
+  return join(root, 'src')
+}
+
+test('the checks fill an empty submodule before the first gate', () => {
+  const src = subcloned(mkdtempSync(join(tmpdir(), 'cf-sub-')))
+  const held: boolean[] = []
+  const run: Run = () => { held.push(existsSync(join(src, 'lib/dep/Dep.txt'))); return { ok: true, output: '' } }
+  expect(checks(src, OWN, run, [], { language: 'python', files: ['a.py'] })).toBeNull()
+  expect(held).not.toHaveLength(0)
+  expect(held).not.toContain(false)
+})
+
+test('a submodule url that does not resolve throws before any gate', () => {
+  const root = mkdtempSync(join(tmpdir(), 'cf-sub-'))
+  const src = subcloned(root, join(root, 'gone'))
+  const held: string[] = []
+  const run: Run = (args) => { held.push(args.join(' ')); return { ok: true, output: '' } }
+  expect(() => checks(src, OWN, run, [], { language: 'python', files: ['a.py'] })).toThrow(join(root, 'gone'))
+  expect(held).toEqual([])
 })
 
 const KEYCHAIN = {

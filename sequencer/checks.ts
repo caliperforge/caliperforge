@@ -11,6 +11,7 @@ import type { Outcome } from './kind.ts'
 import { contained, subprojects } from './loose.ts'
 import { malformed } from './malformed.ts'
 import { nodeTests, Package } from './node.ts'
+import { fill } from './parent.ts'
 import { current } from './toolchain.ts'
 import { unfinished } from './unfinished.ts'
 
@@ -81,6 +82,7 @@ function project(src: string): string | null {
  * `tests`, given, are the only test files a vitest suite runs, and none runs on an empty list.
  */
 export function checks(src: string, given: Commands, run: Run = npm, narrow: string[] = [], outside: Outside | null = null, touched: string[] = [], minutes?: number, said?: (line: string) => void, tests?: string[]): Failure | null {
+  fill(src)
   if (outside !== null) { excluded(src, checkouts(src).map((c) => `${c.path}/`)); unclone(src); try { return gated(src, gates(src, outside, given.excused), run, given.excused ?? [], said) } finally { unclone(src) } }
   const parsed = given.node === undefined ? null : gated(src, syntax(src, given.node, touched), run)
   if (parsed !== null) return parsed

@@ -9,7 +9,7 @@ import { built, CARRIED, internalPlan, ours, stub, watched, world } from './worl
 
 const ID = 2
 
-test('D4 a step-3 tick spawns 14 git processes, 3 the live diff', async () => {
+test('D4 a step-3 tick spawns 15 git processes, 3 the live diff', async () => {
   const w = world()
   dropPlan(w.db, 1)
   ours(w.root)
@@ -28,7 +28,8 @@ test('D4 a step-3 tick spawns 14 git processes, 3 the live diff', async () => {
 
   const lines = readFileSync(log, 'utf8').trimEnd().split('\n')
   const base = get(w.root, ID, 'base.sha').trim()
-  expect(lines).toHaveLength(14)
+  expect(lines).toHaveLength(15)
+  expect(lines.filter((line) => line === 'submodule status')).toHaveLength(1)
   expect(lines.filter((line) => line === 'rev-parse --abbrev-ref HEAD')).toHaveLength(1)
   expect(lines.filter((line) => line === `merge-base --is-ancestor ${base} HEAD`)).toHaveLength(1)
   expect(lines.filter((line) => line === `diff --ignore-submodules=dirty ${base}`)).toHaveLength(3)

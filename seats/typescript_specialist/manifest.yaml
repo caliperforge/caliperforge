@@ -12,5 +12,6 @@ tools:
   - Bash(npm run tight)
   - Bash(npm run test:*)
   - Bash(cf look gh:*)
+  - Bash(cf look git:*)
 write_paths:
   - brief:files

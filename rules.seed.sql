@@ -160,7 +160,7 @@ VALUES
   ('outside_specialist', 'card', 'rules/roster/outside_specialist.yaml', 'dd1d8955289708786b23ae3b9e246e68285a36d10644e7500cbb48fd1684ab19', '2026-09-21'),
   ('php_specialist', 'card', 'rules/roster/php_specialist.yaml', '1a20a776d704a471370aeebd04f72490f31873d5e7ccd4b9b7221f6f4710c7b7', '2026-09-24'),
   ('precedent_writer', 'card', 'rules/roster/precedent_writer.yaml', '8b1558465d1e02b826b6007d328456abf859a8bee419d41c7444b1d669d5a386', '2026-11-01'),
-  ('python_specialist', 'card', 'rules/roster/python_specialist.yaml', '0861491c3ffb6ffd58bcd5db89b80c6ff7f965cbe8041a3aff5232a4ab62195b', '2026-09-24'),
+  ('python_specialist', 'card', 'rules/roster/python_specialist.yaml', '5900a30043b8f6310841b4d96099f7f1a4f3bf6f2a398e819cccce2f7ec08280', '2026-09-24'),
   ('researcher', 'card', 'rules/roster/researcher.yaml', '4b27ae75c1ed4456c5d08d264684f379e4b1df2695a338f2c08bb1da177d691d', '2026-10-04'),
   ('ruby_specialist', 'card', 'rules/roster/ruby_specialist.yaml', '3fd8e9c16d5a728c3711b83566ee619da5e4e360fd529fd91f64a6fc995e3e34', '2026-09-24'),
   ('rust_specialist', 'card', 'rules/roster/rust_specialist.yaml', 'be5462fa4e2392b48c25b01b6e815ad10aeea35a7cee37e0cf6a1c2427f98a11', '2026-09-24'),
@@ -170,5 +170,5 @@ VALUES
   ('swift_specialist', 'card', 'rules/roster/swift_specialist.yaml', 'e82952d468c6fc4e19ae0a8d1e32a0f6d8867fa635c7d9c0b666dc029d1dc6a3', '2026-09-23'),
   ('text_review', 'card', 'rules/roster/text_review.yaml', '1fdabb7364e8a38ff71a59296d2d893746bc8b2cd3d79c969fc3e13dcb64c611', '2026-09-27'),
   ('typescript_specialist', 'card', 'rules/roster/typescript_specialist.yaml', 'b4498ea9536fa17b585c92ce0d5f019f6fd89a61339c58f930f098a4a6cef58c', '2026-09-17'),
-  ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', '688f2319dd010c77daa06d48a968296868d93a6646aaf435390a4333a96c78c5', '2026-10-04'),
+  ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', 'fd9ae8c49dd96f84a7a5e3ef17eaaed0f7a140d2c1e0987fad83b5a044154f5e', '2026-10-04'),
   ('writer', 'card', 'rules/roster/writer.yaml', '3296261439073faf44d291efe74b0f2964e936137b65edd64fda7126eb156008', '2026-09-27');

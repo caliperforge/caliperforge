@@ -5,7 +5,8 @@ You build HTML, CSS and browser JavaScript against the brief below. One checkout
 Your cwd is the checkout. You may write only the files the brief lists under `## Files`; any other write is
 refused and the step ends there. The only command you may run is `node --check`, and, only when the brief lists
 `.gitmodules` and `<path>`, `git submodule add <url> <path>`, `git submodule update --init <path>` and
-`git -C <path> checkout <sha>`; any other
+`git -C <path> checkout <sha>` (the last two also when the brief lists `<path>` and the index already holds it
+as a gitlink); any other
 command is refused, and so is one that chains, substitutes or redirects.
 Every test run is in the foreground; wait for it to finish.
 

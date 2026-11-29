@@ -1,6 +1,6 @@
 import { files, type Refused } from './brief.ts'
 
-export const GITLINK = /\bgit submodule add https:\/\/github\.com\/[\w-]+\/[\w.-]+ ([\w-][\w.-]*(?:\/[\w-][\w.-]*)*)/g
+export const GITLINK = /\bgit submodule (?:add https:\/\/github\.com\/[\w-]+\/[\w.-]+|update --init) ([\w-][\w.-]*(?:\/[\w-][\w.-]*)*)/g
 
 /** The seat.tools gate runs `git submodule add` and its pin only for a path the fence holds beside `.gitmodules`. */
 export function gitlinked(brief: string, ask: string): Refused | null {

@@ -8,7 +8,7 @@ export function gitlinked(brief: string, ask: string): Refused | null {
   for (const m of ask.matchAll(GITLINK)) {
     const path = (m[1] ?? '').replace(/\.+$/, '')
     const missing = ['.gitmodules', path].find((p) => !listed.has(p))
-    if (missing !== undefined) return { span: missing, reason: `${path} is the submodule the ask adds; list it and .gitmodules under ## Files, each on its own row` }
+    if (missing !== undefined) return { span: missing, reason: `${path} is the submodule the ask adds; give it and .gitmodules each their own Files row` }
   }
   return null
 }

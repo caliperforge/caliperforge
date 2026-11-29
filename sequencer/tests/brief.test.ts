@@ -1306,7 +1306,7 @@ const linking = (...lines: string[]): Refused | null => shape(swap(brief, '## Fi
 test('a submodule the ask adds is refused off its own Files row', () => {
   expect(linking('- .gitmodules (new), with the gitlink site/sky-ui at 2f257aae7e2be7393e810234090a693c8e544587')).toEqual({
     span: 'site/sky-ui',
-    reason: 'site/sky-ui is the submodule the ask adds; list it and .gitmodules under ## Files, each on its own row',
+    reason: 'site/sky-ui is the submodule the ask adds; give it and .gitmodules each their own Files row',
   })
   expect(linking('- site/sky-ui (new)')?.span).toBe('.gitmodules')
 })

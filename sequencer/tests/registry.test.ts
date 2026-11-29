@@ -166,10 +166,10 @@ test('directorDesignWaiveSeen D5', () => {
   expect(drift(d, entry, NOW)).toMatchObject([{ name: 'director_design_waive', state: 'seen', newest: at }])
 })
 
-test('waiveResumesStop D1-D3', () => {
+test('a waive after review passes with no build after it is seen', () => {
   const entry = REGISTRY.filter((e) => e.name === 'waive_resumes_stop')
   const pass: Verdict = { outcome: 'pass', subject_digest: 'a'.repeat(64), spans: [], origin_kind: null, origin_ref: null, message: 'm', defect_class: null }
-  const waived = (reviewed: string, senior = 'b'): Db => {
+  const waived = (reviewed: string, built: string | null, senior = 'b'): Db => {
     const d = db()
     addRule(d, { id: 'typescript_specialist', kind: 'card', path: 'rules/roster.yaml', content_hash: '0'.repeat(64), loaded_at: '2026-09-22' })
     for (const [step, gate, kind, tree] of [[4, 'review', 'review', 'b'], [5, 'senior_review', 'senior', senior]] as const) {
@@ -177,12 +177,15 @@ test('waiveResumesStop D1-D3', () => {
       logged(d, { plan: 1, kind, actor: kind, outcome: 'pass', message: 'm', pointer: `verdicts:${String(id)}`, run: null }, reviewed)
     }
     logged(d, { plan: 1, kind: 'director', actor: 'director', outcome: 'pass', message: 'waive: x', pointer: null, run: null }, '2026-10-02 10:00:00')
-    runAt(d, 1, 2, 'typescript_specialist', '2026-10-02 11:00:00')
+    if (built !== null) runAt(d, 1, 2, 'typescript_specialist', built)
     return d
   }
-  expect(drift(waived('2026-10-02 09:00:00'), entry, NOW)).toEqual([])
-  expect(drift(waived('2026-10-02 12:00:00'), entry, NOW)).toMatchObject([{ name: 'waive_resumes_stop', state: 'silent' }])
-  expect(drift(waived('2026-10-02 09:00:00', 'c'), entry, NOW)).toMatchObject([{ name: 'waive_resumes_stop', state: 'silent' }])
+  const seen = [{ name: 'waive_resumes_stop', state: 'seen', newest: '2026-10-02 10:00:00' }]
+  expect(drift(waived('2026-10-02 09:00:00', null), entry, NOW)).toMatchObject(seen)
+  expect(drift(waived('2026-10-02 09:00:00', '2026-10-02 11:00:00'), entry, NOW)).toEqual([])
+  expect(drift(waived('2026-10-02 09:00:00', '2026-10-03 11:00:00'), entry, NOW)).toMatchObject(seen)
+  expect(drift(waived('2026-10-02 12:00:00', null), entry, NOW)).toEqual([])
+  expect(drift(waived('2026-10-02 09:00:00', null, 'c'), entry, NOW)).toEqual([])
 })
 
 test('sitePushSeen D5', () => {
@@ -265,27 +268,17 @@ test('forkReadyCiStale D5', () => {
   expect(drift(d, entry, NOW)).toEqual([])
 })
 
-test('waiveResumesStopStale D2 D3 D4', () => {
+test('a quiet week reports no waive_resumes_stop drift', () => {
   const entry = REGISTRY.filter((e) => e.name === 'waive_resumes_stop')
-  const waived = (at: string, built: string | null): Db => {
-    const d = db()
-    logged(d, { plan: 1, kind: 'director', actor: 'director', outcome: 'pass', message: 'waive: x', pointer: null, run: null }, at)
-    if (built === null) return d
-    addRule(d, { id: 'typescript_specialist', kind: 'card', path: 'seats/typescript_specialist.md', content_hash: 'a'.repeat(64), loaded_at: '2026-09-01' })
-    addRun(d, { plan: 1, step: 2, seat: 'typescript_specialist', rule_hash: 'a'.repeat(64), provider: 'claude-agent-sdk', model: 'opus', effort: 'high',
-      input_tokens: 0, cache_write_tokens: null, cache_write_1h_tokens: null, cache_read_tokens: 0, output_tokens: 0, seconds: 1, exit: 0,
-      at: built, transcript_path: 'x.transcript.jsonl', cost_usd: null })
-    const pass: Verdict = { outcome: 'pass', subject_digest: 'b'.repeat(64), spans: [], origin_kind: null, origin_ref: null, message: 'm', defect_class: null }
-    for (const step of [4, 5]) {
-      const pointer = `verdicts:${String(addReview(d, 'review', step, 1, pass, 0, 1, 'c'.repeat(40)))}`
-      logged(d, { plan: 1, kind: 'review', actor: 'review', outcome: 'pass', message: 'm', pointer, run: null }, '2026-09-01 00:00:00')
-    }
-    return d
+  expect(drift(db(), entry, NOW)).toEqual([])
+  const d = db()
+  const pass: Verdict = { outcome: 'pass', subject_digest: 'b'.repeat(64), spans: [], origin_kind: null, origin_ref: null, message: 'm', defect_class: null }
+  for (const step of [4, 5]) {
+    const pointer = `verdicts:${String(addReview(d, 'review', step, 1, pass, 0, 1, 'c'.repeat(40)))}`
+    logged(d, { plan: 1, kind: 'review', actor: 'review', outcome: 'pass', message: 'm', pointer, run: null }, '2026-09-01 00:00:00')
   }
-  expect(drift(waived('2026-10-02 10:00:00', '2026-10-02 10:30:00'), entry, NOW)).toEqual([])
-  expect(drift(waived('2026-09-20 10:00:00', '2026-09-20 10:30:00'), entry, NOW))
-    .toMatchObject([{ name: 'waive_resumes_stop', state: 'stale', newest: '2026-09-20 10:00:00' }])
-  expect(drift(waived('2026-10-02 10:00:00', null), entry, NOW)).toMatchObject([{ name: 'waive_resumes_stop', state: 'silent' }])
+  logged(d, { plan: 1, kind: 'director', actor: 'director', outcome: 'pass', message: 'waive: x', pointer: null, run: null }, '2026-09-20 10:00:00')
+  expect(drift(d, entry, NOW)).toEqual([])
 })
 
 test('aiStanceSeen D8', () => {

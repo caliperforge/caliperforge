@@ -118,7 +118,7 @@ export function sourced(db: Db, root: string, plan: PlanRow, reply: string, read
 }
 
 function against(root: string, plan: PlanRow, answer: string, sources: Source[], stated?: (answer: string) => void): Promise<Outcome> {
-  return verified(askOf(root, plan), answer, sources, JSON.parse(maybe(root, plan.id, 'runs.json') ?? '[]') as Ran[], () => headSha(rig(askOf(root, plan), plan.id) ?? srcDir(root, plan.id)), stated)
+  return verified(askOf(root, plan), answer, sources, JSON.parse(maybe(root, plan.id, 'runs.json') ?? '[]') as Ran[], () => headSha(rig(askOf(root, plan), plan) ?? srcDir(root, plan.id)), stated)
 }
 
 export function check(db: Db, root: string, plan: PlanRow): Promise<Outcome> {
@@ -206,7 +206,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const job = exited(db, root, plan)
   const measure = measured || ownMeasure(ask)
   const runs = fetch || (!measure && out !== undefined) ? 'fetcher' : measure || job !== null ? 'measurer' : null
-  const clone = runs === 'measurer' ? rig(ask, plan.id) : null
+  const clone = runs === 'measurer' ? rig(ask, plan) : null
   if (clone !== null && job === null) {
     const why = rigged(root, clone, plan.id)
     if (why !== null) return { outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: ${why}` }

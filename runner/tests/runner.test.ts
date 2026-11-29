@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { appendFileSync, cpSync, mkdtempSync, realpathSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -193,6 +194,17 @@ test('1353a D3 every other git is refused and the seat stays', () => {
     'git submodule update --init site/sky-ui && git push', 'git submodule update --init /tmp/x',
     'git submodule update --init site/other']) expect(gate(site, bash(command))).toMatchObject(refusal(command))
   for (const command of sky) expect(gate(fenced(['site/sky-ui']), bash(command))).toMatchObject(refusal(command))
+})
+
+test('a gitlink in the index inits and pins without .gitmodules', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'cf-gitlink-'))
+  execFileSync('git', ['init', '-q', repo])
+  for (const dir of ['site/sky-ui', 'site/other']) execFileSync('git', ['-C', repo, 'update-index', '--add', '--cacheinfo', `160000,${'a'.repeat(40)},${dir}`])
+  const p: Packet = { ...held(SUBMODULE), cwd: repo, refuse: (path) => refuse(repo, ['site/sky-ui'], path) }
+  for (const command of sky.slice(1)) expect(gate(p, bash(command))).toEqual(allowed)
+  for (const command of ['git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui', 'git submodule update --init site/other', 'git -C site/other checkout 2f257aae']) {
+    expect(gate(p, bash(command))).toMatchObject(refusal(command))
+  }
 })
 
 test('1353a D4 a fenced .gitmodules write is allowed outright', () => {

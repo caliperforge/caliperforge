@@ -42,6 +42,7 @@ test('D2: the prompt names the submodule commands', () => {
     '`git submodule update --init <path>`',
     '`git -C <path> checkout <sha>`',
     'only when the brief lists `.gitmodules` and `<path>`',
+    'the index already holds it as a gitlink',
   ])
     expect(prompt).toContain(words)
   expect(prompt).not.toContain('lib/<name>')

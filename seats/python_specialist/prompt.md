@@ -16,7 +16,8 @@ Where the language's folder ships a `Justfile`, its recipes are the gates upstre
 
 Your cwd is the checkout. The only commands you may run are `uv run`, `uv sync` and `just`, and, only when
 the brief lists `.gitmodules` and `<path>`, `git submodule add <url> <path>`, `git submodule update --init <path>`
-and `git -C <path> checkout <sha>`;
+and `git -C <path> checkout <sha>` (the last two also when the brief lists `<path>` and the index already holds it
+as a gitlink);
 any other command is refused, and so is one that chains, substitutes or redirects.
 Every command runs in the foreground; wait for it to finish, and answer only after it has.
 

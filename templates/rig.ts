@@ -2,13 +2,15 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { npm } from '../sequencer/checks.ts'
+import { homeOf } from '../sequencer/home.ts'
 import { gitBase, maybe, remote } from '../sequencer/workspace.ts'
+import type { PlanRow } from '../store/plans.ts'
 import { measured } from './asked.ts'
 
 const FUZZ_RIG = 'caliperforge/fuzz-rig'
 
-export function rig(ask: string, plan: number): string | null {
-  return measured(ask) && ask.includes(FUZZ_RIG) ? join(homedir(), 'cf_work/measure', String(plan)) : null
+export function rig(ask: string, plan: PlanRow): string | null {
+  return measured(ask) && (ask.includes(FUZZ_RIG) || homeOf(plan) === FUZZ_RIG) ? join(homedir(), 'cf_work/measure', String(plan.id)) : null
 }
 
 export function rigged(root: string, dir: string, plan: number): string | null {

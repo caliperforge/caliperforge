@@ -46,7 +46,6 @@ VALUES
   ('rules/registry/22-gardener.yaml', 'card', 'rules/registry/22-gardener.yaml', '5cf9364803a3b8c01bb86b73c1f8b559ebba2dc976ba43cfb972a33d4e911443', '2026-10-04'),
   ('rules/registry/25-records.yaml', 'card', 'rules/registry/25-records.yaml', '4e805b48d48a9c07e6926640b1b6aec52b4ed32dfbc67a3dd4bb827ae659f63f', '2026-10-06'),
   ('rules/registry/26-dispositions.yaml', 'card', 'rules/registry/26-dispositions.yaml', '419ec098837238da47223cbb7f45cca4a9e595e52e2e2dc4fad3f5d40c193488', '2026-10-06'),
-  ('rules/registry/27-signoffs.yaml', 'card', 'rules/registry/27-signoffs.yaml', '23ca902dc6101c529dcf0a111663564a6078552937afc941e461890a0f944527', '2026-10-06'),
   ('rules/registry/28-proposals.yaml', 'card', 'rules/registry/28-proposals.yaml', '53f992792520ecc98d04cd1d80a2ffbd578173c85a15100204e771b8a85429ff', '2026-10-06'),
   ('rules/registry/29-ratchet_refuse.yaml', 'card', 'rules/registry/29-ratchet_refuse.yaml', 'b377b0b7fcbc9125888c10b1dc1cb5c864f7381bbb2b645298cc8b698e794863', '2026-10-04'),
   ('rules/registry/30-intake.yaml', 'card', 'rules/registry/30-intake.yaml', '4d0eff3ecb4de586a8dbb3e20a1c463f074341a1cd1cdd389988a7808006dd70', '2026-10-04'),

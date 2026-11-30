@@ -37,6 +37,7 @@ VALUES
   ('rules/registry/115-measure_output_kept.yaml', 'card', 'rules/registry/115-measure_output_kept.yaml', '4eee6b0c979b9373e44c90cede2f19ec8bb4cb6182b115ba2fb10082bd0eb775', '2026-11-29'),
   ('rules/registry/116-heavy_slot.yaml', 'card', 'rules/registry/116-heavy_slot.yaml', 'c2107c5f2d143bd67d640d66af5e71839555f2d085de8db76a7b4377fe8b586f', '2026-11-29'),
   ('rules/registry/117-stale_cover.yaml', 'card', 'rules/registry/117-stale_cover.yaml', '428182e70a8abbc4c07172b6c74db8261768765c1db02468a1c72362a07d769c', '2026-11-30'),
+  ('rules/registry/118-rulings_private.yaml', 'card', 'rules/registry/118-rulings_private.yaml', '01a9686cbd79b10c3204975a3b5c05cbaedf5eba38e058d44d695d129348c89c', '2026-11-30'),
   ('rules/registry/12-text_review.yaml', 'card', 'rules/registry/12-text_review.yaml', '8a3b3fc3d609a0e6deca3e6411e5f2242aa28dc7b560f1e2ea5c06b2c834342e', '2026-10-04'),
   ('rules/registry/12-writer_catchup.yaml', 'card', 'rules/registry/12-writer_catchup.yaml', '0874da2c14e5efbe2e938ab57552695b724b46618e7e452c4f2ba637f3217929', '2026-10-11'),
   ('rules/registry/12-writer_log.yaml', 'card', 'rules/registry/12-writer_log.yaml', '3995e86189488b802406786ef138d26447810c793bc979c656c6020f0407291e', '2026-10-04'),

@@ -11,7 +11,7 @@ import { refusalRows } from '../../store/refusals.ts'
 import { free, holder, take } from '../heavy.ts'
 import { unhold } from '../hold.ts'
 import { tick } from '../index.ts'
-import { launched, longJobs } from '../long-job.ts'
+import { exited, launched, longJobs } from '../long-job.ts'
 import { route } from '../next.ts'
 import { rule } from '../rule.ts'
 import { get, headSha, maybe, put, srcDir } from '../workspace.ts'
@@ -117,8 +117,8 @@ test('a cite of the job with a quote not in its log is refused', async () => {
   expect(refusalRows(w.db, 1)[0]).toMatchObject({ step: 2, span: 'research.run_missing' })
 })
 
-/** The job exits and its answer passes check, then a director ruling names `~/cf_work/ruled/` and the plan returns to gather. */
-const ruled = async (prompts: string[], replies: string[]): Promise<World> => {
+/** The job exits and its answer passes check, then the director rules `ruling` and the plan returns to gather. */
+const ruled = async (prompts: string[], replies: string[], ruling = '**Output:** ~/cf_work/ruled/'): Promise<World> => {
   const out = join(home(), 'cf_work/job')
   const w = researching()
   const seats = answering(replies, prompts)
@@ -130,10 +130,27 @@ const ruled = async (prompts: string[], replies: string[]): Promise<World> => {
   await tick(w.db, w.root, seats)
   expect(eventsOf(w.db, 1, 'check')).toMatchObject([{ outcome: 'pass' }])
   end(w.db, 1, 'halted', 'ruled')
-  rule(w.db, w.root, plan(w.db, 1), 'director', '**Output:** ~/cf_work/ruled/')
+  rule(w.db, w.root, plan(w.db, 1), 'director', ruling)
   unhold(w.db, w.root, 1, 'director', 1)
   return w
 }
+
+test('a ruling leaving Run and Output keeps the exited job', async () => {
+  const prompts: string[] = []
+  const replies = [JOB]
+  const w = await ruled(prompts, replies, '**Done when:** a quote names the cap in words')
+  replies.push(replies[1] ?? '')
+  await tick(w.db, w.root, answering(replies, prompts))
+  expect(prompts).toHaveLength(3)
+  expect(prompts[2]).toContain('\n\n# Long job\n\n')
+  expect(JSON.parse(get(w.root, 1, 'runs.json'))).toEqual([{ command: 'echo measured; exit 3', output: 'measured\n' }])
+  expect(eventsOf(w.db, 1, 'long_job').map((e) => e.actor)).toEqual(['started', 'exited'])
+})
+
+test('a ruling that changes the Run line drops the exited job', async () => {
+  const w = await ruled([], [JOB], '**Run:** echo ruled')
+  expect(exited(w.db, w.root, plan(w.db, 1))).toBeNull()
+})
 
 test('a ruling after the job exits starts a new job', async () => {
   const prompts: string[] = []

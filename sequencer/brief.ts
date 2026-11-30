@@ -355,7 +355,7 @@ function paths(brief: string, src: string): Refused | null {
 
 function meant(path: string, src: string): string {
   const near = git(src, ['ls-files']).split('\n').filter((f) => f.endsWith(`/${path}`))
-  return near.length === 0 ? '' : `; did you mean ${near.slice(0, 3).join(', ')}?`
+  return near.length === 0 ? '; a path only a run of the change writes goes under ## Cases, and one the job writes is marked (new) under ## Files' : `; did you mean ${near.slice(0, 3).join(', ')}?`
 }
 
 /** A file past `WHOLE` lines is handed by its block, so some `## Files` row names where that block ends: `path:start-end`. */

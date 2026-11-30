@@ -99,6 +99,7 @@ test('the prompt states the brief check\'s path and length rules', () => {
     'Every row under `## Files` and `## Tests` names one file, by its path from the checkout root: never a folder (`sequencer/tests/`), never an absolute path, never a path starting `../`.',
     'A file you read from the machine\'s own tree for context (an Atelier brief reading `schema/` or `cli/`) is not in the checkout: what you read there goes under `## Settled facts`, never under `## Files`.',
     '`(new)` marks only a path you looked for in the checkout and did not find.',
+    'A path only a run of the change writes (a results file, a log) is no file the job changes: name it under `## Cases`, never under `## Files` or `## Files to read`.',
     'The brief is at most 100 lines: count them before you answer.',
     'A `## Files` row on a file over 300 lines names the block it changes as `path:start-end`.',
     '`# Files over 300 lines`, after the template, lists every file in the checkout that rule applies to, with its length: check each `## Files` row against it before you answer.',

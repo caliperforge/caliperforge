@@ -45,6 +45,9 @@ not in the checkout: what you read there goes under `## Settled facts`, never un
 
 `(new)` marks only a path you looked for in the checkout and did not find.
 
+A path only a run of the change writes (a results file, a log) is no file the job changes: name it under
+`## Cases`, never under `## Files` or `## Files to read`.
+
 The brief is at most 100 lines: count them before you answer.
 
 When the ask changes a shared type or a function's signature, search the checkout for its name and list

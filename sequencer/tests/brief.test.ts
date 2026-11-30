@@ -1316,6 +1316,24 @@ test('D3: a Files row still yields a backticked root path', () => {
   expect(files(plus('- `sequencer/coolite.ts`'))).toEqual([{ path: 'sequencer/coolite.ts', is_new: false }])
 })
 
+test('a path quoted in a Files row description is prose', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'prose-'))
+  git(dir, ['init', '-q'])
+  writeFileSync(join(dir, 'README.md'), '')
+  const at = (row: string): Refused | null =>
+    shape(swap(swap(brief, '## Files', [row]), '## Files to read', ['- README.md — read']), ask, dir)
+  const line = '- README.md:9 — one new line … in `data/holdbacks.json` into the board file'
+  expect(files(plus(line))).toEqual([{ path: 'README.md', is_new: false }])
+  expect(at(line)).toBeNull()
+  for (const row of ['- README.md, `data/holdbacks.json` — the board', '- data/holdbacks.json — the board']) {
+    expect(at(row)).toMatchObject({ span: 'data/holdbacks.json', reason: holding('data/holdbacks.json is not in the checkout') })
+  }
+})
+
+test('a (new) after a prose path does not mark the lead', () => {
+  expect(files(plus('- `a/b.ts` — writes `c/d.ts` (new)'))).toEqual([{ path: 'a/b.ts', is_new: false }])
+})
+
 const SKY = [{ path: '.gitmodules', is_new: true }, { path: 'site/sky-ui', is_new: true }]
 
 const rows = (...lines: string[]): string => ['# t', '', '## Files', '', ...lines, '', '## Out of scope', ''].join('\n')

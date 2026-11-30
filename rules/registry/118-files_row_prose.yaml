@@ -1,0 +1,4 @@
+- name: files_row_prose
+  evidence: step 1 refusals noting "is not in the checkout" whose span the refused brief quotes only after a ## Files row's description separator, last 7 d
+  gap: 7d
+  expected: 0

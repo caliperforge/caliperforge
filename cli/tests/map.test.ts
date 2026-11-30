@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { INLINE } from '../../runner/inlined.ts'
 import { map, write } from '../map.ts'
 
 const text = map(join(import.meta.dirname, '../..'))
@@ -21,6 +22,15 @@ test('a shebang is not a purpose', () => {
 
 test('the map of this repo stays under 40,000 characters', () => {
   expect(text.length).toBeLessThan(40_000)
+})
+
+test('a map past INLINE stops under it and counts the rest', () => {
+  const root = mkdtempSync(join(tmpdir(), 'cf-map-'))
+  for (let i = 0; i < 100; i += 1) writeFileSync(join(root, `f${String(i).padStart(3, '0')}.ts`), `/** ${'x'.repeat(1000)} */\n`)
+  const capped = map(root)
+  const k = Number(/\n- … (\d+) more files\n$/.exec(capped)?.[1])
+  expect(Buffer.byteLength(capped, 'utf8')).toBeLessThanOrEqual(INLINE)
+  expect([...capped.matchAll(/^- `/gm)].length + k).toBe(100)
 })
 
 test('write puts the map of a tree at its root', () => {

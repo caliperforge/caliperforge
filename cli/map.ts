@@ -4,6 +4,7 @@ import { join, relative } from 'node:path'
 import ts from 'typescript'
 import { walk } from '../checks/tree.ts'
 import { exported } from '../rails/tight/source.ts'
+import { INLINE } from '../runner/inlined.ts'
 import { declaredNames } from '../reviews/package.ts'
 import { TEST } from '../sequencer/brief.ts'
 
@@ -14,7 +15,18 @@ const SWIFT = /^(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|open|internal|fileprivate
 
 export function map(root: string): string {
   const paths = walk(root, (n) => n.endsWith('.ts') || n.endsWith('.swift')).map((p) => relative(root, p)).filter((p) => !TEST.test(p)).sort()
-  return `# MAP.md — written by \`cf map\`\n\n${paths.map((p) => entry(p, readFileSync(join(root, p), 'utf8'))).join('')}`
+  let text = '# MAP.md — written by `cf map`\n\n'
+  for (const [i, p] of paths.entries()) {
+    const next = entry(p, readFileSync(join(root, p), 'utf8'))
+    const rest = i === paths.length - 1 ? '' : more(paths.length - i - 1)
+    if (Buffer.byteLength(text + next + rest, 'utf8') > INLINE) return text + more(paths.length - i)
+    text += next
+  }
+  return text
+}
+
+function more(k: number): string {
+  return `- … ${String(k)} more files\n`
 }
 
 export function write(root: string): string {

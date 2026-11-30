@@ -131,8 +131,8 @@ const Claimed = z.object({ outcome: z.literal('claimed'), evidence: z.string().m
 const Part = z.object({ title: z.string().min(1), what: z.string().min(1), why: z.string().min(1), ends: z.string().min(1),
   after: z.string().optional(), measure: z.string().min(1).optional() })
 
-const Split = z.object({ outcome: z.literal('split'), parts: z.array(Part).min(2) })
-  .refine((v) => v.parts.every((p, i) => named(p.after, i)))
+const Split = z.object({ outcome: z.literal('split'), parts: z.array(Part).min(1) })
+  .refine((v) => v.parts.every((p, i) => named(p.after, i)) && (v.parts.length > 1 || v.parts[0]?.measure !== undefined))
 
 export type Part = z.infer<typeof Part> & { after: string }
 
@@ -458,7 +458,7 @@ export function human(brief: string): Record<'title' | 'what' | 'why' | 'ends', 
  * ends the value. A value that runs onto a second line does not survive the quoting, and is read as plain YAML.
  */
 export function yamlOf(text: string): unknown {
-  const quoted = text.replace(/^(\s*(?:- )?(?:title|what|why|ends|question|evidence|outcome):[ \t]+)(?!["'|>])(.+)$/gm,
+  const quoted = text.replace(/^(\s*(?:- )?(?:title|what|why|ends|measure|question|evidence|outcome):[ \t]+)(?!["'|>])(.+)$/gm,
     (...m: string[]) => `${m[1] ?? ''}${JSON.stringify((m[2] ?? '').trim())}`)
   for (const each of [quoted, text]) {
     const doc = parseDocument(each)

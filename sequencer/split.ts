@@ -61,7 +61,7 @@ export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire:
     const fresh = gates.filter((g) => !(ask ?? '').split('\n').includes(g))
     if (fresh.length > 0) put(root, plan.id, 'ask.md', `${(ask ?? '').trimEnd()}\n\n${fresh.join('\n')}\n`)
     if (parent !== null) {
-      wire.comment(homeOf(plan), parent, `The brief writer found this is ${String(parts.length)} jobs, not one: ${[...kept.map(on), ...gated.map((p) => `the COO gate "${p.title}"`)].join(', ')}. ${[`${started.map(on).join(', ')} started`, ...waits].join('; ')}. This issue closes when every ${gated.length === 0 ? 'one' : 'filed part'} lands.`)
+      wire.comment(homeOf(plan), parent, `The brief writer found this ${parts.length === 1 ? 'is a measurement, not a build' : `is ${String(parts.length)} jobs, not one`}: ${[...kept.map(on), ...gated.map((p) => `the COO gate "${p.title}"`)].join(', ')}. ${[`${started.map(on).join(', ')} started`, ...waits].join('; ')}. This issue closes when every ${gated.length === 0 ? 'one' : 'filed part'} lands.`)
     }
     return { outcome: 'pass', spans: [], split: true, note: [`split into ${kept.map(on).join(', ')}; ${started.map(on).join(', ')} queued`, ...gates].join('; ') }
   } catch (error) {

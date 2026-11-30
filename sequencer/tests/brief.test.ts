@@ -419,6 +419,43 @@ test('D1, D3, D4: a split fence that fails is refused on its own', () => {
   expect(on(TWO_AFTERS.replace('a, b', 'b'))).toEqual({ span: '# <title>', reason: "the title is not the ask's" })
   expect(on(asks('which?'))?.span).toBe('# <title>')
   expect(on(claims(COVERED))?.span).toBe('# <title>')
+  expect(on(TWO_AFTERS.replace('a, b', 'b: c'))).toEqual({ span: 'split fence', reason: 'the split fence does not read from this line: after: b: c' })
+  expect(on(SCOREBOARD.replace(/\n {4}measure: .*/, ''))).toEqual({ span: 'split fence', reason: holding('at least two parts, or one measure part') })
+})
+
+/** A one-part measure split whose `measure:` holds `: `, as a whole reply. */
+const SCOREBOARD = `---
+outcome: split
+parts:
+  - title: "solana-score toolchain setup fails on the build host: agave-install init exits 1 for every pinned Solana version and no solana binary exists"
+    what: Run .cf/measure/scoreboard-solana-fuzz.sh again on the five targets at --budget 3000000, launched from a tick so it gets active_release/bin on PATH from launchd/tick.sh:18-19 (#2624). No file in this checkout changes.
+    why: Plan 2617 ran before #2624. Each of its five rows is a 0-token failure: agave-install init exited 1 for 1.17.34, 2.1.21, 2.1.14 and 1.15.2, and anchor build failed for pyth-lazer-3.2. Those rows measure nothing.
+    ends: scores/solana-fuzz/summary.md has no row whose reason is that agave-install init or anchor build exited 1, or the new job.log quotes the agave-install init or anchor build stderr line for each row that does.
+    after: none
+    measure: Report each of the five targets' verdict, reason, tokens and dollars from the new run. Use only new rows and carry none over from plan 2617. For each row that still fails at agave-install init or anchor build, quote the exact stderr line from job.log. Make no claim about PATH, the avm version or which binaries exist unless a job.log line quotes it. If a stderr line names a cause other than PATH, file it as its own code ticket that quotes the line. Command: \`.cf/measure/scoreboard-solana-fuzz.sh\`, launched from a tick, at --budget 3000000.
+---`
+
+/** The same shape of fence, under a paragraph and in a bare code block. */
+const EULER = `One measurement, no build.
+
+\`\`\`
+---
+outcome: split
+parts:
+  - title: "116a: Euler r13 measure: M01PublicAllocator constructor under medusa 1.5.1 on 12c0220 at the default deploy gas cap"
+    what: No file changes. Build the pair gate's pre tree on 12c0220 the way src/pair.ts:31-44 does (worktree, submodules, target.json patches, harness copy, medusa.json with targetContracts [M01PublicAllocator]). Then run medusa 1.5.1 there once with targets/euler-earn-m01/medusa.json unchanged (transactionGasLimit 12500000 at line 32, no blockGasLimit).
+    why: The builder of plan 2727 can't run medusa or forge on the Euler tree. The default-cap run is the baseline that tells an out-of-gas submitCap → IdleVault.asset() revert apart from a trailing-calldata one.
+    ends: For 12c0220 at the default cap, the report says whether the constructor reaches its last line and gives the gas it used.
+    after: none
+    measure: Counts the constructor outcome and gas used at transactionGasLimit 12500000 on 12c0220. Run on fuzz-rig main in ~/cf_work/measure/2731/: \`fuzz-rig install targets/euler-earn-m01\`, build the pre tree on 12c0220 as src/pair.ts:31-44 does, then run \`medusa fuzz --config medusa.json\` there with medusa.json unchanged.
+---
+\`\`\``
+
+test('a one-part measure split reads as one measure part', () => {
+  for (const reply of [SCOREBOARD, EULER]) {
+    const measure = /^ {4}measure: (.*)$/m.exec(reply)?.[1]
+    expect(split(reply)).toEqual([expect.objectContaining({ after: 'none', measure })])
+  }
 })
 
 test('step 1 fires the seat once, saves the brief, goes to build', async () => {
@@ -558,7 +595,8 @@ test('a misshapen reply refuses step 1 and writes no brief', async () => {
 })
 
 test('D2 a split fence that fails refuses step 1 on its own', async () => {
-  for (const [reply, span] of [[TWO_AFTERS, 'after:'], [TWO_AFTERS.replace('    ends: e\n    after: a, b\n', ''), 'split fence']]) {
+  for (const [reply, span] of [[TWO_AFTERS, 'after:'], [TWO_AFTERS.replace('    ends: e\n    after: a, b\n', ''), 'split fence'],
+    [TWO_AFTERS.replace('a, b', 'b: c'), 'split fence']]) {
     const w = mine()
     await tick(w.db, w.root, stub(CARRIED))
     const fired = (await tick(w.db, w.root, stub(CARRIED, 0, undefined, undefined, reply)))[0]

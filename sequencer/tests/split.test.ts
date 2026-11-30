@@ -672,6 +672,15 @@ test('a measure part goes to the measurer; the rest build', () => {
   expect(question(w.root, plan(w.db, b))).toMatchObject({ outcome: 'pass' })
 })
 
+test('a lone measure part goes to the measurer as a measurement', () => {
+  const w = mine()
+  const said: string[] = []
+  parted(w.db, w.root, plan(w.db, ID), split(FENCE(COUNT)) ?? [], { ...watched([], w.root, ID), comment: (...args) => void said.push(args[2]) })
+  expect(allParts(w.db).filter((p) => p.parent === ID)).toHaveLength(1)
+  expect(plan(w.db, partPlan(w, 0) ?? 0)).toMatchObject({ template: 'research', lane: 'research', seat: LANE.research.seat, state: 'queued' })
+  expect(said).toEqual(['The brief writer found this is a measurement, not a build: #901. #901 started. This issue closes when every one lands.'])
+})
+
 const FUZZ = 'export const fuzz = 1\n'
 
 /** The parent's checkout with `src/fuzz.ts` written by a builder run, split into `parts`; returns the parts' plans. */

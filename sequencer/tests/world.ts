@@ -354,13 +354,13 @@ export function watched(log: string[], root: string, id: number, runs = runsOn(r
   }
 }
 
-interface Listed { number: number; title: string; body: string; url: string; comments?: { body: string }[] }
+interface Listed { number: number; title: string; body: string; url: string; comments?: { body: string }[]; closedAt?: string }
 
 /** A `merged` read where `gh issue list` answers `open` and the closed search answers one last page of `closed`. */
 export function issues(open: Listed[] = [], closed: Listed[] = []): Read {
   return (args) => args[0] === 'api'
     ? { data: { search: { pageInfo: { hasNextPage: false, endCursor: null },
-      nodes: closed.map((i) => ({ ...i, comments: { nodes: i.comments ?? [] } })) } } }
+      nodes: closed.map((i) => ({ closedAt: '2026-10-28T00:00:00Z', ...i, comments: { nodes: i.comments ?? [] } })) } } }
     : open
 }
 

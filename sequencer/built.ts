@@ -2,11 +2,18 @@ import { eventsOf, logged } from '../store/events.ts'
 import { returnToLane } from '../store/holds.ts'
 import type { Db } from '../store/index.ts'
 import { held, type PlanRow } from '../store/plans.ts'
+import { stopOf } from '../store/refusals.ts'
 import type { Cover } from './covered.ts'
 import { unhold } from './hold.ts'
 import { repoOf } from './ready.ts'
 import { rule } from './rule.ts'
 import { afresh, maybe } from './workspace.ts'
+
+/** A cross-repo cover that closed before the plan's current stop began, so it is not this stop's fix. */
+export function stale(db: Db, plan: PlanRow, cover: Extract<Cover, { verdict: 'landed' }>, home: string): boolean {
+  const stop = stopOf(db, plan.id)
+  return home !== repoOf(db, plan) && stop !== null && cover.closed < stop.since
+}
 
 export function built(db: Db, root: string, plan: PlanRow, cover: Extract<Cover, { verdict: 'landed' }>, home: string): string | false {
   const stopped = plan.state === 'blocked_on_ceo' || plan.state === 'halted'
@@ -14,6 +21,11 @@ export function built(db: Db, root: string, plan: PlanRow, cover: Extract<Cover,
     const line = `#${String(cover.no)} landed the fix for this stop as ${cover.sha} on ${home}`
     if (eventsOf(db, plan.id, 'resume').some((e) => e.message === line)) {
       held(db, plan.id, 'coo', `repeat: ${line}, and the plan stopped again`)
+      return false
+    }
+    const resumed = stopOf(db, plan.id)?.resumed ?? []
+    if (resumed.length > 0) {
+      held(db, plan.id, 'coo', `another cover on the same stop: ${[...resumed, line].join('; ')}`)
       return false
     }
     logged(db, { plan: plan.id, kind: 'resume', actor: 'director', outcome: 'pass', message: line, pointer: cover.url, run: null })

@@ -1,0 +1,7 @@
+- name: stale_cover
+  switch: { key: director.apply, value: '1' }
+  table: events
+  column: at
+  where: "kind = 'resume' AND actor = 'director' AND EXISTS (SELECT 1 FROM tickets t WHERE 'https://github.com/' || t.repo || '/issues/' || t.number = events.pointer AND julianday(t.closed_at) < (SELECT min(julianday(f.at)) FROM refusals f WHERE f.plan = events.plan AND f.blip = 0 AND julianday(f.at) <= julianday(events.at) AND f.fingerprint = (SELECT g.fingerprint FROM refusals g WHERE g.plan = events.plan AND g.blip = 0 AND julianday(g.at) <= julianday(events.at) ORDER BY g.id DESC LIMIT 1)))"
+  gap: 7d
+  expected: 0

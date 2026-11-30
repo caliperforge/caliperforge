@@ -159,6 +159,16 @@ export function refusedAgain(db: Db, plan: number, now: Date): { url: string; ru
     ORDER BY e.id DESC`).all(plan, now.toISOString()) as { url: string; run: number | null }[]
 }
 
+/** When the plan's current stop began, its first refusal alike to its newest, cleared or not, and the director's landed-cover resumes since, oldest first. */
+export function stopOf(db: Db, plan: number): { since: string; resumed: string[] } | null {
+  const since = db.prepare(`SELECT strftime('%Y-%m-%dT%H:%M:%SZ', min(at)) FROM refusals WHERE plan = ? AND blip = 0
+    AND fingerprint = (SELECT fingerprint FROM refusals WHERE plan = ? AND blip = 0 ORDER BY id DESC LIMIT 1)`).pluck().get(plan, plan) as string | null
+  if (since === null) return null
+  const resumed = db.prepare(`SELECT message FROM events WHERE plan = ? AND kind = 'resume' AND actor = 'director'
+    AND message GLOB '#* landed the fix for this stop as *' AND julianday(at) >= julianday(?) ORDER BY id`).pluck().all(plan, since) as string[]
+  return { since, resumed }
+}
+
 export function refusalAt(db: Db, plan: number, blip: number, at: string, fingerprint = '0'.repeat(64)): number {
   return Number(db.prepare('INSERT INTO refusals (plan, step, fingerprint, diff, blip, at) VALUES (?, 0, ?, NULL, ?, ?)')
     .run(plan, fingerprint, blip, at).lastInsertRowid)

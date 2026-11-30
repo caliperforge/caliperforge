@@ -4,7 +4,7 @@ import type { Db } from '../store/index.ts'
 import type { Lane } from '../store/lanes.ts'
 import type { PlanRow } from '../store/plans.ts'
 import { alike } from '../store/refusals.ts'
-import { built } from './built.ts'
+import { built, stale } from './built.ts'
 import { compared, type Cover, covered } from './covered.ts'
 import { hold } from './hold.ts'
 import type { Wire } from './push.ts'
@@ -18,7 +18,9 @@ export const RESUME = 'resume.txt'
 export function ticketed(db: Db, root: string, plan: PlanRow, title: string, body: string, why: string, wire: Wire,
   now: Date, resume?: number): string | false {
   const lane = laneOf(title.split(/[\s,()]+/).map((name) => ({ name }))) ?? 'machine'
-  const cover = covered(db, root, plan, LANE[lane].home, title, body, now, wire.merged)
+  const found = covered(db, root, plan, LANE[lane].home, title, body, now, wire.merged)
+  const cover: Cover = found.verdict === 'landed' && stale(db, plan, found, LANE[lane].home)
+    ? { verdict: 'filed', open: found.open, landed: found.landed, names: found.names } : found
   const url = acted(db, root, plan, cover, lane, title, body, why, wire, now)
   compared(db, plan.id, 'ticketed', title, cover, url === false ? null : url)
   if (url !== false && (cover.verdict === 'open' || cover.verdict === 'filed') && resume !== undefined

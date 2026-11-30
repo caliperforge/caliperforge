@@ -4,7 +4,7 @@ import { eventsOf, ofKind, pointers } from '../../store/events.ts'
 import { holdOf } from '../../store/holds.ts'
 import { addRule, type Db } from '../../store/index.ts'
 import { pipeOf, planRows, putPlan } from '../../store/plans.ts'
-import { refused } from '../../store/refusals.ts'
+import { refusalAt, refused } from '../../store/refusals.ts'
 import { hold } from '../hold.ts'
 import type { Wire } from '../push.ts'
 import { ticketed } from '../ticket.ts'
@@ -16,7 +16,7 @@ const BENCH = 'run_pair drops a seed (lane:bench, P0)'
 const LANDED = `https://github.com/${SELF}/issues/2030`
 const OPEN = `https://github.com/${SELF}/issues/2027`
 
-interface Listed { number: number; title: string; body: string; url: string; comments?: { body: string }[] }
+interface Listed { number: number; title: string; body: string; url: string; comments?: { body: string }[]; closedAt?: string }
 interface Seen { filed: { repo: string; labels: string[] }[]; amended: string[]; open: Listed[]; closed: Listed[] }
 
 const seen = (lists: Partial<Seen> = {}): Seen => ({ filed: [], amended: [], open: [], closed: [], ...lists })
@@ -81,15 +81,21 @@ test('a landed ticket over the refused span sends the job back', () => {
 })
 
 const FIX = 'the close comment is lost'
-const fixed = (no: number) => seen({ closed: [{ number: no, title: FIX, body: '', url: `https://github.com/${SELF}/issues/${String(no)}`,
-  comments: [{ body: 'landed on main as d85569e3' }] }] })
+const F = 'f'.repeat(64)
+const fixed = (no: number, closedAt = '2026-10-28T00:00:00Z') => seen({ closed: [{ number: no, title: FIX, body: '',
+  url: `https://github.com/${SELF}/issues/${String(no)}`, comments: [{ body: 'landed on main as d85569e3' }], closedAt }] })
 
-test('a machine fix resumes a rubin plan once, then holds it', () => {
+function rubin() {
   const { db, root } = world()
   putPlan(db, { id: 2454, pipe_id: 1, target_id: null, template: 'pr_path', state: 'blocked_on_ceo', queued_at: '2026-09-18T00:00:00.000Z',
     step: 6, retries: 0, lane: 'machine', seat: 'typescript_specialist', origin: 'https://github.com/caliperforge/rubin-alert-monitor/issues/26' })
   put(root, 2454, 'ask.md', '# rubin\n')
   put(root, 2454, 'issue.md', '# rubin\n')
+  return { db, root }
+}
+
+test('a machine fix resumes a rubin plan once, then holds it', () => {
+  const { db, root } = rubin()
   const stop = () => ticketed(db, root, plan(db, 2454), FIX, 'body', 'why', wire(fixed(2094)), now)
   expect(stop()).toBe(`https://github.com/${SELF}/issues/2094`)
   expect(eventsOf(db, 2454, 'resume')).toMatchObject([{ message: `#2094 landed the fix for this stop as d85569e3 on ${SELF}` }])
@@ -99,6 +105,30 @@ test('a machine fix resumes a rubin plan once, then holds it', () => {
   expect(stop()).toBe(false)
   expect(plan(db, 2454).state).toBe('blocked_on_ceo')
   expect(holdOf(db, 2454)).toMatchObject({ held_by: 'coo', held_why: expect.stringMatching(/^repeat: /) as string })
+  expect(eventsOf(db, 2454, 'resume')).toHaveLength(1)
+})
+
+test('a fix that closed before the stop began is filed', () => {
+  const { db, root } = rubin()
+  refusalAt(db, 2454, 0, '2026-10-27T10:00:00Z', F)
+  const s = fixed(2094, '2026-10-20T00:00:00Z')
+  const origin = ticketed(db, root, plan(db, 2454), FIX, 'body', 'why', wire(s), now)
+  expect(s.filed).toEqual([{ repo: SELF, labels: ['lane:machine', 'P0', 'fix'] }])
+  expect(plan(db, waitsOn(db, 2454)).origin).toBe(origin)
+  expect([eventsOf(db, 2454, 'resume'), eventsOf(db, 2454, 'return')]).toEqual([[], []])
+  expect(ofKind(db, 'covered')).toMatchObject([{ message: expect.stringMatching(/: filed$/) as string }])
+})
+
+test('a second fix on the same stop is held for the COO', () => {
+  const { db, root } = rubin()
+  refusalAt(db, 2454, 0, '2026-10-27T10:00:00Z', F)
+  const stop = (no: number) => ticketed(db, root, plan(db, 2454), FIX, 'body', 'why', wire(fixed(no)), now)
+  expect(stop(2094)).toBe(`https://github.com/${SELF}/issues/2094`)
+  hold(db, root, 2454, 'stopped', now, null, now)
+  refusalAt(db, 2454, 0, '2026-10-28T11:00:00Z', F)
+  expect(stop(2125)).toBe(false)
+  expect(plan(db, 2454).state).toBe('blocked_on_ceo')
+  expect(holdOf(db, 2454)).toMatchObject({ held_by: 'coo', held_why: expect.stringMatching(/#2094 .*#2125 /) as string })
   expect(eventsOf(db, 2454, 'resume')).toHaveLength(1)
 })
 

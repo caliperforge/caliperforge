@@ -25,7 +25,7 @@ const PATH = /(?<![\w./:-])(?:[\w-]+\/)+[\w.-]+\.[a-z]{1,5}\b/g
 
 const DAYS = 14
 
-export type Cover = ({ verdict: 'landed'; no: number; url: string; sha: string } | { verdict: 'open'; no: number; url: string; plan: number | null }
+export type Cover = ({ verdict: 'landed'; no: number; url: string; sha: string; closed: string } |{ verdict: 'open'; no: number; url: string; plan: number | null }
   | { verdict: 'unreplaced'; name: string } | { verdict: 'filed' }) & { open: number; landed: number; names: number }
 
 interface Draft { title: string; text: string; spans: Cited[]; names: string[] }
@@ -46,7 +46,7 @@ export function covered(db: Db, root: string, plan: PlanRow | null, repo: string
   const draft = { title, text: `${title}\n${body}`,
     spans: plan === null ? [] : cites(refusalRows(db, plan.id).map((r) => r.span ?? '').join('\n')), names: named(`${title}\n${body}`, names) }
   const hit = landed.find((i) => covers(draft, i, names))
-  if (hit !== undefined) return { verdict: 'landed', no: hit.number, url: hit.url, sha: hit.sha, ...counts }
+  if (hit !== undefined) return { verdict: 'landed', no: hit.number, url: hit.url, sha: hit.sha, closed: hit.closedAt, ...counts }
   for (const i of open.filter((o) => covers(draft, o, names))) {
     const on = newestOfOrigin(db, i.url)
     if (plan === null || (on !== undefined && waitable(db, on.id, plan.id))) {
@@ -82,15 +82,15 @@ function listed(read: Read, repo: string, state: string[], fields: string): Issu
 const PAGES = 10
 
 const SEARCH = `query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: ${String(WINDOW)}, after: $after) {
-  pageInfo { hasNextPage endCursor } nodes { ... on Issue { number title body url comments(first: ${String(WINDOW)}) { nodes { body } } } } } }`
+  pageInfo { hasNextPage endCursor } nodes { ... on Issue { number title body url closedAt comments(first: ${String(WINDOW)}) { nodes { body } } } } } }`
 
 const Page = z.object({ data: z.object({ search: z.object({
   pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
-  nodes: z.array(z.object({ number: z.int(), title: z.string(), body: z.string(), url: z.string(),
-    comments: z.object({ nodes: z.array(z.object({ body: z.string() })) }) })),
+  nodes: z.array(z.object({ number: z.int(), title: z.string(), body: z.string(), url: z.string(), closedAt: z.string(),
+    comments:z.object({ nodes: z.array(z.object({ body: z.string() })) }) })),
 }) }) })
 
-function closed(read: Read, repo: string, since: string, after: string | null = null, page = 1): Issue[] {
+function closed(read: Read, repo: string, since: string, after: string | null = null, page = 1): (Issue & { closedAt: string })[] {
   const { pageInfo, nodes } = Page.parse(read(['api', 'graphql', '-f', `query=${SEARCH}`,
     '-f', `q=repo:${repo} is:issue is:closed closed:>=${since} sort:created-desc`, ...(after === null ? [] : ['-f', `after=${after}`])])).data.search
   const found = nodes.map((n) => ({ ...n, comments: n.comments.nodes }))

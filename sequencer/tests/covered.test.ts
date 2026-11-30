@@ -8,7 +8,7 @@ const now = new Date('2026-11-14T12:00:00.000Z')
 const TITLE = '`powered()` drops the floor'
 const url = (n: number) => `https://github.com/${SELF}/issues/${String(n)}`
 
-const issue = (n: number, title = `t${String(n)}`, sha?: string) => ({ number: n, title, body: '', url: url(n),
+const issue = (n: number, title = `t${String(n)}`, sha?: string) => ({ number: n, title, body: '', url: url(n), closedAt: '2026-11-10T08:00:00Z',
   comments: { nodes: sha === undefined ? [] : [{ body: `landed on main as ${sha}` }] } })
 
 type Node = ReturnType<typeof issue>
@@ -38,7 +38,8 @@ const cover = (read: Read) => {
 
 test('a landed match on the third page of closed issues is landed', () => {
   const { read, reads } = searched(pages(issue(250, 'powered() keeps the floor', '4cb0e875')))
-  expect(cover(read)).toMatchObject({ verdict: 'landed', no: 250, url: url(250), sha: '4cb0e875', open: 0, landed: 3 })
+  expect(cover(read)).toMatchObject({ verdict: 'landed', no: 250, url: url(250), sha: '4cb0e875', closed: '2026-11-10T08:00:00Z',
+    open: 0, landed: 3 })
   expect(reads.map((r) => r.find((a) => a.startsWith('after=')))).toEqual([undefined, 'after=c1', 'after=c2'])
 })
 

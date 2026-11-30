@@ -1,0 +1,6 @@
+- name: solana_board
+  switch: { key: board.weekly, value: '1' }
+  table: plans
+  column: queued_at
+  where: "template = 'research' AND title GLOB 'solana board *'"
+  gap: 8d

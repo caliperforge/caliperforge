@@ -1,0 +1,5 @@
+- name: rulings_private
+  switch: { key: director.apply, value: '1' }
+  evidence: director events (kind = 'director', message LIKE 'rule:%') in the last 7d against GitHub comments starting "Ruled by director" made after this lands
+  gap: 7d
+  expected: 0

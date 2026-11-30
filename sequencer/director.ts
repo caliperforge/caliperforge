@@ -331,8 +331,6 @@ function apply(db: Db, root: string, plan: PlanRow, m: Move, wire: Wire, now: Da
       if (to === null) return false
       opened(db, root, plan.id)
       rewait(db, root, plan.id, now, () => { if (to === 'ask.md') unhold(db, root, plan.id, 'director'); else afresh(root, plan.id, (owned(root, plan, m.answer ?? '') ? !edits(root, plan, m.answer ?? '') : accepted(root, plan, m.answer ?? '') || excusing(root, plan, m.answer ?? '')) ? returnToLane(db, plan.id, 'director') : db.transaction(() => { clear(db, plan.id); return retry(db, plan, resumeAt(m)) })()) })
-      const ref = originRef(plan)
-      if (ref !== null) wire.comment(ref.repo, ref.no, `Ruled by director on plan ${String(plan.id)}.\n\n${m.answer ?? ''}`)
       return true
     }
     case 'waive':

@@ -481,7 +481,7 @@ async function commented() {
   const comments: [string, number, string][] = []
   await cooLite(db, home, row(db), stub(REPLY.rule ?? ''), now, () => undefined, commenting(comments))
   expect(maybe(home, 7, 'issue.md')).toContain('build on main, not on plan 8')
-  expect(comments).toEqual([['caliperforge/caliperforge', 139, 'Ruled by director on plan 7.\n\nbuild on main, not on plan 8']])
+  expect(comments).toEqual([])
   for (const { reply, origin } of [{ reply: DROPPED, origin: true }, { reply: REPLY.rule ?? '', origin: false }]) {
     const quiet = seeded('1')
     if (!origin) targeted(quiet.db)
@@ -608,7 +608,7 @@ describe('rule', () => {
   test('a rule naming a path in or out of the repo applies', LONG, reached)
   test('a rule naming .cf/work/8/ask.md is held by the coo', foreign)
   test('an outside-files rule returns to step 2 or step 3', outside)
-  test('a rule comments once on the origin, or not at all', LONG, commented)
+  test('a rule writes to the job folder and comments nowhere', LONG, commented)
   test('an upstream-key stop gets the pinned read tool and its keys', pinned)
   test('a token count is ruled only after a cf look store', storeLooked)
   test('a question is ruled from ask.md, or left with the coo', questioned)

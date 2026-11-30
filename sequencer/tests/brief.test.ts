@@ -1301,6 +1301,7 @@ test('a submodule Files row beside .gitmodules is not a folder', () => {
 
 const linkers = ['git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui', 'git submodule update --init site/sky-ui']
   .map((command) => `${ask}\nRun \`${command}\`.\n`)
+  .concat([`${ask}\nAdd the sky-ui submodule at site/sky-ui.\n`, `${ask}\nAdd sky-ui as a submodule at site/sky-ui via .gitmodules.\n`])
 
 const linking = (adding: string, ...lines: string[]): Refused | null => shape(swap(brief, '## Files', lines), adding, repo)
 
@@ -1320,6 +1321,10 @@ test('a submodule the ask adds passes on its own Files row', () => {
 
 test('.gitmodules with no submodule add is not refused', () => {
   expect(on(swap(brief, '## Files', ['- .gitmodules (new)']))).toBeNull()
+})
+
+test('a submodule the ask only reads is not refused', () => {
+  expect(linking(`${ask}\nThe page reads sky-ui's tokens.\n`, '- .gitmodules (new)')).toBeNull()
 })
 
 test('a backticked + path keeps the line it points at', () => {

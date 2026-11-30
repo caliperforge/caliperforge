@@ -1,0 +1,3 @@
+- name: brief_submodule_row
+  evidence: ruling:seat.tools refusals of git submodule add on plans whose brief passed gitlinked
+  expected: 0

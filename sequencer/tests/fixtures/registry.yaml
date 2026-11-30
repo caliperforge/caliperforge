@@ -157,6 +157,9 @@
   where: "kind = 'park' AND message GLOB 'waits on plan *''s files' AND NOT EXISTS (SELECT 1 FROM plan_files mine JOIN plan_files f ON f.path = mine.path WHERE mine.plan = events.plan AND f.plan = CAST(substr(events.message, 15) AS INTEGER) AND mine.path <> 'rules.seed.sql' AND mine.path NOT LIKE '.cf/%')"
   gap: 7d
   expected: 0
+- name: brief_submodule_row
+  evidence: ruling:seat.tools refusals of git submodule add on plans whose brief passed gitlinked
+  expected: 0
 - name: seat_tools_names_row
   table: events
   column: at

@@ -17,8 +17,8 @@ export function ordered(reply: string): Refused | null {
   const yaml = yamlOf(fence)
   if (yaml === null && /^outcome:[ \t]*split[ \t]*$/m.test(fence)) {
     const lines = fence.split('\n')
-    const at = [...lines.keys()].find((n) => yamlOf(lines.slice(0, n + 1).join('\n')) === null) ?? 0
-    return { span: 'split fence', reason: `the split fence does not read from this line: ${lines[at]?.trim() ?? ''}` }
+    const line = lines.find((each, n) => yamlOf([...lines.slice(0, n), each].join('\n')) === null)
+    return { span: 'split fence', reason: `the split fence does not read from this line: ${line?.trim() ?? ''}` }
   }
   const parsed = Ordered.safeParse(yaml)
   if (!parsed.success) return null

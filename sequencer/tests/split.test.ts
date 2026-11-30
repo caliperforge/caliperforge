@@ -7,7 +7,7 @@ import { tick } from '../index.ts'
 import { assembly } from '../home.ts'
 import { following, languages, parted, released } from '../split.ts'
 import { inputs } from '../output.ts'
-import { built, misrouted, moved, rerouted, UNBUILT } from '../reroute.ts'
+import { built, MEASURE, misrouted, moved, rerouted, UNBUILT } from '../reroute.ts'
 import { holdOf } from '../../store/holds.ts'
 import { upsertRule } from '../../store/index.ts'
 import { take } from '../../store/leases.ts'
@@ -812,6 +812,18 @@ test('an outside measure part is one COO gate on the parent', () => {
   const rows = allParts(out.db).filter((p) => p.parent === 1)
   expect(rows.map((p) => [p.n, p.plan === null ? null : plan(out.db, p.plan).state, p.body.includes('After:')])).toEqual([[0, 'queued', false], [2, 'queued', false]])
   expect(maybe(out.root, 1, 'ask.md')?.match(/^COO gate: .*$/gm)).toEqual(['COO gate: count it: runs a day, by cf measure; ends: the numbers are written'])
+})
+
+test('an outside lone measure part waits for the COO', () => {
+  const out = world()
+  approve(out.db, out.target)
+  const log: string[] = []
+  expect(parted(out.db, out.root, plan(out.db, 1), split(FENCE(COUNT)) ?? [], watched(log, out.root, 1))).toEqual({ outcome: 'needs_ceo',
+    spans: ['split'], note: 'every part is a COO gate: count it: runs a day, by cf measure: 1 parts wait for the COO' })
+  expect(log).toEqual([])
+  expect(allParts(out.db).filter((p) => p.parent === 1)).toEqual([])
+  expect(maybe(out.root, 1, 'question.md')).toContain('a. count it\n**What:** count the runs')
+  expect(maybe(out.root, 1, 'question.md')).toContain(`${MEASURE} runs a day, by cf measure`)
 })
 
 test('a gated parent issue is told its jobs and its COO gate', () => {

@@ -30,12 +30,12 @@ const CUT = 6000
  * land, carrying the parent's lane; every part with no `after` is queued at the parent's priority and the parent's
  * issue says where its work went. The parent plan ends here with no build. A split of somebody else's
  * approved ticket is filed on our repo as internal-only parts titled `p<plan><letter>: …` that build against
- * `asm/<plan>`, pushed to our fork at the parent's `base.sha` before any part is filed; an unapproved one is not the machine's to file: the parts wait for a person instead.
+ * `asm/<plan>`, pushed to our fork at the parent's `base.sha` before any part is filed; an unapproved one, or one whose every part is a measure part, is not the machine's to file: the parts wait for a person instead.
  * Filing is resumable -- a part already on file is not filed twice -- so a `gh` that fails half way is
  * a blip the next tick finishes.
  */
 export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire: Wire = WIRE): Outcome {
-  const why = unfileable(db, plan)
+  const why = unfileable(db, plan, parts)
   if (why !== null) {
     put(root, plan.id, 'question.md', `${why}. The brief writer's parts, in landing order, for the COO to file or refuse:\n\n${parts.map(render).join('\n\n')}\n`)
     drop(root, plan.id, 'split.md')
@@ -160,9 +160,9 @@ export function claimed(db: Db, root: string, issue: { url: string; title: strin
 }
 
 /** Why a split cannot be filed by the machine, or null when it can. */
-function unfileable(db: Db, plan: PlanRow): string | null {
+function unfileable(db: Db, plan: PlanRow, parts: Part[]): string | null {
   if (internal(plan)) return originIssue(plan) === null ? 'the plan names no issue of ours to split' : null
-  return approved(db, plan) ? null : 'an unapproved ticket on somebody else\'s repository is split by the COO, not the machine'
+  return !approved(db, plan) ? 'an unapproved ticket on somebody else\'s repository is split by the COO, not the machine' : parts.some((p) => p.measure === undefined) ? null : `every part is a COO gate: ${parts.map((p) => `${p.title}: ${p.measure ?? ''}`).join('; ')}`
 }
 
 /** The parent's ask or comments without an `After:` gate and with each `## ` heading made `### `, which `afterOf` and `said` would read as the part's. */
@@ -240,7 +240,7 @@ function made(db: Db, root: string, parent: PlanRow, n: number, row: { url: stri
 }
 
 function render(part: Part, n: number): string {
-  return `${letter(n)}. ${part.title}\n**What:** ${part.what}\n**Why:** ${part.why}\n**When it ends:** ${part.ends}`
+  return `${letter(n)}. ${part.title}\n**What:** ${part.what}\n**Why:** ${part.why}\n**When it ends:** ${part.ends}${part.measure === undefined ? '' : `\n${MEASURE} ${part.measure}`}`
 }
 
 /** The index of the part that part `n` waits on; null for `after: none` or when that part is a measure part. */

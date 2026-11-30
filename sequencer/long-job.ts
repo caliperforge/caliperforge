@@ -8,6 +8,7 @@ import type { Db } from '../store/index.ts'
 import { count } from '../store/lanes.ts'
 import { alive } from '../store/leases.ts'
 import { end, type PlanRow, terminal } from '../store/plans.ts'
+import { labelled } from '../templates/asked.ts'
 import { work } from '../templates/research.ts'
 import type { Ran } from '../templates/verified.ts'
 import { free, handOver, take } from './heavy.ts'
@@ -26,10 +27,12 @@ interface Job { command: string; out: string; pid: number; at: string; ask?: str
 
 const jobOf = (root: string, plan: number): Job => JSON.parse(get(root, plan, 'job.json')) as Job
 
-const askDigest = (root: string, plan: number): string =>
-  digestOf(['ask.md', 'issue.md'].map((name) => maybe(root, plan, name) ?? '').join('\n'))
+const askDigest = (root: string, plan: number): string => {
+  const ask = ['ask.md', 'issue.md'].map((name) => maybe(root, plan, name) ?? '').join('\n')
+  return digestOf(['**Run:**', '**Output:**'].map((label) => labelled(ask, label) ?? '').join('\n'))
+}
 
-/** The exited job and its exit code, while the ask is the one it was started under. */
+/** The exited job and its exit code, while the ask's Run and Output lines are the ones it was started under. */
 function current(db: Db, root: string, plan: number): (Job & { code: string }) | null {
   const newest = eventsOf(db, plan, KIND).at(-1)
   if (newest?.actor !== 'exited') return null

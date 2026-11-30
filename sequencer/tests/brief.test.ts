@@ -118,6 +118,7 @@ test('a fence before the standing lines: refused', () => {
 test('empty section, off-tree path, present `(new)` path: refused', () => {
   expect(on(swap(brief, '## Out of scope', []))).toMatchObject({ span: '## Out of scope' })
   expect(on(fixture('absent-file.md'))).toMatchObject({ span: 'sequencer/nowhere.ts' })
+  expect(on(swap(brief, '## Cases', ['- D1 a run writes `results/board.jsonl`', '- D2 a malformed reply is refused']))).toBeNull()
   expect(on(swap(brief, '## Files', ['- sequencer/brief.ts (new)'])))
     .toMatchObject({ span: 'sequencer/brief.ts', reason: holding('already in the tree') })
 })
@@ -292,7 +293,8 @@ test('D1-D4: an off-tree path names tracked files ending with it', () => {
     .toEqual({ span: each, reason: `${each} is not in the checkout; did you mean cli/${each}, sequencer/${each}?` })
   expect(refusal(['a', 'b', 'c', 'd'].map((d) => `${d}/${each}`), each))
     .toEqual({ span: each, reason: `${each} is not in the checkout; did you mean a/${each}, b/${each}, c/${each}?` })
-  expect(refusal([`sequencer/${each}`], 'tests/gone.ts')).toEqual({ span: 'tests/gone.ts', reason: 'tests/gone.ts is not in the checkout' })
+  expect(refusal([`sequencer/${each}`], 'results/board.jsonl')).toEqual({ span: 'results/board.jsonl',
+    reason: 'results/board.jsonl is not in the checkout; a path only a run of the change writes goes under ## Cases, and one the job writes is marked (new) under ## Files' })
 })
 
 const lua = 'seats/modes/build.md'

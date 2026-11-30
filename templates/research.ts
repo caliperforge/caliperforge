@@ -227,7 +227,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const needs = NEEDS.exec(fired.text)?.[1]
   if ((runs === null && needs === 'needs_run') || (runs === 'measurer' && out !== undefined && needs === 'needs_build')) return gathering(db, root, plan, step, provider, read, true, runs !== null)
   if (runs !== null && needs === 'needs_build') {
-    const lane = built(db, root, plan.id, UNBUILT)
+    const lane = built(db, root, plan.id, `${UNBUILT}${rig(ask, plan)?.replace(/^/, ' in ') ?? ''}`)
     return { outcome: 'pass', spans: [], note: `${seat.runs}: ${UNBUILT}: sent to the ${lane} lane`, rewind: 0 }
   }
   const fromDraft = !FENCE.test(fired.text) && existsSync(draft)

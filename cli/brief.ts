@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { Dry, Quiet } from '../sequencer/index.ts'
+import type { holder } from '../sequencer/heavy.ts'
 import type { Fired } from '../sequencer/kind.ts'
 import { languageFor } from '../sequencer/route.ts'
 import { unkept } from '../sequencer/signoff.ts'
@@ -101,6 +102,13 @@ export function waitLine(rows: { reason: Wait; plans: number }[]): string {
 export function fileWaits(rows: Overlap[]): string {
   const body = rows.length === 0 ? '  none\n' : rows.map((w) => `  plan ${String(w.plan)}\ton plan ${String(w.on)}\t${w.path ?? '-'}\n`).join('')
   return `waiting on files (${String(rows.length)})\n${body}`
+}
+
+export function heavySection(slot: ReturnType<typeof holder>, plans: number[], now: Date): string {
+  const head = slot === null ? 'heavy slot free\n'
+    : `heavy slot\tpid ${String(slot.pid)}\t${slot.label}\t${String(Math.floor((now.getTime() - Date.parse(slot.since)) / 60_000))} min\n`
+  const body = plans.length === 0 ? '  none\n' : plans.map((p) => `  plan ${String(p)}\n`).join('')
+  return `${head}waiting for the heavy slot (${String(plans.length)})\n${body}`
 }
 
 interface Miss { language: string; passed: number; down: number; findings: number }

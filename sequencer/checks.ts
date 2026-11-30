@@ -6,6 +6,7 @@ import { alive } from '../store/leases.ts'
 import type { Profile } from '../store/profile.ts'
 import { exitedOutside } from './exited.ts'
 import { checkouts, gates, type Gate, type Outside, type OutsideLanguage, unclone, waived } from './gates.ts'
+import { free as unweigh, take } from './heavy.ts'
 import { fresh, inherited } from './inherited.ts'
 import type { Outcome } from './kind.ts'
 import { contained, subprojects } from './loose.ts'
@@ -301,12 +302,32 @@ function tail(output: string): string {
   return output.split('\n').filter((line) => !line.includes(NOISE)).slice(-TAIL).join('\n')
 }
 
+const HEAVY = ['medusa', 'solana-score', 'trident', 'honggfuzz']
+
+function heavy(bin: string, args: string[]): boolean {
+  const name = basename(bin)
+  if (name === 'cargo') return args.includes('build-sbf') || args.includes('hfuzz')
+  if (name === 'forge') return args[0] === 'build' && args.slice(1).every((arg) => arg.startsWith('-'))
+  return HEAVY.includes(name)
+}
+
+function weighed(bin: string, args: string[], note?: Note): boolean {
+  if (!heavy(bin, args)) return false
+  const command = `${bin} ${args.join(' ')}`
+  for (let first = true; !take(`check: ${command}`); first = false) {
+    if (first) note?.('waiting for the heavy slot', command)
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)
+  }
+  return true
+}
+
 /**
  * A command the cap killed leaves no status, and that is the failure it is recorded as. A program that never
  * started has no output at all, so the spawn error is what the builder reads.
  */
 export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.includes(bin) ? XCODE_CAP : CAP, note?: Note, env?: NodeJS.ProcessEnv): Ran {
   const command = `${bin} ${args.join(' ')}`
+  const weighs = weighed(bin, args, note)
   const held = slot(undefined, undefined, undefined, () => note?.('waiting for a check slot', command))
   note?.('checks', command)
   try {
@@ -318,6 +339,7 @@ export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.include
     return done.status === 0 ? { ok: true, output } : { ok: false, code: String(done.status ?? 1), output, ...capped }
   } finally {
     if (held !== null) free(held)
+    if (weighs) unweigh(process.pid)
   }
 }
 

@@ -1,0 +1,6 @@
+- name: seat_tools_names_row
+  table: events
+  column: at
+  where: "message LIKE '%seat.tools refuses the command _git submodule add https://github.com/%' OR message LIKE '%seat.tools refuses the command _git -C % checkout %'"
+  gap: 7d
+  expected: 0

@@ -17,7 +17,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
   },
 }))
 
-const { claudeAgentSdk, fired } = await import('../index.ts')
+const { claudeAgentSdk, fired, gate } = await import('../index.ts')
 
 function packet(tools: string[]): Packet {
   return {
@@ -65,6 +65,42 @@ test('D5 Agent is offered and allowed', async () => {
   await claudeAgentSdk.fire(packet(['Read', 'Edit', 'Agent', 'Bash(forge:*)']))
   expect(sent.at(-1)?.tools).toEqual(['Read', 'Edit', 'Agent', 'Bash'])
   expect(sent.at(-1)?.allowedTools).toEqual(['Read', 'Edit', 'Agent', 'Bash(forge:*)'])
+})
+
+const ADD = 'git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui'
+const PIN = 'git -C site/sky-ui checkout 2f257aae'
+
+function listed(paths: string[], tools = ['Read', 'Bash(git submodule add:*)']): Packet {
+  return { ...packet(tools), refuse: (path) => paths.includes(path) ? null : { origin_kind: 'ruling', origin_ref: 'seat.write_paths', path } }
+}
+
+function ran(p: Packet, command: string) {
+  const input = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: 't', session_id: 's', transcript_path: '', cwd: '/tmp' } as const
+  return gate(p, input).hookSpecificOutput
+}
+
+test('a submodule add off the files list names the path', () => {
+  expect(ran(listed(['.gitmodules']), ADD)).toMatchObject({ permissionDecision: 'deny', permissionDecisionReason:
+    "ruling:seat.tools refuses git submodule add for site/sky-ui: site/sky-ui is not on this job's files list (cf files <plan> add site/sky-ui)" })
+})
+
+test('a pin with .gitmodules unlisted names .gitmodules first', () => {
+  const reason = "ruling:seat.tools refuses git checkout for site/sky-ui: .gitmodules is not on this job's files list (cf files <plan> add .gitmodules)"
+  for (const paths of [['site/sky-ui'], []]) expect(ran(listed(paths), PIN)).toMatchObject({ permissionDecision: 'deny', permissionDecisionReason: reason })
+})
+
+test('a submodule add and pin with both paths listed are allowed', () => {
+  for (const command of [ADD, PIN]) expect(ran(listed(['.gitmodules', 'site/sky-ui']), command)).toEqual({ hookEventName: 'PreToolUse', permissionDecision: 'allow' })
+})
+
+test('a malformed submodule command keeps the bare refusal', () => {
+  const url = 'git submodule add https://github.com/caliperforge/sky-ui.git'
+  const p = listed(['.gitmodules', 'site/sky-ui'])
+  for (const command of ['git submodule add --force https://github.com/caliperforge/sky-ui.git site/sky-ui', ADD.replace('https', 'http'),
+    `${url} site/sky-ui/`, `${url} site/../x`, `${ADD}; git push`, 'git status']) {
+    expect(ran(p, command)).toMatchObject({ permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
+  }
+  expect(ran(listed(['.gitmodules', 'site/sky-ui'], ['Read']), ADD)).toMatchObject({ permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(ADD)}` })
 })
 
 test('D6 fired sums every model in modelUsage', () => {

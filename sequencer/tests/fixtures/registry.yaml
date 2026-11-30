@@ -157,6 +157,12 @@
   where: "kind = 'park' AND message GLOB 'waits on plan *''s files' AND NOT EXISTS (SELECT 1 FROM plan_files mine JOIN plan_files f ON f.path = mine.path WHERE mine.plan = events.plan AND f.plan = CAST(substr(events.message, 15) AS INTEGER) AND mine.path <> 'rules.seed.sql' AND mine.path NOT LIKE '.cf/%')"
   gap: 7d
   expected: 0
+- name: seat_tools_names_row
+  table: events
+  column: at
+  where: "message LIKE '%seat.tools refuses the command _git submodule add https://github.com/%' OR message LIKE '%seat.tools refuses the command _git -C % checkout %'"
+  gap: 7d
+  expected: 0
 - name: director_no_refile
   switch: { key: director.apply, value: '1' }
   table: events

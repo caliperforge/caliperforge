@@ -174,26 +174,36 @@ test('1353a D1 D2 the gate admits a submodule add, init and pin', () => {
   for (const command of sky) expect(gate(fenced(['.gitmodules', 'site/sky-ui']), bash(command))).toEqual(allowed)
 })
 
+const verbOf = (command: string) => command.startsWith('git -C') ? 'git checkout' : command.includes('--init') ? 'git submodule update --init' : 'git submodule add'
+const named = (command: string, dir: string, missing: string) => ({ continue: true, hookSpecificOutput: { permissionDecision: 'deny',
+  permissionDecisionReason: `ruling:seat.tools refuses ${verbOf(command)} for ${dir}: ${missing} is not on this job's files list (cf files <plan> add ${missing})` } })
+
 test('1353a D3 every other git is refused and the seat stays', () => {
-  for (const p of [fenced(['.gitmodules', 'lib'], ['Read']), fenced(['lib']), held([])]) {
+  for (const p of [fenced(['.gitmodules', 'lib'], ['Read']), held([])]) {
     for (const command of shapes) expect(gate(p, bash(command))).toMatchObject(refusal(command))
   }
-  const p = fenced(['.gitmodules', 'lib'])
   const add = 'git submodule add https://github.com/foundry-rs/forge-std lib/forge-std'
+  for (const [command, dir] of [[add, 'lib/forge-std'], ['git submodule update --init lib/forge-std', 'lib/forge-std'],
+    ['git -C lib/v4-core checkout 3f1c9a2', 'lib/v4-core']] as const) expect(gate(fenced(['lib']), bash(command))).toMatchObject(named(command, dir, '.gitmodules'))
+  const p = fenced(['.gitmodules', 'lib'])
   for (const command of ['git submodule add http://github.com/foundry-rs/forge-std lib/forge-std',
     'git submodule add ssh://github.com/foundry-rs/forge-std lib/forge-std', 'git submodule add https://gitlab.com/foundry-rs/forge-std lib/forge-std',
-    'git submodule add https://github.com/foundry-rs/forge-std src/forge-std', 'git submodule add https://github.com/foundry-rs/forge-std lib/..',
+    'git submodule add https://github.com/foundry-rs/forge-std lib/..',
     'git submodule add --force https://github.com/foundry-rs/forge-std lib/forge-std', `${add} --depth 1`,
     'git checkout 3f1c9a2', 'git -C lib/v4-core checkout 3f1c9a', 'git -C lib/v4-core checkout main',
     `${add} && rm -rf .`, `${add}; git push`, 'git status', 'git push']) expect(gate(p, bash(command))).toMatchObject(refusal(command))
+  const src = 'git submodule add https://github.com/foundry-rs/forge-std src/forge-std'
+  expect(gate(p, bash(src))).toMatchObject(named(src, 'src/forge-std', 'src/forge-std'))
   const site = fenced(['.gitmodules', 'site/sky-ui'])
   const url = 'git submodule add https://github.com/caliperforge/sky-ui.git'
-  for (const command of [`${url} site/other`, `${url} site/../x`, `${url} /tmp/x`, `${url} site/sky-ui/`, `${url} .`,
-    'git -C site/other checkout 2f257aae', 'git -C site/../x checkout 2f257aae', 'git submodule update site/sky-ui',
+  for (const command of [`${url} site/../x`, `${url} /tmp/x`, `${url} site/sky-ui/`, `${url} .`,
+    'git -C site/../x checkout 2f257aae', 'git submodule update site/sky-ui',
     'git submodule update --init', 'git submodule update --init --recursive site/sky-ui', 'git submodule update --init site/../x',
-    'git submodule update --init site/sky-ui && git push', 'git submodule update --init /tmp/x',
-    'git submodule update --init site/other']) expect(gate(site, bash(command))).toMatchObject(refusal(command))
-  for (const command of sky) expect(gate(fenced(['site/sky-ui']), bash(command))).toMatchObject(refusal(command))
+    'git submodule update --init site/sky-ui && git push', 'git submodule update --init /tmp/x']) expect(gate(site, bash(command))).toMatchObject(refusal(command))
+  for (const command of [`${url} site/other`, 'git submodule update --init site/other', 'git -C site/other checkout 2f257aae']) {
+    expect(gate(site, bash(command))).toMatchObject(named(command, 'site/other', 'site/other'))
+  }
+  for (const command of sky) expect(gate(fenced(['site/sky-ui']), bash(command))).toMatchObject(named(command, 'site/sky-ui', '.gitmodules'))
 })
 
 test('a gitlink in the index inits and pins without .gitmodules', () => {
@@ -202,8 +212,10 @@ test('a gitlink in the index inits and pins without .gitmodules', () => {
   for (const dir of ['site/sky-ui', 'site/other']) execFileSync('git', ['-C', repo, 'update-index', '--add', '--cacheinfo', `160000,${'a'.repeat(40)},${dir}`])
   const p: Packet = { ...held(SUBMODULE), cwd: repo, refuse: (path) => refuse(repo, ['site/sky-ui'], path) }
   for (const command of sky.slice(1)) expect(gate(p, bash(command))).toEqual(allowed)
-  for (const command of ['git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui', 'git submodule update --init site/other', 'git -C site/other checkout 2f257aae']) {
-    expect(gate(p, bash(command))).toMatchObject(refusal(command))
+  const add = 'git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui'
+  expect(gate(p, bash(add))).toMatchObject(named(add, 'site/sky-ui', '.gitmodules'))
+  for (const command of ['git submodule update --init site/other', 'git -C site/other checkout 2f257aae']) {
+    expect(gate(p, bash(command))).toMatchObject(named(command, 'site/other', 'site/other'))
   }
 })
 

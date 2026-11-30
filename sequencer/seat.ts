@@ -30,6 +30,7 @@ import { repoOf } from './ready.ts'
 import { precedented, reviewed } from './precedented.ts'
 import { limitOf } from './size.ts'
 import { handout, long, touched, type Handed } from './handout.ts'
+import { PROMPT, tooLong } from './prompt.ts'
 import { capped, enclosed, handover, type Handover } from './handover.ts'
 import { symbolMap } from './symbols.ts'
 import { targetOf } from './steps.ts'
@@ -261,17 +262,21 @@ export async function ran(db: Db, root: string, plan: PlanRow, step: Step, provi
   const src = cwd ?? srcDir(root, plan.id)
   const spec = languageOfSeat(step.runs) === null ? tight(root) : `${tight(root)}\n\n${discipline(root)}`
   const fence = fenceFor(db, plan.id, manifest.write_paths)
-  const built = packet(manifest, prompt + noteSection(db, root, plan, step), spec, issue, src,
+  const rules = prompt + noteSection(db, root, plan, step)
+  const built = packet(manifest, rules, spec, issue, src,
     transcriptOf(root, plan.id, step.step), ours,
     cwd !== undefined ? [cwd] : out === undefined ? fence : step.runs === 'measurer' ? [...fence, out] : [out])
   const staffing = staffedOn(db, root, plan, step.step)
-  const fired = await provider.fire(checkout ? {
+  const atlas = checkout ? map(src) : ''
+  const sent = checkout ? {
     ...built,
     ...(step.runs === 'brief_writer' ? { tools: [...built.tools, READ], servers: { [SERVER]: server(db, plan.id) } } : {}),
-    prompt: `${map(src)}\n\n${built.prompt}`,
+    prompt: `${atlas}\n\n${built.prompt}`,
     wall: wall(db),
     reads: [...new Set([...machineReads(root, plan, step.runs), ...inputs(root, plan.id), ...(out === undefined ? [] : [out])])],
-  } : { ...built, tools: [], wall: wall(db) })
+  } : { ...built, tools: [], wall: wall(db) }
+  if (Buffer.byteLength(sent.prompt, 'utf8') > PROMPT) return tooLong(atlas, spec + rules, issue, built.transcript)
+  const fired = await provider.fire(sent)
   recorded(db, plan.id, step.step, step.runs, hash, provider.name, manifest, fired, step.mode, staffing)
   observed(db, fired.limits)
   return fired

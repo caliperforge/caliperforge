@@ -2,6 +2,7 @@ import { lstatSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { walk } from '../checks/tree.ts'
 import { parse } from '../rails/diff.ts'
+import { INLINE } from '../runner/inlined.ts'
 
 /** Up to this many lines a file is handed whole, past it by the blocks its named lines sit in. */
 export const WHOLE = 300
@@ -58,9 +59,15 @@ function held(src: string, path: string, at: number[]): string[] {
   const full = join(src, path)
   if (statSync(full, { throwIfNoEntry: false })?.isFile() !== true) return []
   const lines = readFileSync(full, 'utf8').split('\n')
-  if (lines.length <= WHOLE) return [block(path, lines, 1, lines.length)]
+  if (lines.length <= WHOLE) return [sized(path, lines, 1, lines.length)]
   if (at.length === 0) return [`## ${path}\n\n${String(lines.length)} lines and no line named: open the part you need.`]
-  return [...new Set(at.map((line) => enclosing(lines, line)).map(([from, to]) => block(path, lines, from, to)))]
+  return [...new Set(at.map((line) => enclosing(lines, line)).map(([from, to]) => sized(path, lines, from, to)))]
+}
+
+function sized(path: string, lines: string[], from: number, to: number): string {
+  const bytes = Buffer.byteLength(lines.slice(from - 1, to).join('\n'), 'utf8')
+  if (bytes <= INLINE) return block(path, lines, from, to)
+  return `## ${path}\n\n${String(to - from + 1)} lines, ${String(bytes)} bytes: open the part you need.`
 }
 
 /** A named line's block: from the nearest column-0 line at or above it through the next one, which closes it. */

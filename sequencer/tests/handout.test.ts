@@ -8,7 +8,9 @@ import { handout, long, WHOLE } from '../handout.ts'
 import { tick } from '../index.ts'
 import { planById } from '../../store/plans.ts'
 import { rule } from '../rule.ts'
+import { PROMPT } from '../prompt.ts'
 import { stopped } from '../seat.ts'
+import { runRows } from '../../store/events.ts'
 import { maybe, put, ruled } from '../workspace.ts'
 import { HANDOUT } from './bases.ts'
 import { approve, CARRIED, PASS, stub, watched, world, type World } from './world.ts'
@@ -76,6 +78,26 @@ test('short whole, long by named block, unnamed long by length', () => {
   const unnamed = handout(src, [{ path: 'long.ts', line: null }])
   expect(unnamed).toContain(`${String(LONG.split('\n').length)} lines and no line named`)
   expect(unnamed).not.toContain('filler1 =')
+})
+
+test('a file or named block over INLINE is handed as its size', () => {
+  const wide = Array<string>(10).fill(`  ${'x'.repeat(7000)}`).join('\n')
+  const src = tree({ 'short.ts': `${wide}\n`, 'long.ts': `${LONG}function c(): void {\n${wide}\n}\n` })
+  const short = handout(src, [{ path: 'short.ts', line: null }])
+  expect(short).toContain('## short.ts\n\n11 lines, 70030 bytes: open the part you need.')
+  const block = handout(src, [{ path: 'long.ts', line: B + 5 }])
+  expect(block).toContain('## long.ts\n\n12 lines, 70052 bytes: open the part you need.')
+  expect(`${short}${block}`).not.toContain('xxx')
+})
+
+test('a prompt over PROMPT is refused before it fires', async () => {
+  const w = briefed()
+  put(w.root, 1, 'rulings.md', 'x'.repeat(PROMPT))
+  const packets: Packet[] = []
+  for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, builds(packets))
+  expect(packets).toEqual([])
+  expect(runRows(w.db).filter((r) => r.step === 2)).toEqual([])
+  expect(maybe(w.root, 1, 'refusal.md')).toMatch(/^\s+- prompt\.too_long: map \d+ bytes, rules \d+ bytes, issue \d+ bytes$/m)
 })
 
 test('a file the checkout does not hold is handed nothing', () => {

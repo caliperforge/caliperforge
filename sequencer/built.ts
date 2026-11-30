@@ -9,7 +9,6 @@ import { repoOf } from './ready.ts'
 import { rule } from './rule.ts'
 import { afresh, maybe } from './workspace.ts'
 
-/** A cross-repo cover that closed before the plan's current stop began, so it is not this stop's fix. */
 export function stale(db: Db, plan: PlanRow, cover: Extract<Cover, { verdict: 'landed' }>, home: string): boolean {
   const stop = stopOf(db, plan.id)
   return home !== repoOf(db, plan) && stop !== null && cover.closed < stop.since

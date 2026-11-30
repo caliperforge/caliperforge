@@ -25,7 +25,7 @@ const PATH = /(?<![\w./:-])(?:[\w-]+\/)+[\w.-]+\.[a-z]{1,5}\b/g
 
 const DAYS = 14
 
-export type Cover = ({ verdict: 'landed'; no: number; url: string; sha: string; closed: string } |{ verdict: 'open'; no: number; url: string; plan: number | null }
+export type Cover = ({ verdict: 'landed'; no: number; url: string; sha: string; closed: string } | { verdict: 'open'; no: number; url: string; plan: number | null }
   | { verdict: 'unreplaced'; name: string } | { verdict: 'filed' }) & { open: number; landed: number; names: number }
 
 interface Draft { title: string; text: string; spans: Cited[]; names: string[] }
@@ -87,7 +87,7 @@ const SEARCH = `query($q: String!, $after: String) { search(query: $q, type: ISS
 const Page = z.object({ data: z.object({ search: z.object({
   pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
   nodes: z.array(z.object({ number: z.int(), title: z.string(), body: z.string(), url: z.string(), closedAt: z.string(),
-    comments:z.object({ nodes: z.array(z.object({ body: z.string() })) }) })),
+    comments: z.object({ nodes: z.array(z.object({ body: z.string() })) }) })),
 }) }) })
 
 function closed(read: Read, repo: string, since: string, after: string | null = null, page = 1): (Issue & { closedAt: string })[] {

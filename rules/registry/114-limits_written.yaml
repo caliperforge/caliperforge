@@ -1,0 +1,4 @@
+- name: limits_written
+  evidence: checks/tests/limits.test.ts lists the limit constants in sequencer/, templates/, providers/ and store/ with no row in rules/limits.md
+  gap: 0h
+  expected: 0

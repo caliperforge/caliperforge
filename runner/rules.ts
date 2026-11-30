@@ -59,6 +59,7 @@ export function rules(root: string): Rule[] {
     { id: 'rules/repo-classes.yaml', kind: 'card', path: 'rules/repo-classes.yaml', content_hash: classes },
     { id: 'rules/hardware.yaml', kind: 'card', path: 'rules/hardware.yaml', content_hash: hardware },
     { id: 'rules/emulators.yaml', kind: 'card', path: 'rules/emulators.yaml', content_hash: emulators },
+    { id: 'rules/limits.md', kind: 'card', path: 'rules/limits.md', content_hash: digest(join(root, 'rules/limits.md')) },
     { id: 'rules/staffing.yaml', kind: 'card', path: 'rules/staffing.yaml', content_hash: staffing },
     ...manifest(root).rails.map((id) => ({ id, kind: 'rail' as const, path: 'rules/rails.yaml', content_hash: rails })),
     ...written(root).seats.map((id) => ({ id, kind: 'card' as const, path: rosterOf(id), content_hash: digest(join(root, rosterOf(id))) })),

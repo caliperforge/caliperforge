@@ -41,7 +41,17 @@ test('an empty-diff build moves to the research lane', () => {
   expect(question(home, planById(db, 7)).outcome).toBe('pass')
 })
 
-const RIGGED = `${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`
+test('a research plan stopped at check moves back to step 0', () => {
+  const { db, home } = built()
+  db.exec("UPDATE plans SET template = 'research', lane = 'research', step = 2 WHERE id = 7")
+  expect(rerouted(db, home, planById(db, 7), ANSWER)).toBe(true)
+  expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research', step: 0 })
+  expect(maybe(home, 7, 'ask.md')).toBe(`${ASK}\n## Answer from the director (${new Date().toISOString().slice(0, 10)})\n\n${ANSWER}\n`)
+  expect([maybe(home, 7, 'refusal.md'), maybe(home, 7, 'refusal.prev.md')]).toEqual([null, REFUSAL])
+  expect(question(home, planById(db, 7)).outcome).toBe('pass')
+})
+
+const RIGGED =`${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`
 
 const sentBack = (db: Db, message: string): void =>
   void logged(db, { plan: 7, kind: 'return', actor: 'tick', outcome: 'pass', message: `research → machine: ${message}`, pointer: null, run: null })
@@ -107,7 +117,7 @@ test('a machine-lane hand-run brief with no Measure stays held', () => {
 test('a research-lane plan with a target stays held', () => {
   const { db, home } = laned('research', LINES)
   const plan = { ...planById(db, 7), target_id: 1 }
-  expect(unresearchable(db, home, plan)).toBe('it is not a pr_path job of ours')
+  expect(unresearchable(db, home, plan)).toBe('it is not a pr_path or research job of ours')
   expect(byHand(db, home, plan, 'brief_writer', HAND_RUN)).toMatchObject(HELD)
 })
 

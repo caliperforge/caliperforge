@@ -1444,9 +1444,9 @@ async function researching(origin: string, lines = LINES, ask = 'the ask\n') {
   expect(told(db)).toEqual([{ actor: 'director', outcome: 'pass', message: 'research: the ask only measures' }])
 }
 
-async function measured() {
+async function measured(seed = UNBUILT) {
   const { db, home } = seeded('1')
-  db.exec(UNBUILT)
+  db.exec(seed)
   await run(db, home, researched(LINES.replace(/\n\*\*Output:\*\*.*$/, '')))
   expect(plan7(db)).toMatchObject({ template: 'research', lane: 'research', step: 0, waits_on: null })
   question(home, row(db))
@@ -1475,8 +1475,7 @@ const SENT_BACK = (db: Db) => logged(db, { plan: 7, kind: 'return', actor: 'tick
 const FENCED = [
   { seed: (db: Db, home: string) => { db.exec('UPDATE plans SET step = 1 WHERE id = 7'); writeFileSync(join(srcDir(home, 7), 'a.ts'), 'export const a = 1\n') },
     why: 'its builder already changed files' },
-  { seed: (db: Db) => db.exec(`${UNBUILT}; UPDATE plans SET template = 'research' WHERE id = 7`), why: 'it is not a pr_path job of ours' },
-  { seed: (db: Db) => db.exec(`${UNBUILT}; ${TARGETED}`), why: 'it is not a pr_path job of ours' },
+  { seed: (db: Db) => db.exec(`${UNBUILT}; ${TARGETED}`), why: 'it is not a pr_path or research job of ours' },
   { seed: (db: Db) => { db.exec(UNBUILT); SENT_BACK(db) }, why: 'the measurer sent it back for a build' },
 ]
 
@@ -1521,7 +1520,9 @@ describe('research', () => {
     researching('https://github.com/caliperforge/caliperforge/issues/139', FETCHED, 'the ask\n**Output:** /tmp/y\n**Done when:**\n'))
   test('research moves plan 2339\'s answer over its parent ticket', () =>
     researching('https://github.com/caliperforge/neo-watch/issues/6', ANSWER_2339, ASK_2339))
-  test('a research answer with no Output fires the measurer', measured)
+  test('a research answer with no Output fires the measurer', () => measured())
+  test('research sends a research-lane job to the measurer', () =>
+    measured("DELETE FROM runs; UPDATE plans SET template = 'research', lane = 'research', step = 2 WHERE id = 7"))
   test('research moves a plan whose builder changed no file', emptyBuild)
   test('research on a job it cannot take is held by the coo', LONG, unresearched)
 })

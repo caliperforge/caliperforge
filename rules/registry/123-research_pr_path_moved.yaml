@@ -1,0 +1,6 @@
+- name: research_pr_path_moved
+  table: events
+  column: at
+  where: "actor = 'brief_writer' AND outcome = 'escalate' AND message LIKE '%hand-run brief%' AND plan IN (SELECT id FROM plans WHERE template = 'pr_path' AND lane = 'research')"
+  gap: 7d
+  expected: 0

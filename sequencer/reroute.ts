@@ -92,9 +92,11 @@ export function rerouted(db: Db, root: string, plan: PlanRow, answer: string): b
   return true
 }
 
-/** The same move for a plan whose own ask already carries the research lines. */
+/** The same move for a plan whose own ask already carries the research lines; a plan on the research lane needs no Measure or Output line. */
 function researched(db: Db, root: string, plan: PlanRow): boolean {
-  if (!researchable(db, root, plan, maybe(root, plan.id, 'ask.md') ?? '')) return false
+  const text = maybe(root, plan.id, 'ask.md') ?? ''
+  const ok = plan.lane === 'research' ? unresearchable(db, root, plan, text) === null && unasked(text).length === 0 : researchable(db, root, plan, text)
+  if (!ok) return false
   moved(db, root, plan.id)
   return true
 }

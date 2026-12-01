@@ -17,7 +17,7 @@ export function stale(db: Db, plan: PlanRow, cover: Extract<Cover, { verdict: 'l
 export function built(db: Db, root: string, plan: PlanRow, cover: Extract<Cover, { verdict: 'landed' }>, home: string): string | false {
   const stopped = plan.state === 'blocked_on_ceo' || plan.state === 'halted'
   if (home !== repoOf(db, plan)) {
-    const line = `#${String(cover.no)} landed the fix for this stop as ${cover.sha} on ${home}`
+    const line = `#${String(cover.no)} ${cover.sha === null ? 'closed the fix for this stop as completed' : `landed the fix for this stop as ${cover.sha}`} on ${home}`
     if (eventsOf(db, plan.id, 'resume').some((e) => e.message === line)) {
       held(db, plan.id, 'coo', `repeat: ${line}, and the plan stopped again`)
       return false
@@ -31,7 +31,8 @@ export function built(db: Db, root: string, plan: PlanRow, cover: Extract<Cover,
     if (stopped) afresh(root, plan.id, returnToLane(db, plan.id, 'director'))
     return cover.url
   }
-  const text = `#${String(cover.no)} landed this as ${cover.sha}: build on top of ${cover.sha} and use what it added; do not build it again.`
+  const text = `#${String(cover.no)} ${cover.sha === null ? 'closed this as completed with no commit:'
+    : `landed this as ${cover.sha}: build on top of ${cover.sha} and use what it added;`} do not build it again.`
   if (maybe(root, plan.id, 'issue.md')?.includes(text) === true) {
     held(db, plan.id, 'coo', `repeat: ${text}`)
     return false

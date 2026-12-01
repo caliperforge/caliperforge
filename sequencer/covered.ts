@@ -25,7 +25,7 @@ const PATH = /(?<![\w./:-])(?:[\w-]+\/)+[\w.-]+\.[a-z]{1,5}\b/g
 
 const DAYS = 14
 
-export type Cover = ({ verdict: 'landed'; no: number; url: string; sha: string; closed: string } | { verdict: 'open'; no: number; url: string; plan: number | null }
+export type Cover = ({ verdict: 'landed'; no: number; url: string; sha: string | null; closed: string } | { verdict: 'open'; no: number; url: string; plan: number | null }
   | { verdict: 'unreplaced'; name: string } | { verdict: 'filed' }) & { open: number; landed: number; names: number }
 
 interface Draft { title: string; text: string; spans: Cited[]; names: string[] }
@@ -39,7 +39,7 @@ export function covered(db: Db, root: string, plan: PlanRow | null, repo: string
   const landed = closed(read, repo, since)
     .flatMap((i) => {
       const sha = i.comments?.map((c) => LANDED.exec(c.body)?.[1]).find((s) => s !== undefined)
-      return sha === undefined ? [] : [{ ...i, sha }]
+      return sha === undefined && i.stateReason !== 'COMPLETED' ? [] : [{ ...i, sha: sha ?? null }]
     })
   const names = registry(root)
   const counts = { open: open.length, landed: landed.length, names: names.length }
@@ -66,7 +66,7 @@ export function compared(db: Db, plan: number | null, actor: string, title: stri
 
 export function said(cover: Cover): string {
   switch (cover.verdict) {
-    case 'landed': return `landed as ${cover.sha}`
+    case 'landed': return cover.sha === null ? 'closed as completed with no commit' : `landed as ${cover.sha}`
     case 'open': return `covered by #${String(cover.no)}`
     case 'unreplaced': return `not filed: names registry line ${cover.name} with no Replaces: line`
     case 'filed': return 'filed'
@@ -82,15 +82,15 @@ function listed(read: Read, repo: string, state: string[], fields: string): Issu
 const PAGES = 10
 
 const SEARCH = `query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: ${String(WINDOW)}, after: $after) {
-  pageInfo { hasNextPage endCursor } nodes { ... on Issue { number title body url closedAt comments(first: ${String(WINDOW)}) { nodes { body } } } } } }`
+  pageInfo { hasNextPage endCursor } nodes { ... on Issue { number title body url closedAt stateReason comments(first: ${String(WINDOW)}) { nodes { body } } } } } }`
 
 const Page = z.object({ data: z.object({ search: z.object({
   pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
   nodes: z.array(z.object({ number: z.int(), title: z.string(), body: z.string(), url: z.string(), closedAt: z.string(),
-    comments: z.object({ nodes: z.array(z.object({ body: z.string() })) }) })),
+    stateReason: z.string().nullable(), comments: z.object({ nodes: z.array(z.object({ body: z.string() })) }) })),
 }) }) })
 
-function closed(read: Read, repo: string, since: string, after: string | null = null, page = 1): (Issue & { closedAt: string })[] {
+function closed(read: Read, repo: string, since: string, after: string | null = null, page = 1): (Issue & { closedAt: string; stateReason: string | null })[] {
   const { pageInfo, nodes } = Page.parse(read(['api', 'graphql', '-f', `query=${SEARCH}`,
     '-f', `q=repo:${repo} is:issue is:closed closed:>=${since} sort:created-desc`, ...(after === null ? [] : ['-f', `after=${after}`])])).data.search
   const found = nodes.map((n) => ({ ...n, comments: n.comments.nodes }))

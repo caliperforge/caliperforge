@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { parse } from 'yaml'
@@ -9,7 +9,7 @@ import { ofKind } from '../../store/events.ts'
 import type { Db } from '../../store/index.ts'
 import { set } from '../../store/lanes.ts'
 import { pipeNamed, putPlan, type PlanRow } from '../../store/plans.ts'
-import { compact } from '../cleanup.ts'
+import { compact, prune } from '../cleanup.ts'
 import { Entry } from '../drift.ts'
 
 const repo = join(import.meta.dirname, '../..')
@@ -91,8 +91,66 @@ test('one event per changed clone; a second pass changes nothing', () => {
   expect(existsSync(join(root, 'scratch/out/big.bin')) && existsSync(join(root, '99/out/big.bin'))).toBe(true)
 })
 
-test('a fresh store has compaction on and the registry line parses', () => {
-  expect(setting(fresh(join(repo, 'schema')), 'measure.compact')).toBe('1')
-  const yaml = readFileSync(join(repo, 'rules/registry/120-measure_compact.yaml'), 'utf8')
-  expect(Entry.array().parse(parse(yaml)).map((e) => e.name)).toEqual(['measure_compact'])
+test('a fresh store has cleanup on and its registry lines parse', () => {
+  const db = fresh(join(repo, 'schema'))
+  expect([setting(db, 'measure.compact'), setting(db, 'backup.prune')]).toEqual(['1', '1'])
+  for (const [file, name] of [['120-measure_compact.yaml', 'measure_compact'], ['121-backup_prune.yaml', 'backup_prune']] as const) {
+    const yaml = readFileSync(join(repo, 'rules/registry', file), 'utf8')
+    expect(Entry.array().parse(parse(yaml)).map((e) => e.name)).toEqual([name])
+  }
+})
+
+const NOW = new Date('2026-11-30T12:00:00Z')
+
+function aged(dir: string, name: string, days: number): void {
+  writeFileSync(join(dir, name), 'x')
+  const at = new Date(NOW.getTime() - days * 86_400_000)
+  utimesSync(join(dir, name), at, at)
+}
+
+function backups(days: number[]): { db: Db; root: string; dir: string } {
+  const root = mkdtempSync(join(tmpdir(), 'cf-root-'))
+  const dir = join(root, '.cf')
+  mkdirSync(dir)
+  for (const d of days) aged(dir, `cf.db.bak-${String(d)}`, d)
+  return { db: fresh(join(repo, 'schema')), root, dir }
+}
+
+test('the newest 5 backups stay even when all are old', () => {
+  const { db, root, dir } = backups([20, 21, 22, 23, 24, 25, 26])
+  expect(prune(db, root, NOW).sort()).toEqual(['cf.db.bak-25', 'cf.db.bak-26'])
+  expect(readdirSync(dir).sort()).toEqual(['cf.db.bak-20', 'cf.db.bak-21', 'cf.db.bak-22', 'cf.db.bak-23', 'cf.db.bak-24'])
+})
+
+test('beyond the newest 5, only backups past 14 days go', () => {
+  const { db, root, dir } = backups([1, 2, 3, 4, 5, 10, 20, 30])
+  expect(prune(db, root, NOW).sort()).toEqual(['cf.db.bak-20', 'cf.db.bak-30'])
+  expect(readdirSync(dir)).toContain('cf.db.bak-10')
+  expect(ofKind(db, 'backup_prune')).toEqual([{ plan: null, kind: 'backup_prune', actor: 'tick', outcome: 'pass',
+    message: `pruned 2 cf.db backups from ${dir}` }])
+})
+
+test('a second prune the same day does nothing; the next day runs', () => {
+  const { db, root, dir } = backups([1, 2, 3, 4, 5, 20])
+  expect(prune(db, root, NOW)).toEqual(['cf.db.bak-20'])
+  aged(dir, 'cf.db.bak-30', 30)
+  expect(prune(db, root, new Date('2026-11-30T23:00:00Z'))).toEqual([])
+  expect(readdirSync(dir)).toContain('cf.db.bak-30')
+  expect(ofKind(db, 'backup_prune')).toHaveLength(1)
+  expect(prune(db, root, new Date('2026-12-01T00:30:00Z'))).toEqual(['cf.db.bak-30'])
+})
+
+test('switched off, prune deletes nothing and logs nothing', () => {
+  const { db, root, dir } = backups([1, 2, 3, 4, 5, 20, 30])
+  set(db, 'backup.prune', '0', 'ceo', '2026-11-30')
+  expect(prune(db, root, NOW)).toEqual([])
+  expect(readdirSync(dir)).toHaveLength(7)
+  expect(ofKind(db, 'backup_prune')).toEqual([])
+})
+
+test('files that are not cf.db backups are never pruned', () => {
+  const { db, root, dir } = backups([1, 2, 3, 4, 5])
+  for (const name of ['cf.db', 'cf.db-wal', 'tick.log']) aged(dir, name, 60)
+  expect(prune(db, root, NOW)).toEqual([])
+  expect(readdirSync(dir)).toEqual(expect.arrayContaining(['cf.db', 'cf.db-wal', 'tick.log']))
 })

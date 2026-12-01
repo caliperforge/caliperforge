@@ -1,0 +1,6 @@
+- name: backup_prune
+  switch: { key: backup.prune, value: '1' }
+  table: events
+  column: at
+  where: "kind = 'backup_prune' AND actor = 'tick'"
+  gap: 2d

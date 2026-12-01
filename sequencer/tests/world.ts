@@ -209,6 +209,7 @@ export function world(pulse: 'warm' | 'cold' = 'warm', day = new Date().toISOStr
   reads(db, 0)
   set(db, 'board.weekly', '0', 'pr', '2026-09-19')
   set(db, 'measure.compact', '0', 'pr', '2026-09-19')
+  set(db, 'backup.prune', '0', 'pr', '2026-09-19')
   putPlan(db, { id: 1, pipe_id: 1, target_id: 1, template: 'pr_path', state: 'queued', queued_at: `${day}T00:00:00.000Z`, step: 0, retries: 0 })
   put(root, 1, 'ask.md', '# hello\n\n- **D1** add `hello()` in `src/hello.ts`\n')
   return { db, root, pipe: pipeOf(db, 1), plan: 1, target: 1 }

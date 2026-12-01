@@ -22,7 +22,7 @@ import { due, type Entry, stuck } from './drift.ts'
 import { sunday } from '../cli/science.ts'
 import { lanes as opened, offered, route, working, type Route } from './next.ts'
 import { reap } from './workspace.ts'
-import { compact } from './cleanup.ts'
+import { compact, prune } from './cleanup.ts'
 import { ended, hold, pending } from './hold.ts'
 import { rehold } from './rehold.ts'
 import { logged } from '../store/events.ts'
@@ -59,7 +59,7 @@ export async function tick(db: Db, root: string, provider: Provider, now: Date =
   if (labels !== undefined) { (lines ?? []).push(...landless(db, root, labels), ...intake(db, root, labels), ...refill(db, root, labels, now)); await harvested(db, root, provider, now, labels) }
   if (labels !== undefined) (lines ?? []).push(...unrelayed(db, root, (wire ?? WIRE).runs))
   if (labels !== undefined) await parities(db, root, provider, now, labels)
-  reap(root, terminal(db)); compact(db)
+  reap(root, terminal(db)); compact(db); prune(db, root, now)
   reprice(db, labels)
   rescored(db, root)
   const out: Fired[] = []

@@ -46,6 +46,7 @@ VALUES
   ('rules/registry/12-writer_ship.yaml', 'card', 'rules/registry/12-writer_ship.yaml', 'cf574f2183a698dda0469641dd5f60f980c6b7487e05148fb7815566328afbae', '2026-10-04'),
   ('rules/registry/12-writer_weekly.yaml', 'card', 'rules/registry/12-writer_weekly.yaml', 'd99f0270d1a6f05a50ed029ae69badc441ec3cf35ae428506d8163feda62f41d', '2026-10-04'),
   ('rules/registry/120-measure_compact.yaml', 'card', 'rules/registry/120-measure_compact.yaml', '5941c6eba77939e9d20c249a925f28ceaef242f5f771bf61a9d7109e1eed9b58', '2026-12-01'),
+  ('rules/registry/121-backup_prune.yaml', 'card', 'rules/registry/121-backup_prune.yaml', '76660a7fb496462d0f1005a5a9812fdb7cacbbece2c6736b06b0330c4c9b2ea8', '2026-12-01'),
   ('rules/registry/122-disk_floor.yaml', 'card', 'rules/registry/122-disk_floor.yaml', 'b10caa66106b1e26b2749e29aad5e9637a1c0d49159930aba5ce991a5b2091f3', '2026-12-01'),
   ('rules/registry/13-growth_lead.yaml', 'card', 'rules/registry/13-growth_lead.yaml', '0de44f6971bc999188f2c0d50c130dca65f8f41424052d544a1f29b57b849b58', '2026-10-04'),
   ('rules/registry/14-web_specialist.yaml', 'card', 'rules/registry/14-web_specialist.yaml', '01d3bd111786bd34680cee256a90965a461f897db7dc8ec99a7041ea63aab779', '2026-10-04'),

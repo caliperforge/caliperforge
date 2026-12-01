@@ -1,0 +1,6 @@
+- name: disk_floor
+  table: events
+  column: at
+  where: "kind = 'long_job' AND actor = 'held'"
+  gap: 7d
+  expected: 0

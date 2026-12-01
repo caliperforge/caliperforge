@@ -2,16 +2,17 @@ import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Provider } from '../../providers/kind.ts'
 import { allEvents, eventsOf } from '../../store/events.ts'
+import { holdOf } from '../../store/holds.ts'
 import { set } from '../../store/lanes.ts'
 import { dropPlan, end, putPlan } from '../../store/plans.ts'
 import { refusalRows } from '../../store/refusals.ts'
 import { free, holder, take } from '../heavy.ts'
 import { unhold } from '../hold.ts'
 import { tick } from '../index.ts'
-import { exited, launched, longJobs } from '../long-job.ts'
+import { disk, exited, launched, longJobs } from '../long-job.ts'
 import { route } from '../next.ts'
 import { rule } from '../rule.ts'
 import { get, headSha, maybe, put, srcDir } from '../workspace.ts'
@@ -27,8 +28,13 @@ const JOB = '**Run:** echo measured; exit 3\n**Output:** ~/cf_work/job/\n'
 const cited = (head: string, quote: string): string =>
   `The job measured [source:1].\n\n---\nsources:\n  - run:\n      command: echo measured; exit 3\n      commit: ${head}\n      quote: ${quote}\n      claim: The job measured\n---\n`
 
+beforeEach(() => {
+  vi.spyOn(disk, 'gb').mockReturnValue(60)
+})
+
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
 })
 
 const home = (): string => {
@@ -266,6 +272,45 @@ test('the oldest queued plan starts first when the slot frees', () => {
   expect([3, 2, 1, 4].map(actors)).toEqual([['started', 'walled'], ['queued', 'started'], ['queued'], ['queued']])
   const { pid } = JSON.parse(get(w.root, 2, 'job.json')) as { pid: number }
   expect(holder()).toMatchObject({ pid, label: 'plan 2: echo 2' })
+})
+
+test('a job under 50 GB free is held for the COO and never spawns', async () => {
+  const out = join(home(), 'cf_work/job')
+  vi.spyOn(disk, 'gb').mockReturnValue(40)
+  const w = researching()
+  const seats = answering([JOB], [])
+  await tick(w.db, w.root, seats)
+  await tick(w.db, w.root, seats)
+  expect(plan(w.db, 1).state).toBe('blocked_on_ceo')
+  expect(holdOf(w.db, 1)).toMatchObject({ held_by: 'coo', held_why: expect.stringContaining('40 GB free') as string })
+  expect(maybe(w.root, 1, 'job.json')).toBeNull()
+  expect(existsSync(join(out, 'job.log'))).toBe(false)
+  expect(eventsOf(w.db, 1, 'long_job').at(-1)?.actor).toBe('held')
+  expect(holder()).toBeNull()
+})
+
+test('a queued job under 50 GB free is held when the slot frees', () => {
+  const dir = home()
+  const w = researching()
+  take('hand', process.pid)
+  launched(w.db, w.root, plan(w.db, 1), '**Run:** echo 1\n', join(dir, 'job'), mkdtempSync(join(tmpdir(), 'cf-cwd-')))
+  free(process.pid)
+  vi.spyOn(disk, 'gb').mockReturnValue(40)
+  longJobs(w.db, w.root, new Date())
+  expect(plan(w.db, 1).state).toBe('blocked_on_ceo')
+  expect(holdOf(w.db, 1)).toMatchObject({ held_by: 'coo', held_why: expect.stringContaining('40 GB') as string })
+  expect(eventsOf(w.db, 1, 'long_job').map((e) => e.actor)).toEqual(['queued', 'held'])
+  expect(holder()).toBeNull()
+})
+
+test('at 60 GB free the job starts', async () => {
+  home()
+  const w = researching()
+  const seats = answering([JOB], [])
+  await tick(w.db, w.root, seats)
+  await tick(w.db, w.root, seats)
+  expect(eventsOf(w.db, 1, 'long_job').at(-1)?.actor).toBe('started')
+  expect(JSON.parse(get(w.root, 1, 'job.json'))).toMatchObject({ pid: expect.any(Number) as number })
 })
 
 test('a heavy slot with a dead pid is cleared and taken', () => {

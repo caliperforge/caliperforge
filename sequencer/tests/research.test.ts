@@ -14,7 +14,7 @@ import { check, gather, question, record, sourced } from '../../templates/resear
 import { rigged } from '../../templates/rig.ts'
 import { hold } from '../hold.ts'
 import { tick } from '../index.ts'
-import { longJobs } from '../long-job.ts'
+import { disk, longJobs } from '../long-job.ts'
 import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
 import { output } from '../output.ts'
@@ -58,11 +58,13 @@ let fetched = vi.fn<typeof fetch>()
 beforeEach(() => {
   fetched = vi.fn<typeof fetch>(() => Promise.resolve(new Response('The cap\n  is 3.')))
   vi.stubGlobal('fetch', fetched)
+  vi.spyOn(disk, 'gb').mockReturnValue(60)
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
 })
 
 const SOURCES = JSON.stringify([{ url: 'https://a.example/doc', fetched_at: '2026-10-04T10:00:00Z', quote: 'The cap is 3.', claim: 'The cap is 3' }])

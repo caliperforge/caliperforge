@@ -245,6 +245,12 @@
   where: "kind = 'compact' AND actor = 'tick'"
   gap: 14d
   while: EXISTS (SELECT 1 FROM events WHERE kind = 'long_job' AND actor = 'exited' AND julianday(at) >= julianday($since))
+- name: disk_floor
+  table: events
+  column: at
+  where: "kind = 'long_job' AND actor = 'held'"
+  gap: 7d
+  expected: 0
 - name: growth_lead
   table: runs
   column: at

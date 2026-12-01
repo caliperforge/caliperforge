@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statfsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { credential } from '../providers/credential.ts'
 import { digestOf } from '../store/approvals.ts'
@@ -7,7 +8,7 @@ import { eventsOf, logged, ofKind } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { count } from '../store/lanes.ts'
 import { alive } from '../store/leases.ts'
-import { end, type PlanRow, terminal } from '../store/plans.ts'
+import { end, needsCeo, planById, type PlanRow, terminal } from '../store/plans.ts'
 import { labelled } from '../templates/asked.ts'
 import { work } from '../templates/research.ts'
 import type { Ran } from '../templates/verified.ts'
@@ -22,6 +23,19 @@ const TAIL = 200
 export const RUN = /^\*\*Run:\*\*(.*)$/m
 
 const OUTPUT = /^\*\*Output:\*\*(.*)$/m
+
+const FLOOR = 50
+
+export const disk = { gb: (): number => { const { bavail, bsize } = statfsSync(homedir()); return bavail * bsize / 1e9 } }
+
+/** The hold note when the home volume has under `FLOOR` GB free, logged as a `held` long job; else null. */
+function low(db: Db, plan: number, command: string): string | null {
+  const gb = disk.gb()
+  if (gb >= FLOOR) return null
+  const message = `long job held: ${String(Math.floor(gb))} GB free on the home volume, under ${String(FLOOR)} GB: ${command}`
+  logged(db, { plan, kind: KIND, actor: 'held', outcome: 'refuse', message, pointer: null, run: null })
+  return message
+}
 
 interface Job { command: string; out: string; pid: number; at: string; ask?: string }
 
@@ -55,6 +69,11 @@ export function launched(db: Db, root: string, plan: PlanRow, reply: string, fol
   const [command = '', named] = [RUN, OUTPUT].map((line) => line.exec(reply)?.[1]?.trim())
   const out = folder ?? (named === undefined ? null : work(named))
   if (out === null) return { outcome: 'refuse', spans: ['research.long_job'], note: '**Run:** needs an **Output:** folder under ~/cf_work/' }
+  const note = low(db, plan.id, command)
+  if (note !== null) {
+    needsCeo(db, plan, note)
+    return { outcome: 'needs_coo', spans: ['research.disk_floor'], note }
+  }
   mkdirSync(out, { recursive: true })
   if (!take(label(plan.id, command))) {
     put(root, plan.id, 'queued.json', JSON.stringify({ command, out, cwd }))
@@ -140,5 +159,10 @@ export function longJobs(db: Db, root: string, now: Date): void {
   const [next] = queued(db)
   if (next === undefined) return
   const job = JSON.parse(get(root, next, 'queued.json')) as { command: string; out: string; cwd: string }
+  const note = low(db, next, job.command)
+  if (note !== null) {
+    needsCeo(db, planById(db, next), note)
+    return
+  }
   if (take(label(next, job.command))) detach(db, root, next, job.command, job.out, job.cwd)
 }

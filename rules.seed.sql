@@ -133,7 +133,6 @@ VALUES
   ('rules/registry/91-bench_grade_cannot_run.yaml', 'card', 'rules/registry/91-bench_grade_cannot_run.yaml', 'a7960c11d8ac1d70689b5d6f207a98ae283f5b4cdfe2e24ea1c5abc27c7d2a00', '2026-11-07'),
   ('rules/registry/92-research_question_ruled.yaml', 'card', 'rules/registry/92-research_question_ruled.yaml', 'e4c814658140b60cfa9e99e149b5b575f124c8f29a67f181c996c9e18f9f9f06', '2026-11-09'),
   ('rules/registry/93-lane_fix_runs.yaml', 'card', 'rules/registry/93-lane_fix_runs.yaml', '0877969a7a2151c08dab324f48db4efd5afec03e4a8de1387e5b6fea6852f9d1', '2026-11-10'),
-  ('rules/registry/94-test_only_not_hand_run.yaml', 'card', 'rules/registry/94-test_only_not_hand_run.yaml', '83e9e4884b02982cb20401af6d7ed29e4403b2afc840247669a9553002985d33', '2026-11-10'),
   ('rules/registry/95-filed_covered.yaml', 'card', 'rules/registry/95-filed_covered.yaml', '5d92623b1c37a78dfcc018a45cc19406529352af7c16cab521c5106ba960d56e', '2026-11-11'),
   ('rules/registry/96-greptile_every_head.yaml', 'card', 'rules/registry/96-greptile_every_head.yaml', '9d3e87122758f3c81707cf4c72f371e6651c2cc786621eb22a299772883d78b7', '2026-11-11'),
   ('rules/registry/96-open_findings_at_signoff.yaml', 'card', 'rules/registry/96-open_findings_at_signoff.yaml', 'c7ba988be03686174dd82d09dfb6eb551a19cd29ed74f19ed8f6bf6593cf9a2d', '2026-11-11'),

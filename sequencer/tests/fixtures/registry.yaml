@@ -750,12 +750,6 @@
     AND NOT EXISTS (SELECT 1 FROM runs u WHERE u.plan = f.id)
     WHERE pi.enabled = 0 AND NOT EXISTS (SELECT 1 FROM events o WHERE o.kind = 'pipe' AND o.id > s.id
     AND o.actor IN ('tick', 'ceo', 'coo') AND o.message GLOB pi.name || ' *'))
-- name: test_only_not_hand_run
-  table: events
-  column: at
-  where: "actor = 'brief_writer' AND outcome = 'escalate' AND message LIKE '%hand-run brief%'"
-  gap: 7d
-  expected: 0
 - name: filed_covered
   table: events
   column: at

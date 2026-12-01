@@ -36,13 +36,15 @@ export function render(siteDir: string, post: { title: string; dek: string; body
   const name = `${String(n).padStart(2, '0')}_${post.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`
   const arced = post.kind === 'weekly' ? arc(siteDir, index, post, name, title, dek) : index
   const at = arced.indexOf('<article class="cf-blog-card"')
-  const body = post.body.split(/\n\s*\n/).map((block) => block.trim()).filter((block) => block !== '')
+  const body = post.body.replace(/\s*\[(landed|refusal):\d+\]/g, '').split(/\n\s*\n/).map((block) => block.trim()).filter((block) => block !== '')
     .map((block) => (block.startsWith('## ') ? `<h2>${escaped(block.slice(3))}</h2>` : `<p>${escaped(block)}</p>`))
-  writeFileSync(join(blog, `${name}.html`), [page.slice(0, page.indexOf('<h1')).replace(/<title>[\s\S]*?<\/title>/, () => `<title>${title}</title>`)
+  const day = new Date(`${post.work_date.slice(-10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  const head = page.indexOf('<header class="post-head"')
+  writeFileSync(join(blog, `${name}.html`), [page.slice(0, head === -1 ? page.indexOf('<h1') : head).replace(/<title>[\s\S]*?<\/title>/, () => `<title>${title}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${dek}">`)
     .replace(/<link[^>]*href="\/caliper\.css"[^>]*>/, (link) => (page.includes('href="/site.css"') ? link : `${link}\n<link rel="stylesheet" href="/site.css">`)),
-    `<h1>${title}</h1>`, `<p class="dateline">Work completed ${post.work_date} · written up ${post.written_date}.</p>`, ...body, page.slice(end)].join('\n'))
-  const day = new Date(`${post.work_date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    '<header class="post-head">', `<p class="eyebrow"><a href="/blog/">The log</a> · ${day}</p>`, `<h1>${title}</h1>`, `<p class="post-lede">${dek}</p>`, '</header>',
+    ...body, page.slice(end)].join('\n'))
   const card = `<article class="cf-blog-card">\n<p class="dateline">${day}</p>\n<h2><a href="${name}.html">${title}</a></h2>\n<p class="summary">${dek}</p>\n</article>\n`
   writeFileSync(join(blog, 'index.html'), arced.slice(0, at) + card + arced.slice(at))
   return name

@@ -923,7 +923,7 @@ test('catchupDesk D1 D2: desk proofs one row per dated post', async () => {
   const dir = sited()
   const name = render(dir, postOf(w.db, 4_000_001))
   expect(readFileSync(join(dir, `blog/${name}.html`), 'utf8'))
-    .toContain(`Work completed 2026-09-27–2026-10-02 · written up ${new Date().toISOString().slice(0, 10)}.`)
+    .toContain('<p class="eyebrow"><a href="/blog/">The log</a> · 2 October 2026</p>')
   expect(learned(w)).toEqual([kept('2026-09-25'),
     noted('2026-09-26', 'a refusal that names the wrong file costs a round', ['learnings:2026-09-26', 'rails/diff.ts:19']),
     noted('2026-09-27', 'a quiet day still carries its lessons', ['seats/typescript_specialist/prompt.md:9', 'learnings:2026-09-27']), kept('2026-10-03')])
@@ -1016,8 +1016,8 @@ test('publish D1 D2 D3 D6: a site row is written and committed', () => {
   expect(published(w, dir)).toEqual({ outcome: 'pass', spans: [], note: `1 post(s) written to ${dir}` })
   const [name, title] = ['06_a-post-more', 'A &lt;post&gt; &amp; more']
   expect(readFileSync(join(dir, `blog/${name}.html`), 'utf8')).toBe(`<html><head><title>${title}</title><meta name="description" content="d"></head><body>
-<h1>${title}</h1>
-<p class="dateline">Work completed 2026-10-01 · written up 2026-10-02.</p>\n<h2>Why</h2>\n<p>One &lt;b&gt; line.</p>\n<p>Two.</p>
+<header class="post-head">\n<p class="eyebrow"><a href="/blog/">The log</a> · 1 October 2026</p>\n<h1>${title}</h1>\n<p class="post-lede">d</p>\n</header>
+<h2>Why</h2>\n<p>One &lt;b&gt; line.</p>\n<p>Two.</p>
 </article></body></html>`)
   expect(readFileSync(join(dir, 'blog/index.html'), 'utf8')).toBe(`<main>\n<article class="cf-blog-card">\n<p class="dateline">1 October 2026</p>
 <h2><a href="${name}.html">${title}</a></h2>\n<p class="summary">d</p>\n</article>\n<article class="cf-blog-card">\n<h2><a href="05_x.html">Old</a></h2>\n</article>\n</main>`)

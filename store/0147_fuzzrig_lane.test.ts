@@ -18,7 +18,7 @@ it('0147 keeps plans rows, views, triggers and indexes', () => {
     VALUES (1, 'pr_path', 'blocked_on_ceo', '2026-11-23', 3, 'scrolls', 'python_specialist',
       'https://github.com/caliperforge/vesuvius-lab/issues/1', 't', 'ceo', 'why', '2026-11-30')`).run()
   const before = db.prepare('SELECT * FROM plans').all()
-  expect(migrate(db, join(root, 'schema'))).toEqual(['0147_fuzzrig_lane.sql', '0148_board_weekly.sql', '0149_measure_compact.sql'])
+  expect(migrate(db, join(root, 'schema'))).toEqual(['0147_fuzzrig_lane.sql', '0148_board_weekly.sql', '0149_measure_compact.sql', '0150_backup_prune.sql'])
   expect(db.prepare('SELECT * FROM plans').all()).toEqual(before)
   expect(() => db.prepare('SELECT * FROM outcomes').all()).not.toThrow()
   expect(() => db.prepare('SELECT * FROM queue_order').all()).not.toThrow()

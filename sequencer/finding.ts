@@ -98,7 +98,7 @@ function refOf(db: Db, root: string, m: Said, found: Finding, wire: Wire, now: D
 
 function acted(cover: Cover, m: Said, found: Finding, wire: Wire, title: string, body: string, priority: string): Closed | string {
   switch (cover.verdict) {
-    case 'landed': return { outcome: 'covered', ref: cover.sha }
+    case 'landed': return { outcome: 'covered', ref: cover.sha ?? cover.url }
     case 'open':
       wire.amend?.(SELF, cover.no, `- Also hit by drift finding ${String(found.id)}: ${m.why.split('\n')[0] ?? ''}`)
       return { outcome: 'covered', ref: cover.url }

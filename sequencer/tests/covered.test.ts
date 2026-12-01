@@ -1,15 +1,16 @@
 import { expect, test } from 'vitest'
 import type { Read } from '../../cli/gh.ts'
+import { refused } from '../../store/refusals.ts'
 import { covered } from '../covered.ts'
 import { SELF } from '../workspace.ts'
-import { world } from './world.ts'
+import { internalPlan, plan, world } from './world.ts'
 
 const now = new Date('2026-11-14T12:00:00.000Z')
 const TITLE = '`powered()` drops the floor'
 const url = (n: number) => `https://github.com/${SELF}/issues/${String(n)}`
 
-const issue = (n: number, title = `t${String(n)}`, sha?: string) => ({ number: n, title, body: '', url: url(n), closedAt: '2026-11-10T08:00:00Z',
-  comments: { nodes: sha === undefined ? [] : [{ body: `landed on main as ${sha}` }] } })
+const issue = (n: number, title = `t${String(n)}`, sha?: string, stateReason: string | null = null) => ({ number: n, title, body: '', url: url(n),
+  closedAt: '2026-11-10T08:00:00Z', stateReason, comments: { nodes: sha === undefined ? [] : [{ body: `landed on main as ${sha}` }] } })
 
 type Node = ReturnType<typeof issue>
 
@@ -56,4 +57,26 @@ test('a tenth page with a next page throws after ten reads', () => {
   const { read, reads } = searched([...Array(10).keys()].map((p) => [...Array(100).keys()].map((i) => issue(p * 100 + i + 1))), [], true)
   expect(() => cover(read)).toThrow(`gh issue list on ${SELF} hit its cap of 100; issues past it are unread`)
   expect(reads).toHaveLength(10)
+})
+
+const SOLANA = 'solana-score toolchain setup fails on the build host: agave-install init exits 1 for every pinned Solana version and no solana binary exists'
+
+function solana(stateReason: string, sha?: string) {
+  const { db, root } = world()
+  internalPlan(db, root, 5)
+  refused(db, { plan: 5, step: 3, fingerprint: 'f'.repeat(64), diff: null, span: 'answer.md:21' })
+  const closed = { ...issue(2155, 'measure finds no solana on PATH', sha, stateReason), body: 'spans:\n- answer.md:27\n- answer.md:21' }
+  return covered(db, root, plan(db, 5), SELF, SOLANA, 'body', now, searched([[closed]]).read)
+}
+
+test('a ticket closed as completed with no commit is landed', () => {
+  expect(solana('COMPLETED')).toMatchObject({ verdict: 'landed', no: 2155, sha: null, closed: '2026-11-10T08:00:00Z', landed: 1 })
+})
+
+test.each(['NOT_PLANNED', 'DUPLICATE'])('a ticket closed %s with no commit is not landed', (reason) => {
+  expect(solana(reason)).toMatchObject({ verdict: 'filed', landed: 0 })
+})
+
+test.each(['COMPLETED', 'NOT_PLANNED', 'DUPLICATE'])('a landed comment keeps its sha when closed %s', (reason) => {
+  expect(solana(reason, '4cb0e875')).toMatchObject({ verdict: 'landed', no: 2155, sha: '4cb0e875', landed: 1 })
 })

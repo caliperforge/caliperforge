@@ -16,7 +16,7 @@ const BENCH = 'run_pair drops a seed (lane:bench, P0)'
 const LANDED = `https://github.com/${SELF}/issues/2030`
 const OPEN = `https://github.com/${SELF}/issues/2027`
 
-interface Listed { number: number; title: string; body: string; url: string; comments?: { body: string }[]; closedAt?: string }
+interface Listed { number: number; title: string; body: string; url: string; comments?: { body: string }[]; closedAt?: string; stateReason?: string }
 interface Seen { filed: { repo: string; labels: string[] }[]; amended: string[]; open: Listed[]; closed: Listed[] }
 
 const seen = (lists: Partial<Seen> = {}): Seen => ({ filed: [], amended: [], open: [], closed: [], ...lists })
@@ -78,6 +78,19 @@ test('a landed ticket over the refused span sends the job back', () => {
   expect(maybe(root, job, 'ask.md')).toContain('#2030 landed this as 4cb0e875: build on top of 4cb0e875')
   expect(plan(db, job).state).toBe('queued')
   expect(ofKind(db, 'covered')).toMatchObject([{ outcome: 'pass', message: expect.stringMatching(/: landed as 4cb0e875$/) as string }])
+})
+
+test('a hand-closed ticket over the span sends the job back', () => {
+  const { db, root } = world()
+  const job = internalPlan(db, root, 5)
+  refused(db, { plan: job, step: 3, fingerprint: 'f'.repeat(64), diff: null, span: 'sequencer/push.ts:420' })
+  hold(db, root, job, 'stopped', now, null, now)
+  const s = seen({ closed: [{ number: 2030, title: 'land keeps the close comment', body: 'Changes `sequencer/push.ts:410-430`.',
+    url: LANDED, stateReason: 'COMPLETED' }] })
+  expect(ticketed(db, root, plan(db, job), 'the close comment is lost', 'body', 'why', wire(s), now)).toBe(LANDED)
+  expect(s.filed).toEqual([])
+  expect(maybe(root, job, 'ask.md')).toContain('#2030 closed this as completed with no commit: do not build it again.')
+  expect(ofKind(db, 'covered')).toMatchObject([{ outcome: 'pass', message: expect.stringMatching(/: closed as completed with no commit$/) as string }])
 })
 
 const FIX = 'the close comment is lost'

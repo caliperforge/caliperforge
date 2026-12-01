@@ -49,7 +49,7 @@ const wire = {} as Wire
 const OPEN = `https://github.com/${SELF}/issues/2027`
 const POWERED = 'title: `powered()` applies the 8-agent floor to lean generators\nfiles: templates/powered.ts\nends: a lean generator keeps its agents\n'
 
-interface Listed { number: number; title: string; body: string; url: string; comments?: { body: string }[] }
+interface Listed { number: number; title: string; body: string; url: string; comments?: { body: string }[]; stateReason?: string }
 interface Seen { filed: string[]; amended: string[] }
 
 function wired(s: Seen, opened: Listed[] = [], closed: Listed[] = []): Wire {
@@ -113,15 +113,17 @@ test('an open ticket naming `powered()` covers the finding', async () => {
   expect(pointers(db, 'covered')).toEqual([OPEN])
 })
 
-test('a landed ticket covers the finding with its commit', async () => {
+test.each([
+  { how: 'landed', with: 'commit', closed: { comments: [{ body: 'landed on main as 4cb0e875' }] }, ref: '4cb0e875', said: 'landed as 4cb0e875' },
+  { how: 'hand-closed', with: 'url', closed: { stateReason: 'COMPLETED' }, ref: OPEN, said: 'closed as completed with no commit' },
+])('a $how ticket covers the finding with its $with', async ({ closed, ref, said }) => {
   const { db, home } = seeded()
   const s: Seen = { filed: [], amended: [] }
-  const closed = [{ number: 2027, title: 'powered() applies the 8-agent floor', body: '', url: OPEN,
-    comments: [{ body: 'landed on main as 4cb0e875' }] }]
-  await answer(db, home, stub([], 'defect', POWERED), now, wired(s, [], closed))
+  await answer(db, home, stub([], 'defect', POWERED), now,
+    wired(s, [], [{ number: 2027, title: 'powered() applies the 8-agent floor', body: '', url: OPEN, ...closed }]))
   expect(s.filed).toEqual([])
-  expect(findings(db)).toMatchObject([{ outcome: 'covered', ref: '4cb0e875', closed_at: now.toISOString() }])
-  expect(compared(db)).toMatchObject([{ outcome: 'pass', message: expect.stringMatching(/: landed as 4cb0e875$/) as string }])
+  expect(findings(db)).toMatchObject([{ outcome: 'covered', ref, closed_at: now.toISOString() }])
+  expect(compared(db)).toMatchObject([{ outcome: 'pass', message: expect.stringMatching(new RegExp(`: ${said}$`)) as string }])
 })
 
 test('a defect naming a registry line with no Replaces: stays open', async () => {

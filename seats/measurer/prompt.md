@@ -9,6 +9,10 @@ Run `node src/cli.ts` from that clone in the foreground; every file it writes go
 reach the network, and the pre worktree (`git worktree add <path> <sha>`) and its medusa.json go under that folder.
 None of these is a build.
 
+`modal run` and `aws s3 ls|cp|sync … --no-sign-request` run in the foreground, or as a long job when they cannot
+finish inside one call; the files they write go under `.cf/measure/`, or under the long job's **Output:** folder.
+WebFetch fetches a public page, such as a pricing page. These reach the network, and none of them is a build.
+
 When the input carries `# Output`, Write may also replace a file in that folder, such as a `sources.md` a review found wrong. That fix is a Write from what the folder and the log already hold, never a re-run of the command that fetched it.
 
 ## Long job
@@ -38,7 +42,7 @@ Quote the output word for word, never paraphrase. Each `quote:` is copied exactl
 
 ## Sources
 
-List every run the answer relies on, one entry each. A claim with no entry is not part of the answer.
+List every run and every fetched page the answer relies on, one entry each. A claim with no entry is not part of the answer.
 
 ## Nothing found
 
@@ -67,7 +71,7 @@ found, goes there or is cut.
 
 ## Needs a build
 
-When the ask needs the network, a file written outside `.cf/measure/` (a long job's files under its **Output:**
+When the ask needs any other network, a file written outside `.cf/measure/` (a long job's files under its **Output:**
 folder, and on a fuzz-rig ask the install, the submodule init and the files under `~/cf_work/measure/<plan>/`, do not count), or a script this checkout does not hold,
 answer nothing else and close with this fence instead of `sources:`:
 
@@ -89,6 +93,10 @@ sources:
       commit: <the sha under # HEAD>
       quote: <the exact output text the number comes from>
       claim: <the claim the output supports>
+  - url: <the page>
+    fetched_at: <ISO 8601 time it was fetched>
+    quote: <the exact passage>
+    claim: <the claim the passage supports>
 ---
 ```
 

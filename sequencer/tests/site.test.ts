@@ -44,6 +44,39 @@ test('render D2: a shell already linking /site.css keeps one', () => {
   expect(page.split('/site.css')).toHaveLength(2)
 })
 
+function rendered(template: string, body = 'One.'): { page: string; index: string } {
+  const blog = join(mkdtempSync(join(tmpdir(), 'cf-site-')), 'blog')
+  mkdirSync(blog)
+  writeFileSync(join(blog, POST05), template)
+  writeFileSync(join(blog, 'index.html'), '<main>\n<article class="cf-blog-card">x</article>\n</main>')
+  const name = render(join(blog, '..'), { title: 'A post', dek: 'd', body, work_date: '2026-10-01', written_date: '2026-10-02' })
+  return { page: readFileSync(join(blog, `${name}.html`), 'utf8'), index: readFileSync(join(blog, 'index.html'), 'utf8') }
+}
+
+const SHELL = '<html><head><title>x</title></head><body><h1>x</h1><article>x</article></body></html>'
+
+test('a post opens with the post-head and no dateline', () => {
+  const { page } = rendered(SHELL)
+  expect(page).toContain('<header class="post-head">\n<p class="eyebrow"><a href="/blog/">The log</a> · 1 October 2026</p>\n' +
+    '<h1>A post</h1>\n<p class="post-lede">d</p>\n</header>')
+  expect(page).not.toContain('class="dateline"')
+  expect(page).not.toContain('written up')
+})
+
+test('citation tags are stripped and the card leads the index', () => {
+  const { page, index } = rendered(SHELL, 'One job landed. [landed:12]\n\nOne refused. [refusal:34]')
+  expect(page).toContain('<p>One job landed.</p>\n<p>One refused.</p>')
+  expect(page).not.toMatch(/\[(landed|refusal):/)
+  expect(index).toBe('<main>\n<article class="cf-blog-card">\n<p class="dateline">1 October 2026</p>\n' +
+    '<h2><a href="06_a-post.html">A post</a></h2>\n<p class="summary">d</p>\n</article>\n<article class="cf-blog-card">x</article>\n</main>')
+})
+
+test('a template already in post-head shape yields one head', () => {
+  const { page } = rendered('<html><head><title>x</title></head><body><article><header class="post-head">\n' +
+    '<p class="eyebrow">old</p>\n<h1>x</h1>\n</header>\n<p>x</p></article></body></html>')
+  for (const part of ['post-head', 'class="eyebrow"', '<h1']) expect(page.split(part)).toHaveLength(2)
+})
+
 const WEEKLY = { kind: 'weekly', title: 'The week', dek: 'Jobs & fixes on 12 October. The fence held.', body: 'One.', work_date: '2026-10-12',
   written_date: '2026-10-19' }
 

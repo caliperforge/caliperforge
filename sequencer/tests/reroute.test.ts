@@ -7,7 +7,7 @@ import { migrate, open, type Db } from '../../store/index.ts'
 import { pipeNamed, planById } from '../../store/plans.ts'
 import { question } from '../../templates/research.ts'
 import { rig } from '../../templates/rig.ts'
-import { rerouted, UNBUILT, unresearchable } from '../reroute.ts'
+import { byHand, rerouted, UNBUILT, unresearchable } from '../reroute.ts'
 import { maybe, put, srcDir } from '../workspace.ts'
 
 const repo = join(import.meta.dirname, '../..')
@@ -75,4 +75,44 @@ test('a build with a diff is not moved to research', () => {
   expect(rerouted(db, home, before, ANSWER)).toBe(false)
   expect(planById(db, 7)).toEqual(before)
   expect([maybe(home, 7, 'ask.md'), maybe(home, 7, 'issue.md')]).toEqual([ASK, ISSUE])
+})
+
+const HAND_RUN = '## Approach\n\nEstimate: 0 lines\n\n## Files\n\n- src/hello.ts\n'
+const LINES = `**Question:** how long does a tick take?
+**Would be wrong if:** a tick logs no time
+**Done when:** the time is measured
+`
+const HELD = { outcome: 'needs_ceo', spans: ['hand-run'] }
+
+const laned = (lane: string, ask: string) => {
+  const { db, home } = built()
+  db.exec(`UPDATE plans SET lane = '${lane}' WHERE id = 7`)
+  put(home, 7, 'ask.md', ask)
+  return { db, home }
+}
+
+test('a research-lane hand-run brief with research lines moves', () => {
+  const { db, home } = laned('research', LINES)
+  expect(byHand(db, home, planById(db, 7), 'brief_writer', HAND_RUN))
+    .toEqual({ outcome: 'pass', spans: [], note: 'brief_writer: research ask: sent to the research lane', rewind: 0 })
+  expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research' })
+})
+
+test('a machine-lane hand-run brief with no Measure stays held', () => {
+  const { db, home } = laned('machine', LINES)
+  expect(byHand(db, home, planById(db, 7), 'brief_writer', HAND_RUN)).toMatchObject(HELD)
+  expect(planById(db, 7).template).toBe('pr_path')
+})
+
+test('a research-lane plan with a target stays held', () => {
+  const { db, home } = laned('research', LINES)
+  const plan = { ...planById(db, 7), target_id: 1 }
+  expect(unresearchable(db, home, plan)).toBe('it is not a pr_path job of ours')
+  expect(byHand(db, home, plan, 'brief_writer', HAND_RUN)).toMatchObject(HELD)
+})
+
+test('a research-lane ask missing a research line stays held', () => {
+  const { db, home } = laned('research', ASK)
+  expect(byHand(db, home, planById(db, 7), 'brief_writer', HAND_RUN)).toMatchObject(HELD)
+  expect(planById(db, 7).template).toBe('pr_path')
 })

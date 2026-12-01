@@ -1,15 +1,23 @@
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { type Dirent, existsSync, lstatSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setting } from '../store/drift.ts'
 import { logged, loggedSince } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
-import { planById, terminal } from '../store/plans.ts'
+import { planById, planRows, terminal } from '../store/plans.ts'
+import { maybe } from './workspace.ts'
 
 const LARGE = 5 * 1024 * 1024
 const BULK = new Set(['node_modules', '.git'])
 const KEEP = 5
 const AGE = 14 * 86_400_000
+const STALE = 7 * 86_400_000
+const SPARED = new Set(['measure', 'pay-skills-desk'])
+
+interface Cut {
+  name: string
+  bytes: number
+}
 
 /** A halted plan can be resumed, so only a done or refused plan's measure clone is compacted. */
 export function compact(db: Db): number[] {
@@ -37,6 +45,59 @@ export function prune(db: Db, root: string, now: Date): string[] {
   for (const name of old) rmSync(join(dir, name))
   logged(db, { plan: null, kind: 'backup_prune', actor: 'tick', outcome: 'pass', message: `pruned ${String(old.length)} cf.db backups from ${dir}`, pointer: dir, run: null }, now.toISOString())
   return old
+}
+
+export function scratch(db: Db, root: string, now: Date): string[] {
+  const work = join(homedir(), 'cf_work')
+  // Only the live store knows which plans are open, and a tick on a test store runs with the real home.
+  if (setting(db, 'scratch.prune') !== '1' || !existsSync(work) || !existsSync(join(root, 'cf.db'))
+    || loggedSince(db, 'scratch_prune', now.toISOString().slice(0, 10))) return []
+  const plans = planRows(db)
+  const shut = (p: Record<string, unknown>): boolean => p.state === 'done' || p.state === 'refused'
+  const named = plans.filter((p) => !shut(p))
+    .flatMap((p) => [p.held_why, maybe(root, Number(p.id), 'ask.md'), maybe(root, Number(p.id), 'rulings.md')]).join('\n')
+  const since = now.getTime() - STALE
+  const cuts = [...tops(work, named, since), ...measures(work, new Set(plans.filter(shut).map((p) => String(p.id))), since)]
+  const names = cuts.map((c) => c.name).sort()
+  const freed = cuts.reduce((n, c) => n + c.bytes, 0)
+  logged(db, { plan: null, kind: 'scratch_prune', actor: 'tick', outcome: 'pass', message: `removed ${String(names.length)} folders, ${String(freed)} bytes freed: ${names.join(' ')}`, pointer: work, run: null }, now.toISOString())
+  return names
+}
+
+function tops(work: string, named: string, since: number): Cut[] {
+  return entries(work)
+    .filter((d) => d.isDirectory() && !SPARED.has(d.name) && !named.includes(`cf_work/${d.name}`) && !recent(join(work, d.name), since))
+    .map((d) => ({ name: d.name, bytes: removed(join(work, d.name)) }))
+}
+
+function measures(work: string, shut: Set<string>, since: number): Cut[] {
+  const dir = join(work, 'measure')
+  return entries(dir).filter((d) => d.isDirectory() && shut.has(d.name) && !recent(join(dir, d.name), since)).flatMap((d) => {
+    const clone = join(dir, d.name)
+    const paths = [...entries(clone).filter((e) => e.name !== 'out').map((e) => join(clone, e.name)),
+      ...entries(join(clone, 'out')).filter((e) => !e.isFile()).map((e) => join(clone, 'out', e.name))]
+    return paths.length === 0 ? [] : [{ name: `measure/${d.name}`, bytes: paths.reduce((n, p) => n + removed(p), 0) }]
+  })
+}
+
+function entries(dir: string): Dirent[] {
+  return existsSync(dir) && lstatSync(dir).isDirectory() ? readdirSync(dir, { withFileTypes: true }) : []
+}
+
+function recent(path: string, since: number): boolean {
+  const stat = lstatSync(path)
+  return stat.isDirectory() ? readdirSync(path).some((name) => recent(join(path, name), since)) : stat.mtimeMs > since
+}
+
+function removed(path: string): number {
+  const n = bytes(path)
+  rmSync(path, { recursive: true, force: true })
+  return n
+}
+
+function bytes(path: string): number {
+  const stat = lstatSync(path)
+  return stat.isDirectory() ? readdirSync(path).reduce((n, name) => n + bytes(join(path, name)), 0) : stat.size
 }
 
 function pruned(dir: string): number {

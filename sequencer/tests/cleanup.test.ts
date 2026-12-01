@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, lutimesSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { parse } from 'yaml'
@@ -9,8 +9,9 @@ import { ofKind } from '../../store/events.ts'
 import type { Db } from '../../store/index.ts'
 import { set } from '../../store/lanes.ts'
 import { pipeNamed, putPlan, type PlanRow } from '../../store/plans.ts'
-import { compact, prune } from '../cleanup.ts'
+import { compact, prune, scratch } from '../cleanup.ts'
 import { Entry } from '../drift.ts'
+import { put } from '../workspace.ts'
 
 const repo = join(import.meta.dirname, '../..')
 const LOG = 'x'.repeat(1024)
@@ -93,8 +94,9 @@ test('one event per changed clone; a second pass changes nothing', () => {
 
 test('a fresh store has cleanup on and its registry lines parse', () => {
   const db = fresh(join(repo, 'schema'))
-  expect([setting(db, 'measure.compact'), setting(db, 'backup.prune')]).toEqual(['1', '1'])
-  for (const [file, name] of [['120-measure_compact.yaml', 'measure_compact'], ['121-backup_prune.yaml', 'backup_prune']] as const) {
+  expect([setting(db, 'measure.compact'), setting(db, 'backup.prune'), setting(db, 'scratch.prune')]).toEqual(['1', '1', '1'])
+  for (const [file, name] of [['120-measure_compact.yaml', 'measure_compact'], ['121-backup_prune.yaml', 'backup_prune'],
+    ['124-scratch_prune.yaml', 'scratch_prune']] as const) {
     const yaml = readFileSync(join(repo, 'rules/registry', file), 'utf8')
     expect(Entry.array().parse(parse(yaml)).map((e) => e.name)).toEqual([name])
   }
@@ -153,4 +155,114 @@ test('files that are not cf.db backups are never pruned', () => {
   for (const name of ['cf.db', 'cf.db-wal', 'tick.log']) aged(dir, name, 60)
   expect(prune(db, root, NOW)).toEqual([])
   expect(readdirSync(dir)).toEqual(expect.arrayContaining(['cf.db', 'cf.db-wal', 'tick.log']))
+})
+
+function scratched(): { db: Db; root: string; work: string } {
+  const home = mkdtempSync(join(tmpdir(), 'cf-home-'))
+  vi.stubEnv('HOME', home)
+  const root = mkdtempSync(join(tmpdir(), 'cf-root-'))
+  writeFileSync(join(root, 'cf.db'), '')
+  mkdirSync(join(home, 'cf_work'))
+  return { db: fresh(join(repo, 'schema')), root, work: join(home, 'cf_work') }
+}
+
+function filled(dir: string, days: number, paths: string[]): void {
+  for (const path of paths) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    aged(dir, path, days)
+  }
+}
+
+function planned(db: Db, id: number, state: PlanRow['state']): void {
+  putPlan(db, { id, pipe_id: Number(pipeNamed(db, 'research')?.id), target_id: null, template: 'research', state, queued_at: '2026-11-30', step: 1, retries: 0 })
+}
+
+test('a stale folder no open plan names is removed and logged', () => {
+  const { db, root, work } = scratched()
+  filled(join(work, 'old'), 8, ['a.txt', 'deep/b.txt'])
+  expect(scratch(db, root, NOW)).toEqual(['old'])
+  expect(existsSync(join(work, 'old'))).toBe(false)
+  expect(ofKind(db, 'scratch_prune')).toEqual([{ plan: null, kind: 'scratch_prune', actor: 'tick', outcome: 'pass',
+    message: 'removed 1 folders, 2 bytes freed: old' }])
+})
+
+test('a folder holding a file changed 2 days ago is kept', () => {
+  const { db, root, work } = scratched()
+  filled(join(work, 'live'), 8, ['a.txt'])
+  filled(join(work, 'live'), 2, ['deep/b.txt'])
+  expect(scratch(db, root, NOW)).toEqual([])
+  expect(tree(join(work, 'live'))).toEqual(['a.txt', 'deep', 'deep/b.txt'])
+})
+
+test('a folder an open plan names is kept; a done one is not', () => {
+  const { db, root, work } = scratched()
+  planned(db, 2, 'running')
+  planned(db, 3, 'halted')
+  planned(db, 4, 'done')
+  put(root, 2, 'ask.md', 'logs at ~/cf_work/named/out')
+  put(root, 3, 'rulings.md', 'see ~/cf_work/ruled')
+  put(root, 4, 'ask.md', 'see ~/cf_work/finished')
+  for (const name of ['named', 'ruled', 'finished']) filled(join(work, name), 8, ['a.txt'])
+  expect(scratch(db, root, NOW)).toEqual(['finished'])
+  expect(readdirSync(work).sort()).toEqual(['named', 'ruled'])
+})
+
+test('pay-skills-desk and measure itself are never removed', () => {
+  const { db, root, work } = scratched()
+  filled(join(work, 'pay-skills-desk'), 8, ['a.txt'])
+  filled(join(work, 'measure/scratch'), 8, ['a.txt'])
+  expect(scratch(db, root, NOW)).toEqual([])
+  expect(tree(work)).toEqual(['measure', 'measure/scratch', 'measure/scratch/a.txt', 'pay-skills-desk', 'pay-skills-desk/a.txt'])
+})
+
+test('a stale measure clone of a done plan keeps only out files', () => {
+  const { db, root, work } = scratched()
+  planned(db, 2, 'done')
+  filled(join(work, 'measure/2'), 8, ['out/job.log', 'out/job.exit', 'out/run/x', 'node_modules/pkg/index.js', '.git/HEAD',
+    'target/deep/small.rs', 'sub/.git'])
+  expect(scratch(db, root, NOW)).toEqual(['measure/2'])
+  expect(tree(join(work, 'measure/2'))).toEqual(['out', 'out/job.exit', 'out/job.log'])
+  expect(ofKind(db, 'scratch_prune')[0]?.message).toBe('removed 1 folders, 5 bytes freed: measure/2')
+})
+
+test('a symlink in a stale folder goes as a link, not followed', () => {
+  const { db, root, work } = scratched()
+  const solana = mkdtempSync(join(tmpdir(), 'cf-solana-'))
+  writeFileSync(join(solana, 'agave.bin'), 'x')
+  filled(join(work, 'linked'), 8, ['a.txt'])
+  symlinkSync(solana, join(work, 'linked/solana'))
+  const at = new Date(NOW.getTime() - 8 * 86_400_000)
+  lutimesSync(join(work, 'linked/solana'), at, at)
+  expect(scratch(db, root, NOW)).toEqual(['linked'])
+  expect(tree(solana)).toEqual(['agave.bin'])
+})
+
+test('switched off, scratch removes nothing and logs nothing', () => {
+  const { db, root, work } = scratched()
+  set(db, 'scratch.prune', '0', 'ceo', '2026-11-30')
+  filled(join(work, 'old'), 8, ['a.txt'])
+  expect(scratch(db, root, NOW)).toEqual([])
+  expect(existsSync(join(work, 'old/a.txt'))).toBe(true)
+  expect(ofKind(db, 'scratch_prune')).toEqual([])
+})
+
+test('a second scratch the same day does nothing; next day runs', () => {
+  const { db, root, work } = scratched()
+  filled(join(work, 'old'), 8, ['a.txt'])
+  expect(scratch(db, root, NOW)).toEqual(['old'])
+  filled(join(work, 'later'), 8, ['a.txt'])
+  expect(scratch(db, root, new Date('2026-11-30T23:00:00Z'))).toEqual([])
+  expect(existsSync(join(work, 'later/a.txt'))).toBe(true)
+  expect(ofKind(db, 'scratch_prune')).toHaveLength(1)
+  expect(scratch(db, root, new Date('2026-12-01T00:30:00Z'))).toEqual(['later'])
+  expect(ofKind(db, 'scratch_prune')).toHaveLength(2)
+})
+
+test('a root with no cf.db removes nothing and logs nothing', () => {
+  const { db, root, work } = scratched()
+  rmSync(join(root, 'cf.db'))
+  filled(join(work, 'old'), 8, ['a.txt'])
+  expect(scratch(db, root, NOW)).toEqual([])
+  expect(existsSync(join(work, 'old/a.txt'))).toBe(true)
+  expect(ofKind(db, 'scratch_prune')).toEqual([])
 })

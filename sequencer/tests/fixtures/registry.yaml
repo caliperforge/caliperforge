@@ -263,6 +263,12 @@
   where: "actor = 'brief_writer' AND outcome = 'escalate' AND message LIKE '%hand-run brief%' AND plan IN (SELECT id FROM plans WHERE template = 'pr_path' AND lane = 'research')"
   gap: 7d
   expected: 0
+- name: scratch_prune
+  switch: { key: scratch.prune, value: '1' }
+  table: events
+  column: at
+  where: "kind = 'scratch_prune' AND actor = 'tick'"
+  gap: 2d
 - name: growth_lead
   table: runs
   column: at

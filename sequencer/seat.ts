@@ -49,6 +49,7 @@ import { byHand } from './reroute.ts'
 import { fenceFor, languageFor } from './route.ts'
 import { languages } from './split.ts'
 import { staffed } from './staffing.ts'
+import { granted } from './standing.ts'
 import { gates, outsideLanguage } from './gates.ts'
 import { contained, subprojects } from './loose.ts'
 import type { Outcome } from './kind.ts'
@@ -269,8 +270,7 @@ export async function ran(db: Db, root: string, plan: PlanRow, step: Step, provi
   const staffing = staffedOn(db, root, plan, step.step)
   const atlas = checkout ? map(src) : ''
   const sent = checkout ? {
-    ...built,
-    ...(step.runs === 'brief_writer' ? { tools: [...built.tools, READ], servers: { [SERVER]: server(db, plan.id) } } : {}),
+    ...built, ...(step.runs === 'brief_writer' ? { tools: [...built.tools, READ], servers: { [SERVER]: server(db, plan.id) } } : step.step === 2 ? { tools: [...built.tools, ...granted(maybe(root, plan.id, 'issue.md') ?? '')] } : {}),
     prompt: `${atlas}\n\n${built.prompt}`,
     wall: wall(db),
     reads: [...new Set([...machineReads(root, plan, step.runs), ...inputs(root, plan.id), ...(out === undefined ? [] : [out])])],

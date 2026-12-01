@@ -51,7 +51,7 @@ test('a research plan stopped at check moves back to step 0', () => {
   expect(question(home, planById(db, 7)).outcome).toBe('pass')
 })
 
-const RIGGED =`${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`
+const RIGGED = `${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`
 
 const sentBack = (db: Db, message: string): void =>
   void logged(db, { plan: 7, kind: 'return', actor: 'tick', outcome: 'pass', message: `research → machine: ${message}`, pointer: null, run: null })

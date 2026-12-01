@@ -457,15 +457,37 @@ test('gather D6: the researcher checks its draft, never idled', async () => {
 test('gather D1: the prompt carries the last answer and sources', async () => {
   const w = researching()
   question(w.root, plan(w.db, 1))
-  expect((await gathered(w))[1]).not.toContain('# Your last answer')
+  put(w.root, 1, 'issue.md', RULING)
+  const first = (await gathered(w))[1]
+  expect(first).not.toContain('# Your last answer')
+  expect(first).not.toContain('# Ruling —')
+  expect(first.slice(0, first.indexOf('# question.json'))).toContain('Count only the hosted cap.')
+  drop(w.root, 1, 'issue.md')
   put(w.root, 1, 'answer.md', ANSWER)
   put(w.root, 1, 'sources.json', SOURCES)
   expect(maybe(w.root, 1, 'refusal.md')).toBeNull()
   const last = `# Your last answer — repair what the ask and the refusal name, keep the rest\n\n${ANSWER}\n\n# Its sources, [source:n] counting from 1\n\n${SOURCES}`
-  expect((await gathered(w))[1]).toContain(last)
+  const unruled = (await gathered(w))[1]
+  expect(unruled).toContain(last)
+  expect(unruled).not.toContain('# Ruling —')
   put(w.root, 1, 'refusal.md', 'step 3 review refused')
   const prompt = (await gathered(w))[1]
   expect(prompt.indexOf(last)).toBeGreaterThan(prompt.indexOf('# Refused — fix what this names\n\nstep 3 review refused'))
+})
+
+test('gather: the newest ruling sits right before the last answer', async () => {
+  const w = researching()
+  question(w.root, plan(w.db, 1))
+  put(w.root, 1, 'issue.md', `\n## Answer from the director (2026-10-20)\n\nCount every cap.\n${RULING}`)
+  put(w.root, 1, 'answer.md', ANSWER)
+  put(w.root, 1, 'sources.json', SOURCES)
+  const [head, last] = ['# Ruling — apply this to your last answer', '# Your last answer — repair what the ask and the refusal name, keep the rest']
+  const prompt = (await gathered(w))[1]
+  expect(prompt).toContain(`${head}\n\n${RULING.trim()}\n\n${last}`)
+  expect(prompt.slice(prompt.indexOf(head))).not.toContain('Count every cap.')
+  expect(prompt.slice(0, prompt.indexOf('# question.json'))).toContain('Count every cap.')
+  put(w.root, 1, 'rulings.md', 'files: a.ts\n\n**Ruling 2**\n\nKeep the cap line.\n')
+  expect((await gathered(w))[1]).toContain(`${head}\n\n**Ruling 2**\n\nKeep the cap line.\n\n${RULING.trim()}\n\n${last}`)
 })
 
 test('D4: a senior_review refuse sends the plan back to gather', async () => {

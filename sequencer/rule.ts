@@ -35,7 +35,7 @@ export function opened(db: Db, root: string, plan: number): string[] {
   return missed
 }
 
-function ruled(issue: string): string {
+export function ruled(issue: string): string {
   return issue.split(/^(?=## )/m).findLast((s) => RULED.test(s)) ?? ''
 }
 

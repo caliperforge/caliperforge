@@ -89,6 +89,30 @@ test('D3 a tick that cuts the clone again logs base_recut', async () => {
     { actor: 'workspace', outcome: 'pass', message: 'cut again from redesign: the clone was cut from main' }])
 })
 
+/** A plan built on main whose ask `edit` then rewrites, ticked once more from its checkout. */
+async function reasked(edit: (ask: string) => string): Promise<{ w: World; tip: string }> {
+  const { w, tip } = redesign()
+  const wire = watched([], w.root, ID)
+  for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  built(w.root, ID, EDIT)
+  put(w.root, ID, 'ask.md', edit(get(w.root, ID, 'ask.md')))
+  rewind(w.db, ID, 2)
+  await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  return { w, tip }
+}
+
+test('D1 a bold Base line after the title cuts the clone again', async () => {
+  const { w, tip } = await reasked((ask) => ask.replace('\n', '\n**Base:** redesign\n'))
+  expect(eventsOf(w.db, ID, 'base_recut')).toEqual([
+    { actor: 'workspace', outcome: 'pass', message: 'cut again from redesign: the clone was cut from main' }])
+  expect(get(w.root, ID, 'base.sha').trim()).toBe(tip)
+})
+
+test('D3 a Base named mid-line leaves the cut on main', async () => {
+  const { w } = await reasked((ask) => `${ask}\nBuilt on the new look (Base: redesign).\n`)
+  expect(eventsOf(w.db, ID, 'base_recut')).toEqual([])
+})
+
 test('D3 a recut at review sends the plan back to the build', async () => {
   const { w } = redesign()
   const wire = watched([], w.root, ID)

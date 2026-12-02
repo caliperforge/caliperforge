@@ -29,13 +29,13 @@ import { prose } from './prose.ts'
 import { builderWork, outOfReach, WAITING } from './reach.ts'
 import { WIRE, type Wire } from './push.ts'
 import { redundant } from './redundant.ts'
-import { refiling, twice } from './refiling.ts'
+import { repeating, twice } from './refiling.ts'
 import { rewait } from './rehold.ts'
 import { rerouted, unresearchable } from './reroute.ts'
 import { accepted, edits, excusing, fenced, opened, owned, rule, stray } from './rule.ts'
 import { recorded } from './seat.ts'
 import { parted } from './split.ts'
-import { repeated, ticketed } from './ticket.ts'
+import { ticketed } from './ticket.ts'
 import { history, parentAsk } from './record.ts'
 import { READ, SERVER, server } from './upstream.ts'
 import { widen } from './widen.ts'
@@ -78,8 +78,8 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   const left = unasked(db, root, plan, now, post)
   if (left !== null) return left
   if (plan.wait_reason === 'token_ceiling' && sentOnce(db, plan.id)) return told(db, root, plan, now, { outcome: 'needs_coo', message: `ask_ceo: ${twice(db, plan)}` }, post)
-  const filed = applying(db) ? repeated(db, root, plan, wire, now) : null
-  if (filed !== null) return told(db, root, plan, now, { outcome: 'pass', message: `file: ${filed.why}`, pointer: filed.url })
+  const repeat = applying(db) ? repeating(db, root, plan, wire, now) : null
+  if (repeat !== null) return told(db, root, plan, now, repeat, repeat.outcome === 'pass' ? undefined : post)
   let { m, said } = await ask(db, root, plan, provider, tried)
   const n = failures(db, root, plan)
   const only = plan.state !== 'blocked_on_ceo' && plan.state !== 'halted' ? FULL : capStop(db, plan.id) ? CAPPED : null
@@ -95,7 +95,7 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   }
   if (m === null) return handUp(db, root, plan, { outcome: 'needs_coo', message: 'ask_ceo: no readable answer' }, said, provider, now, post, wire)
   const message = `${m.move}: ${m.why}`
-  const unmoved = withheld(db, root, plan, now, m, message, post)
+  const unmoved = withheld(db, root, plan, now, message)
   if (unmoved !== null) return unmoved
   const done = m.move === 'fix' ? await fixed(db, root, plan, m.why, provider, now, post, wire)
     : m.move !== 'ask_ceo' && m.move !== 'ask_coo' && attempted(db, plan.id, apply, db, root, plan, m, wire, now)
@@ -124,10 +124,8 @@ function unasked(db: Db, root: string, plan: PlanRow, now: Date, post: Post): st
   return told(db, root, plan, now, { outcome: 'pass', message: 'return: Greptile\'s quota is spent, so ready goes on without it' })
 }
 
-function withheld(db: Db, root: string, plan: PlanRow, now: Date, m: Move, message: string, post: Post): string | null {
-  if (!applying(db)) return told(db, root, plan, now, { outcome: 'needs_coo', message, note: `proposes ${message}` })
-  const repeat = m.move === 'file' ? refiling(db, root, plan, now) : null
-  return repeat === null ? null : told(db, root, plan, now, { outcome: 'needs_coo', message: `file: held for the coo, ${repeat}` }, post)
+function withheld(db: Db, root: string, plan: PlanRow, now: Date, message: string): string | null {
+  return applying(db) ? null : told(db, root, plan, now, { outcome: 'needs_coo', message, note: `proposes ${message}` })
 }
 
 function refused(m: Move | null, said: string, n: number, root: string, plan: number, only: Only | null,

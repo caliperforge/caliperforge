@@ -29,7 +29,7 @@ function asked(text: string): boolean {
 }
 
 export function unresearchable(db: Db, root: string, plan: PlanRow, ask = maybe(root, plan.id, 'ask.md') ?? ''): string | null {
-  if (plan.template !== 'pr_path' || !internal(plan) || plan.target_id !== null) return 'it is not a pr_path job of ours'
+  if ((plan.template !== 'pr_path' && plan.template !== 'research') || !internal(plan) || plan.target_id !== null) return 'it is not a pr_path or research job of ours'
   if (builderRan(db, plan.id) && diffOf(root, plan.id).trim() !== '') return 'its builder already changed files'
   const clone = rig(ask, plan)
   const unbuilt = clone === null ? UNBUILT : `${UNBUILT} in ${clone}`

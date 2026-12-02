@@ -1117,28 +1117,56 @@ async function filedParks() {
 
 const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString()
 
+function filedTicket(db: Db, at: number, done: boolean) {
+  logged(db, { plan: 7, kind: 'director', actor: 'director', outcome: 'pass', message: 'file: the tick counts a turn twice', pointer: FILED, run: null }, hoursAgo(at))
+  const ticket = file(db, 'coo', 'internal', 'machine', LANE.machine.seat, FILED, 0)
+  if (done) {
+    db.exec(`UPDATE plans SET state = 'done' WHERE id = ${String(ticket)}`)
+    pushedRow(db, { plan: ticket, step: 6, seat: 'typescript_specialist', diff_digest: 'c'.repeat(64),
+      evidence: 'https://github.com/caliperforge/caliperforge/commit/9885dc03' }, gates(db, ticket, 'c'.repeat(64)))
+  }
+}
+
+function heldAgain(db: Db, fired: string[]) {
+  expect(plan7(db)).toMatchObject({ held_by: 'coo' })
+  expect(told(db).slice(1)).toEqual([{ actor: 'director', outcome: 'needs_coo', message: expect.stringMatching(/^file: held for the coo, repeat: /) as string }])
+  expect(ofKind(db, 'covered').map(({ actor, outcome, message }) => ({ actor, outcome, message }))).toEqual([{ actor: 'refiling',
+    outcome: 'refuse', message: expect.stringMatching(new RegExp(`^repeat: ${FILED} landed for this refusal as 9885dc03, `)) as string }])
+  expect(pointers(db, 'covered')).toEqual([FILED])
+  expect(decisions(db, 7).map(({ verb, why }) => ({ verb, why }))).toEqual([{ verb: 'ask_coo', why: plan7(db)?.held_why }])
+  expect(fired).toEqual([])
+}
+
 async function refiled() {
   for (const [later, at, done, holds] of [[SAME, 29, true, true], ['f'.repeat(64), 29, true, false],
     [SAME, 49, true, false], [SAME, 29, false, false]] as const) {
     const { db, home } = seeded('1')
     refusalAt(db, 7, 0, hoursAgo(at + 1), SAME)
-    logged(db, { plan: 7, kind: 'director', actor: 'director', outcome: 'pass', message: 'file: the tick counts a turn twice', pointer: FILED, run: null }, hoursAgo(at))
-    const ticket = file(db, 'coo', 'internal', 'machine', LANE.machine.seat, FILED, 0)
-    if (done) {
-      db.exec(`UPDATE plans SET state = 'done' WHERE id = ${String(ticket)}`)
-      pushedRow(db, { plan: ticket, step: 6, seat: 'typescript_specialist', diff_digest: 'c'.repeat(64),
-        evidence: 'https://github.com/caliperforge/caliperforge/pull/2' }, gates(db, ticket, 'c'.repeat(64)))
-    }
+    filedTicket(db, at, done)
     const repeat = runAt(db, 7, 0, 'typescript_specialist', hoursAgo(1))
     refusalAt(db, 7, 0, hoursAgo(1), later)
     const bodies: string[] = []
-    await cooLite(db, home, row(db), stub(REPLY.file ?? ''), now, () => undefined, filing(bodies))
+    const fired: string[] = []
+    await cooLite(db, home, row(db), wokeStub(REPLY.file ?? '', fired), now, () => undefined, filing(bodies))
     if (holds) {
-      expect(plan7(db)).toMatchObject({ held_by: 'coo', held_why: expect.stringMatching(new RegExp(`${FILED}.*run ${String(repeat)} `)) as string })
-      expect(told(db).at(-1)?.outcome).toBe('needs_coo')
+      expect(plan7(db)?.held_why).toMatch(new RegExp(`${FILED}.*run ${String(repeat)} `))
+      heldAgain(db, fired)
     }
     expect(bodies).toHaveLength(holds ? 0 : 1)
   }
+}
+
+async function refiledRepeat() {
+  const { db, home } = alikeStops('1', three(SAME))
+  const stopAt = (hours: number) => { db.exec(`INSERT INTO refusals (plan, step, fingerprint, blip, at) VALUES (7, 4, '${SAME}', 0, '${hoursAgo(hours)}')`) }
+  stopAt(30)
+  filedTicket(db, 29, true)
+  stopAt(1)
+  const filed: string[] = []
+  const fired: string[] = []
+  await cooLite(db, home, row(db), wokeStub(REPLY.ask_ceo ?? '', fired), now, () => undefined, filing(filed))
+  expect(filed).toEqual([])
+  heldAgain(db, fired)
 }
 
 async function filedResumes() {
@@ -1266,6 +1294,7 @@ describe('file', () => {
   test('a file whose ticketing throws is told once, not re-woken', LONG, throwsOnce)
   test('a filed job asked again an hour later stays parked', replayed)
   test('a repeat after its filed ticket landed holds for the coo', LONG, refiled)
+  test('three alike stops after its ticket landed hold, not file', LONG, refiledRepeat)
   test('the same stop on three plans in a day files one ticket', LONG, repeats)
   test('a plan sent round since its refusal files no repeat', LONG, sentRound)
   test('a refusal its step settled again after is no stop', settledAgain)
@@ -1444,9 +1473,9 @@ async function researching(origin: string, lines = LINES, ask = 'the ask\n') {
   expect(told(db)).toEqual([{ actor: 'director', outcome: 'pass', message: 'research: the ask only measures' }])
 }
 
-async function measured() {
+async function measured(seed = UNBUILT) {
   const { db, home } = seeded('1')
-  db.exec(UNBUILT)
+  db.exec(seed)
   await run(db, home, researched(LINES.replace(/\n\*\*Output:\*\*.*$/, '')))
   expect(plan7(db)).toMatchObject({ template: 'research', lane: 'research', step: 0, waits_on: null })
   question(home, row(db))
@@ -1475,8 +1504,7 @@ const SENT_BACK = (db: Db) => logged(db, { plan: 7, kind: 'return', actor: 'tick
 const FENCED = [
   { seed: (db: Db, home: string) => { db.exec('UPDATE plans SET step = 1 WHERE id = 7'); writeFileSync(join(srcDir(home, 7), 'a.ts'), 'export const a = 1\n') },
     why: 'its builder already changed files' },
-  { seed: (db: Db) => db.exec(`${UNBUILT}; UPDATE plans SET template = 'research' WHERE id = 7`), why: 'it is not a pr_path job of ours' },
-  { seed: (db: Db) => db.exec(`${UNBUILT}; ${TARGETED}`), why: 'it is not a pr_path job of ours' },
+  { seed: (db: Db) => db.exec(`${UNBUILT}; ${TARGETED}`), why: 'it is not a pr_path or research job of ours' },
   { seed: (db: Db) => { db.exec(UNBUILT); SENT_BACK(db) }, why: 'the measurer sent it back for a build' },
 ]
 
@@ -1521,7 +1549,9 @@ describe('research', () => {
     researching('https://github.com/caliperforge/caliperforge/issues/139', FETCHED, 'the ask\n**Output:** /tmp/y\n**Done when:**\n'))
   test('research moves plan 2339\'s answer over its parent ticket', () =>
     researching('https://github.com/caliperforge/neo-watch/issues/6', ANSWER_2339, ASK_2339))
-  test('a research answer with no Output fires the measurer', measured)
+  test('a research answer with no Output fires the measurer', () => measured())
+  test('research sends a research-lane job to the measurer', () =>
+    measured("DELETE FROM runs; UPDATE plans SET template = 'research', lane = 'research', step = 2 WHERE id = 7"))
   test('research moves a plan whose builder changed no file', emptyBuild)
   test('research on a job it cannot take is held by the coo', LONG, unresearched)
 })

@@ -3,7 +3,7 @@ import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { hhmm, LANE, zone } from '../store/lanes.ts'
 import { lanePipe } from '../store/origins.ts'
-import { addPlan, briefed, pipeNamed, titles } from '../store/plans.ts'
+import { addPlan, briefed, pipeNamed, plansOf, terminal } from '../store/plans.ts'
 import { put } from './workspace.ts'
 
 const ask = (title: string, day: string): string => [
@@ -23,13 +23,14 @@ const ask = (title: string, day: string): string => [
   '',
 ].join('\n')
 
-/** One Solana v1 board research plan per local Sunday from 22:00 while `board.weekly` is on. */
+/** One Solana v1 board research plan per local Sunday from 22:00 while `board.weekly` is on and no earlier board plan is open. */
 export function board(db: Db, root: string, now: Date): void {
   const local = new Date(now.getTime() + zone(db) * 60000)
   if (local.getUTCDay() !== 0 || hhmm(db, now) < '22:00' || setting(db, 'board.weekly') !== '1') return
   const day = local.toISOString().slice(0, 10)
   const title = `solana board ${day}`
-  if (titles(db, 'research').includes(title)) return
+  const ended = terminal(db)
+  if (plansOf(db, 'research').some((p) => p.title === title || (p.title?.startsWith('solana board ') === true && !ended.includes(p.id)))) return
   lanePipe(db, LANE.research.pipe)
   const pipe = pipeNamed(db, LANE.research.pipe)
   if (pipe === null) throw new Error(`no ${LANE.research.pipe} pipe`)

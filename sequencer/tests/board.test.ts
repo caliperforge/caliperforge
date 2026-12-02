@@ -3,8 +3,9 @@ import { expect, test } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
 import { setting } from '../../store/drift.ts'
 import { kindsOf } from '../../store/events.ts'
-import { set } from '../../store/lanes.ts'
-import { allPlans, dropPlan, pipeNamed, titles } from '../../store/plans.ts'
+import { LANE, set } from '../../store/lanes.ts'
+import { lanePipe } from '../../store/origins.ts'
+import { addPlan, allPlans, briefed, dropPlan, end, pipeNamed, titles } from '../../store/plans.ts'
 import { unasked } from '../../templates/asked.ts'
 import { rig } from '../../templates/rig.ts'
 import { board } from '../board.ts'
@@ -22,6 +23,16 @@ function clocked(on = '1'): World {
   return w
 }
 
+function research(w: World, title: string): number {
+  lanePipe(w.db, LANE.research.pipe)
+  const pipe = pipeNamed(w.db, LANE.research.pipe)
+  if (pipe === null) throw new Error('no research pipe')
+  const plan = addPlan(w.db, { pipe_id: pipe.id, target_id: null, template: 'research', state: 'queued', queued_at: '2026-12-03T04:00:00Z',
+    lane: null, seat: LANE.research.seat, origin: null, step: 0 })
+  briefed(w.db, plan, { title, what: null, why: null, ends: null })
+  return plan
+}
+
 test('Sunday 22:00 files one research plan on the research pipe', () => {
   const w = clocked()
   board(w.db, w.root, SUNDAY)
@@ -37,6 +48,23 @@ test('a second call the same night files nothing', () => {
   board(w.db, w.root, SUNDAY)
   board(w.db, w.root, new Date('2026-12-07T05:30:00Z'))
   expect(allPlans(w.db)).toHaveLength(1)
+})
+
+test('an open earlier board holds the Sunday board until it ends', () => {
+  const w = clocked()
+  const open = research(w, 'solana board 2026-12-02')
+  board(w.db, w.root, SUNDAY)
+  expect(titles(w.db, 'research')).toEqual(['solana board 2026-12-02'])
+  end(w.db, open, 'done')
+  board(w.db, w.root, SUNDAY)
+  expect(titles(w.db, 'research')).toEqual(['solana board 2026-12-02', 'solana board 2026-12-06'])
+})
+
+test('a research plan that is not a board does not hold it', () => {
+  const w = clocked()
+  research(w, 'pyth lazer latency')
+  board(w.db, w.root, SUNDAY)
+  expect(titles(w.db, 'research')).toEqual(['pyth lazer latency', 'solana board 2026-12-06'])
 })
 
 test('Saturday, before 22:00 or switched off files nothing', () => {

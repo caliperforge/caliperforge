@@ -1,7 +1,7 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, relative } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { Provider } from '../../providers/kind.ts'
 import { refuse } from '../../runner/index.ts'
 import { appliedOf } from '../../store/decisions.ts'
@@ -39,7 +39,7 @@ function seeded(step: number) {
   put(home, 7, 'base.sha', `${'a'.repeat(40)}\n`)
   writeFileSync(join(srcDir(home, 7), 'index.ts'), 'export {}\n')
   git(srcDir(home, 7), ['init', '-q'])
-  git(srcDir(home, 7), ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'built'])
+  git(srcDir(home, 7), ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'maintenance.auto=false', 'commit', '-q', '--allow-empty', '-m', 'built'])
   return { db, home }
 }
 
@@ -179,6 +179,17 @@ test('a clone with no HEAD accepts and excuses nothing', () => {
   put(home, 7, 'refusal.md', 'step 6 ready refused\n\nspans:\n  - ci.red CI\n')
   expect(excusing(home, plan, 'ci.red CI overruled')).toBe(false)
   expect(maybe(home, 7, 'rulings.md')).toBeNull()
+})
+
+test('seeding a clone leaves no git process to write into it', () => {
+  const trace = join(mkdtempSync(join(tmpdir(), 'cf-trace-')), 'events.json')
+  vi.stubEnv('GIT_TRACE2_EVENT', trace)
+  try {
+    seeded(6)
+  } finally {
+    vi.unstubAllEnvs()
+  }
+  expect(readFileSync(trace, 'utf8').split('\n').filter((line) => /"event":"child_start".*"maintenance"/.test(line))).toEqual([])
 })
 
 test('D4 opened lists a stray row by clearing its flag', () => {

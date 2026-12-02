@@ -5,10 +5,13 @@ tools:
   - Read
   - Grep
   - Glob
+  - WebFetch
   - Write
   - Bash(uv run:*)
   - Bash(forge:*)
   - Bash(medusa:*)
+  - Bash(modal run:*)
+  - Bash(aws s3:*)
   - Bash(node src/cli.ts:*)
   - Bash(git worktree add:*)
   - Bash(git submodule update --init:*)

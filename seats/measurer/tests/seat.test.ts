@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { check } from '../../../cli/digests.ts'
+import { gate } from '../../../providers/claude-agent-sdk/index.ts'
 import { admitted } from '../../../providers/kind.ts'
-import { refuse } from '../../../runner/index.ts'
+import { packet, refuse } from '../../../runner/index.ts'
 import { rules, seat } from '../../../runner/rules.ts'
 
 const root = join(import.meta.dirname, '../../..')
@@ -12,9 +13,24 @@ const root = join(import.meta.dirname, '../../..')
 test('D7: the manifest runs uv and writes only .cf/measure', () => {
   expect(seat(root, 'measurer').manifest).toEqual({
     seat: 'measurer', model: 'claude-opus-5-5', effort: 'medium',
-    tools: ['Read', 'Grep', 'Glob', 'Write', 'Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(node src/cli.ts:*)',
-      'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)'], write_paths: ['.cf/measure'],
+    tools: ['Read', 'Grep', 'Glob', 'WebFetch', 'Write', 'Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(modal run:*)',
+      'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)'],
+    write_paths: ['.cf/measure'],
   })
+})
+
+test('the gate admits modal and only unsigned aws s3 reads', () => {
+  const { manifest, prompt } = seat(root, 'measurer')
+  const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'), true)
+  const call = (tool_name: string, tool_input: object) => gate(p, { hook_event_name: 'PreToolUse', tool_name, tool_input } as never)
+  const ran = (command: string) => call('Bash', { command })
+  for (const command of ['modal run scrolllab/modal_app.py --train a=b', 'aws s3 ls s3://vesuvius-challenge-open-data/ --no-sign-request',
+    'aws s3 cp s3://b/k .cf/measure/k --no-sign-request']) expect(ran(command)).toEqual({ continue: true })
+  expect(call('WebFetch', { url: 'https://modal.com/pricing', prompt: 'prices' })).toEqual({ continue: true })
+  for (const command of ['aws s3 ls s3://b/', 'aws iam list-users', 'aws s3 rm s3://b/k --no-sign-request',
+    'aws s3 ls s3://b/ --no-sign-request && aws s3 rm s3://b/k', 'aws s3 ls s3://b/ --no-sign-request-x']) {
+    expect(ran(command)).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('ruling:seat.tools') as string } })
+  }
 })
 
 test('runs fuzz-rig\'s CLI and no other node command', () => {
@@ -45,7 +61,8 @@ test('D3: a write outside .cf/measure is refused', () => {
 test('D7: the prompt opens with its name and closes on a run fence', () => {
   const prompt = seat(root, 'measurer').prompt
   expect(prompt.startsWith('# measurer\n')).toBe(true)
-  for (const part of ['## Citing', '## Quote', '- run:', 'command:', 'commit:', 'quote:', 'claim:', '# HEAD', '.cf/measure/']) expect(prompt).toContain(part)
+  for (const part of ['## Citing', '## Quote', '- run:', 'command:', 'commit:', 'quote:', 'claim:', '# HEAD', '.cf/measure/', '- url:', 'fetched_at:',
+    '`modal run`', '`aws s3 ls|cp|sync … --no-sign-request`', 'WebFetch', 'in the foreground, or as a long job']) expect(prompt).toContain(part)
 })
 
 test('D2: the prompt runs forge and medusa', () => {
@@ -58,7 +75,8 @@ test('D3: the prompt answers needs_build for network or writes', () => {
   for (const part of ['## Needs a build', 'outcome: needs_build', 'network', 'outside `.cf/measure/`', '`# Output`', 'never a re-run',
     '`node src/cli.ts install`', '`git submodule update --init --recursive`', '`git worktree add <path> <sha>`']) expect(prompt).toContain(part)
   const needs = prompt.slice(prompt.indexOf('## Needs a build'), prompt.indexOf('## Closing fence'))
-  for (const part of ['the install, the submodule init', '`~/cf_work/measure/<plan>/`, do not count']) expect(needs).toContain(part)
+  for (const part of ['network', 'the install, the submodule init', '`~/cf_work/measure/<plan>/`, do not count']) expect(needs).toContain(part)
+  for (const part of ['modal', 'aws', 'WebFetch', 'page']) expect(needs).not.toContain(part)
 })
 
 test('the prompt names a Run command for a job past one call', () => {

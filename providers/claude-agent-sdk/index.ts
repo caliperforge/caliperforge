@@ -255,7 +255,7 @@ function ran(packet: Packet, args: unknown): SyncHookJSONOutput {
     return dir !== undefined && packet.refuse(`.cf/measure/${dir}`) === null ? { continue: true } : refused
   }
   if (packet.tools.includes('Bash(git worktree add:*)') && /^git(?:\s|$)/.test(rest)) return rigged(packet, rest) ? allow() : refused
-  return admitted(packet.tools, rest) ? { continue: true } : refused
+  return admitted(packet.tools, rest) && (!/^aws(?:\s|$)/.test(rest) || UNSIGNED.test(rest)) ? { continue: true } : refused
 }
 
 /** `cd <cwd> && ` moves nowhere, so what follows it is judged alone; a folder bash would expand is never stripped. */
@@ -267,6 +267,9 @@ const MEASURED = /^git -C \.cf\/measure\/([\w-][\w.-]*) checkout [0-9a-f]{7,40}$
 
 /** The only gh a seat holding `Bash(gh workflow run:*)` runs: one workflow on main of one of our repos. */
 const DISPATCH = /^gh workflow run \w[\w-]*(?:\.ya?ml)? --repo caliperforge\/[\w.-]+ --ref main$/
+
+/** The only aws a seat holding `Bash(aws s3:*)` runs: an unsigned s3 read. */
+const UNSIGNED = /^aws s3 (?:ls|cp|sync)(?: \S+)* --no-sign-request(?: \S+)*$/
 
 function unmoved(cwd: string, command: string): string {
   const cd = CD.exec(command)

@@ -179,6 +179,10 @@ export function behindMain(dir: string, main: string): boolean {
   return git(dir, ['merge-base', 'HEAD', MAIN]).trim() !== main
 }
 
+export function reground(root: string, plan: number): void {
+  put(root, plan, 'base.sha', `${git(srcDir(root, plan), ['merge-base', 'HEAD', MAIN]).trim()}\n`)
+}
+
 const COMMITTER = ['-c', 'user.email=cf@caliperforge.dev', '-c', 'user.name=caliperforge']
 
 export function mergeMain(dir: string): void {

@@ -32,10 +32,7 @@ export function freshBase(db: Db, root: string, plan: PlanRow): Outcome | null {
   if (conflicted(src)) abortMerge(src)
   restand(root, plan.id)
   const main = fetchMain(src)
-  if (!behindMain(src, main)) {
-    reground(root, plan.id)
-    return null
-  }
+  if (!behindMain(src, main)) return null
   const paths = takeMain(db, root, plan, src, main, mapOf(plan.template).at(plan.step).step)
   if (paths === null) return null
   recut(root, plan.id)

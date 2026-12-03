@@ -45,6 +45,7 @@ const mergedMain = (w: World) => (): void => {
   moveMain(w.root, 'sequencer/landed.ts', 'export const landed = 1\n')
   fetchMain(srcDir(w.root, ID))
   mergeMain(srcDir(w.root, ID))
+  moveMain(w.root, 'sequencer/later.ts')
 }
 
 async function directed(move: string): Promise<World> {

@@ -5,9 +5,11 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { expect, test, vi } from 'vitest'
 import { dryLines, tickNote } from '../../cli/brief.ts'
+import { planRow } from '../../runner/index.ts'
 import { eventsOf, runRows } from '../../store/events.ts'
 import { width } from '../../store/lanes.ts'
-import { alive, beat, clear, held, holder, take } from '../../store/leases.ts'
+import { migrate, open } from '../../store/index.ts'
+import { alive, beat, BEAT, clear, held, holder, holding, take } from '../../store/leases.ts'
 import { advance, dropPlan, waiting } from '../../store/plans.ts'
 import { last, receipt } from '../../store/ticks.ts'
 import { unleased } from '../../store/unleased.ts'
@@ -86,6 +88,51 @@ test('alive rethrows a kill error other than EPERM or ESRCH', () => {
     expect(() => alive(1)).toThrow('x')
   } finally {
     kill.mockRestore()
+  }
+})
+
+/** A file store with one plan leased to this process, its busy wait cut to 50 ms. */
+function leased() {
+  const path = join(mkdtempSync(join(tmpdir(), 'cf-busy-')), 'cf.db')
+  const db = open(path)
+  migrate(db, join(repo, 'schema'))
+  db.pragma('busy_timeout = 50')
+  const id = planRow(db)
+  return { path, db, id, taken: take(db, id) }
+}
+
+test('a beat on a locked store is skipped, not thrown', async () => {
+  const { path, db, id, taken } = leased()
+  const blocker = open(path)
+  blocker.exec('BEGIN IMMEDIATE')
+  const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    await holding(db, id, () => {
+      expect(() => vi.advanceTimersByTime(BEAT)).not.toThrow()
+      blocker.exec('COMMIT')
+      expect(holder(db, id)?.taken_at).toBe(taken?.taken_at)
+      return Promise.resolve()
+    })
+    expect(write.mock.calls).toEqual([[`cf: store busy at the lease beat plan ${String(id)}, next beat in 60 s\n`]])
+  } finally {
+    vi.useRealTimers()
+    write.mockRestore()
+  }
+})
+
+test('a beat error other than a locked store still throws', async () => {
+  const { db, id } = leased()
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  const kill = vi.spyOn(process, 'kill').mockImplementation(() => { throw Object.assign(new Error('x'), { code: 'EINVAL' }) })
+  try {
+    await holding(db, id, () => {
+      expect(() => vi.advanceTimersByTime(BEAT)).toThrow('x')
+      return Promise.resolve()
+    })
+  } finally {
+    kill.mockRestore()
+    vi.useRealTimers()
   }
 })
 

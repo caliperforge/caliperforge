@@ -1138,7 +1138,8 @@ test('long job D2: a Run reply launches into the ask Output', async () => {
   expect(JSON.parse(maybe(w.root, 1, 'job.json') ?? '')).toMatchObject({ command: 'echo measured', out })
 })
 
-const NEEDS_BUILD = 'This needs the network.\n\n```\n---\noutcome: needs_build\n---\n```\n'
+const REASON = 'needs a script this checkout does not hold'
+const NEEDS_BUILD = `This needs the network.\n\n\`\`\`\n---\noutcome: needs_build\nreason: ${REASON}\n---\n\`\`\`\n`
 
 /** The measurer answers needs_build and the fetcher `reply`. */
 const unbuilt = (reply: string, seen: (packet: Packet) => void): Provider => ({
@@ -1230,10 +1231,23 @@ test('needs_build D1: a measurer needs_build moves to build', async () => {
     .toEqual({ outcome: 'pass', spans: [], note: 'measurer: the measurer needs a build: sent to the machine lane', rewind: 0 })
   expect(plan(w.db, 1)).toMatchObject({ template: 'pr_path', lane: 'machine', step: 0, state: 'queued' })
   expect(eventsOf(w.db, 1, 'return')).toMatchObject([{ actor: 'tick', message: UNBUILT }])
+  expect(maybe(w.root, 1, 'ask.md')).toMatch(new RegExp(`\\n## Why the measurer needs a build\\n\\n${REASON}\\n$`))
   expect(maybe(w.root, 1, 'question.md')).toBeNull()
   expect(maybe(w.root, 1, 'answer.md')).toBeNull()
   expect(maybe(w.root, 1, 'sources.json')).toBeNull()
   expect(maybe(w.root, 1, 'runs.json')).toBeNull()
+})
+
+test.each(['', 'reason:  \n'])('a reasonless measurer needs_build refuses (%j)', async (reason) => {
+  const w = researching(MEASURE, 1, ORIGIN)
+  headed(w)
+  question(w.root, plan(w.db, 1))
+  const ask = maybe(w.root, 1, 'ask.md')
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(`---\noutcome: needs_build\n${reason}---\n`, () => undefined)))
+    .toMatchObject({ outcome: 'refuse', spans: ['measurer.reason'], note: 'measurer: needs_build has no reason: line' })
+  expect(plan(w.db, 1)).toMatchObject({ template: 'research' })
+  expect(eventsOf(w.db, 1, 'return')).toEqual([])
+  expect(maybe(w.root, 1, 'ask.md')).toBe(ask)
 })
 
 test('needs_build D1: a handed measurer needs_build moves to build', async () => {

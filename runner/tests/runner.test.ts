@@ -7,7 +7,7 @@ import { expect, test } from 'vitest'
 import { fresh, rejects } from '../../checks/sqlite.ts'
 import { FENCED, fired, gate } from '../../providers/claude-agent-sdk/index.ts'
 import { CAPPED, type Packet, type Provider } from '../../providers/kind.ts'
-import { rules as ruleRows } from '../../store/index.ts'
+import { addRule, migrate, open, rules as ruleRows, spied } from '../../store/index.ts'
 import { runOf } from '../../store/runs.ts'
 import { fire, packet, planRow, refuse } from '../index.ts'
 import { digest, expected, listed, load, registered, rules, Seat, seat } from '../rules.ts'
@@ -330,8 +330,31 @@ test('the rules loader hashes roster, rails and Tight into rules', () => {
   expect(new Set(rules(root).map((r) => r.path))).toEqual(new Set(['rules/rails.yaml', ...SEATS.map((s) => `rules/roster/${s}.yaml`), 'rules/tight.md', 'rules/senior.md', ...registered(root), 'rules/repo-classes.yaml', 'rules/hardware.yaml', 'rules/emulators.yaml', 'rules/limits.md', 'rules/staffing.yaml']))
   expect(rules(root).findIndex((r) => r.id === 'rules/emulators.yaml')).toBe(rules(root).findIndex((r) => r.id === 'rules/hardware.yaml') + 1)
   expect(ruleRows(db).length).toBe(loaded.length)
-  load(db, root)
+  const seen: string[] = []
+  load(spied(db, seen), root)
+  expect(seen.every((sql) => sql.startsWith('SELECT'))).toBe(true)
   expect(ruleRows(db).length).toBe(loaded.length)
+  db.exec(`UPDATE rules SET loaded_at = '2000-01-01'; UPDATE rules SET content_hash = '${'0'.repeat(64)}' WHERE id = 'rules/tight.md'`)
+  load(db, root)
+  expect(ruleRows(db).filter((r) => r.loaded_at !== '2000-01-01').map((r) => r.id)).toEqual(['rules/tight.md'])
+})
+
+test('load() updates changed rules under 100 ms over 100k verdicts', () => {
+  const db = open(':memory:')
+  migrate(db, join(root, 'schema'))
+  const count = load(db, root).length
+  db.exec(`INSERT INTO verdicts (gate, kind, subject_digest, plan, step, outcome, rail_id, tokens, seconds)
+    WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 99999),
+      r(id, k) AS (SELECT id, row_number() OVER (ORDER BY id) - 1 FROM rules)
+    SELECT 'pre_review', 'rail', '${'a'.repeat(64)}', ${String(planRow(db))}, 0, 'pass', r.id, 0, 0
+      FROM n JOIN r ON r.k = n.i % ${String(count)}`)
+  db.exec(`UPDATE rules SET content_hash = '${'0'.repeat(64)}'`)
+  addRule(db, { id: 'gone', kind: 'card', path: 'rules/gone.md', content_hash: '0'.repeat(64), loaded_at: '2000-01-01' })
+  const start = performance.now()
+  load(db, root)
+  expect(performance.now() - start).toBeLessThan(100)
+  expect(new Map(ruleRows(db).map((r) => [r.id, r.content_hash])))
+    .toEqual(new Map([...rules(root).map((r): [string, string] => [r.id, r.content_hash]), ['gone', '0'.repeat(64)]]))
 })
 
 test('seat() refuses one off the roster or with a drifted prompt', () => {

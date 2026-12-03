@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import type { Packet, Provider } from '../../providers/kind.ts'
+import { FOREGROUND, type Packet, type Provider } from '../../providers/kind.ts'
 import { seat } from '../../runner/rules.ts'
 import { digestOf } from '../../store/approvals.ts'
 import { newestMode, runRows } from '../../store/events.ts'
@@ -9,6 +9,7 @@ import { holdOf, retried } from '../../store/holds.ts'
 import { back } from '../../store/plans.ts'
 import { refusedOf } from '../../store/record.ts'
 import { refusalsOf } from '../../store/refusals.ts'
+import { lastTranscript } from '../../store/runs.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { at } from '../../templates/pr-path.ts'
 import { tick } from '../index.ts'
@@ -20,26 +21,29 @@ import { approve, built, CARRIED, plan, stub, watched, world, type World } from 
 const UNPOINTED = 'built\n\n---\ndone:\n  - id: D1\n    status: done\n    pointer:\n---\n'
 const REFENCED = `built\n\n${CARRIED.slice(CARRIED.indexOf('---\n'))}`
 
-/** The builder answers its n-th fire, a hand-back repair included, with `texts[n]`, running `edit(n)` first; every other seat answers as `stub` does. */
-function answers(texts: string[], edit: (n: number) => void = () => undefined): Provider {
+const MOVED = join(import.meta.dirname, '../../store/fixtures/unfinished.transcript.jsonl')
+
+/** The builder answers its n-th fire, a hand-back repair or fence re-ask included, with `texts[n]`, running `edit(n, packet)` after the stub's fire; every other seat answers as `stub` does. */
+function answers(texts: string[], edit: (n: number, packet: Packet) => void = () => undefined): Provider {
   const inner = stub(CARRIED)
   let n = 0
   return {
     ...inner,
     fire: async (packet) => {
-      if (!packet.tools.includes('Write') && !packet.prompt.includes('# Hand-back repair')) return inner.fire(packet)
-      edit(n)
+      if (!packet.tools.includes('Write') && !packet.prompt.includes('# Your hand-back')) return inner.fire(packet)
+      const fired = await inner.fire(packet)
+      edit(n, packet)
       const text = texts[n] ?? CARRIED
       n += 1
-      return { ...await inner.fire(packet), text }
+      return { ...fired, text }
     },
   }
 }
 
-async function atBuild(): Promise<World> {
+async function atBuild(seen?: (packet: Packet) => void): Promise<World> {
   const w = world()
   approve(w.db, w.target)
-  for (let at = 0; at < 2; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  for (let at = 0; at < 2; at += 1) await tick(w.db, w.root, stub(CARRIED, 0, undefined, seen))
   return w
 }
 
@@ -48,12 +52,20 @@ const builderRuns = (w: World): number => runRows(w.db).filter((r) => r.plan ===
 test('D1 a fenceless hand-back is asked once; the audit passes', async () => {
   const w = await atBuild()
   const diffs: string[] = []
-  const fired = (await tick(w.db, w.root, answers(['built', CARRIED], (n) => { if (n === 1) diffs.push(diffOf(w.root, 1)) })))[0]
+  const asked: Packet[] = []
+  const fired = (await tick(w.db, w.root, answers(['built', CARRIED], (n, packet) => {
+    if (n === 0) { built(w.root, 1, 'export const more = 1'); copyFileSync(MOVED, packet.transcript) }
+    if (n === 1) { diffs.push(diffOf(w.root, 1)); asked.push(packet) }
+  })))[0]
   diffs.push(diffOf(w.root, 1))
   expect(fired).toMatchObject({ step: 2, outcome: 'pass' })
   expect(builderRuns(w)).toBe(2)
   expect(get(w.root, 1, 'step-2.handback.md')).toBe(REFENCED)
   expect(diffs[0]).toBe(diffs[1])
+  expect(asked[0]?.tools).toEqual([])
+  expect(asked[0]?.prompt).toContain('- D2 a call with no name is refused')
+  expect(asked[0]?.prompt).toContain('+export const more = 1')
+  expect(asked[0]?.prompt).toMatch(/`npm test`\n\n````\n[^`]*moved to the background/)
   await tick(w.db, w.root, stub(CARRIED), undefined, undefined, watched([], w.root, 1))
   expect(verdictRows(w.db, 1).find((v) => v.rail_id === 'completion-audit')?.outcome).toBe('pass')
 })
@@ -70,8 +82,6 @@ test('D2 a re-ask answer that edits the tree is refused', async () => {
   const fired = (await tick(w.db, w.root, answers(['built', CARRIED], (n) => { if (n === 1) built(w.root, 1, 'export const more = 1') })))[0]
   expect(fired).toMatchObject({ step: 2, outcome: 'refuse', spans: ['step-2.handback.md'] })
 })
-
-const MOVED = join(import.meta.dirname, '../../store/fixtures/unfinished.transcript.jsonl')
 
 /** The builder hands back UNPOINTED from a transcript whose test run was moved to the background. */
 function unfinishedBuild(): Provider {
@@ -293,6 +303,25 @@ test('D1 D3 D4 an identifiers refusal repairs the hand-back alone', async () => 
   expect(plan(w.db, 1).step).toBe(3)
   expect((await tick(w.db, w.root, stub(REPAIRED), undefined, undefined, watched([], w.root, 1)))[0]?.step).toBe(3)
   expect(get(w.root, 1, 'step-3.judged').split('\n')[0]).toBe(before)
+})
+
+test('the hand-back repair sees the cases, diff and test runs', async () => {
+  const { seen } = await sentBack('completion-audit: cannot-be-done: D1, D2', (w) => { copyFileSync(MOVED, lastTranscript(w.db, 1, 2)) })
+  expect(seen).toHaveLength(1)
+  expect(seen[0]?.tools).toEqual([])
+  expect(seen[0]?.prompt).toContain('# Cases\n\n- D1 add')
+  expect(seen[0]?.prompt).toContain('- D2 a call with no name is refused')
+  expect(seen[0]?.prompt).toContain('+export const more = 1')
+  expect(seen[0]?.prompt).toMatch(/# Your test runs\n\n[\s\S]*`npm test`\n\n````\n[^`]*moved to the background/)
+})
+
+test('a language seat keeps Bash in the foreground', async () => {
+  const briefs: Packet[] = []
+  await atBuild((p) => { if (p.seat === 'brief_writer') briefs.push(p) })
+  const { seen } = await sentBack('npm run test exit 1')
+  expect(seen.find((p) => p.tools.includes('Write'))?.env).toEqual(FOREGROUND)
+  expect(briefs).not.toEqual([])
+  expect(briefs.map((p) => p.env)).toEqual(briefs.map(() => undefined))
 })
 
 test.each([IDENTIFIERS, AUDIT])('D2 %s is the hand-back\'s alone', (note) => {

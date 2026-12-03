@@ -170,7 +170,7 @@ VALUES
   ('house_generator', 'card', 'rules/roster/house_generator.yaml', '0aff8f549bffb21dd7e864789dbdeb8d4041b98a0893f9581fd7d99168380880', '2026-10-16'),
   ('kotlin_specialist', 'card', 'rules/roster/kotlin_specialist.yaml', '084a2dd166cb89a4557e6ec71dc9182af3743b723299499f0588d0041a28e25e', '2026-09-17'),
   ('lua_specialist', 'card', 'rules/roster/lua_specialist.yaml', 'd0d28b0c6602c3c49703be5ca80f084835b12305591f31cdf0175b0287153bb0', '2026-09-24'),
-  ('measurer', 'card', 'rules/roster/measurer.yaml', '23288bce7f277a881e67969883ebc420732a3f9063404deae00e409b25f5ea98', '2026-10-20'),
+  ('measurer', 'card', 'rules/roster/measurer.yaml', '80c1f33026518484f7ecec0d733feeacfc37199fccf53132d7e45b4169fc4a9d', '2026-10-20'),
   ('outside_specialist', 'card', 'rules/roster/outside_specialist.yaml', 'dd1d8955289708786b23ae3b9e246e68285a36d10644e7500cbb48fd1684ab19', '2026-09-21'),
   ('php_specialist', 'card', 'rules/roster/php_specialist.yaml', '1a20a776d704a471370aeebd04f72490f31873d5e7ccd4b9b7221f6f4710c7b7', '2026-09-24'),
   ('precedent_writer', 'card', 'rules/roster/precedent_writer.yaml', '8b1558465d1e02b826b6007d328456abf859a8bee419d41c7444b1d669d5a386', '2026-11-01'),
@@ -184,5 +184,5 @@ VALUES
   ('swift_specialist', 'card', 'rules/roster/swift_specialist.yaml', 'e82952d468c6fc4e19ae0a8d1e32a0f6d8867fa635c7d9c0b666dc029d1dc6a3', '2026-09-23'),
   ('text_review', 'card', 'rules/roster/text_review.yaml', '1fdabb7364e8a38ff71a59296d2d893746bc8b2cd3d79c969fc3e13dcb64c611', '2026-09-27'),
   ('typescript_specialist', 'card', 'rules/roster/typescript_specialist.yaml', 'b4498ea9536fa17b585c92ce0d5f019f6fd89a61339c58f930f098a4a6cef58c', '2026-09-17'),
-  ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', 'fd9ae8c49dd96f84a7a5e3ef17eaaed0f7a140d2c1e0987fad83b5a044154f5e', '2026-10-04'),
+  ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', '73a25dc37e7c7542e580bfe41e0d7fe4cf48e548d31767d4a2b1283df99d3013', '2026-10-04'),
   ('writer', 'card', 'rules/roster/writer.yaml', '3296261439073faf44d291efe74b0f2964e936137b65edd64fda7126eb156008', '2026-09-27');

@@ -18,8 +18,8 @@ const root = join(import.meta.dirname, '../../..')
 languageSeat({
   seat: 'web_specialist',
   language: 'web',
-  commands: ['Bash(node --check:*)', 'Bash(git submodule add:*)'],
-  allowed: ['node --check public/app.js'],
+  commands: ['Bash(node --check:*)', 'Bash(node --test:*)', 'Bash(git log:*)', 'Bash(git submodule add:*)'],
+  allowed: ['node --check public/app.js', 'node --test public/app.test.mjs', 'git log --numstat main'],
   listed: 'public/app.js',
   beside: 'public/index.html',
 })
@@ -38,7 +38,7 @@ test('D3 the six checks come before the answer fence', () => {
 
 test('the prompt names the submodule commands and their condition', () => {
   const prompt = seat(root, 'web_specialist').prompt.replace(/\s+/g, ' ')
-  for (const phrase of ['only when the brief lists', '`git submodule add <url> <path>`', '`git submodule update --init <path>`', '`git -C <path> checkout <sha>`',
+  for (const phrase of ['`node --test`', '`git log`', 'only when the brief lists', '`git submodule add <url> <path>`', '`git submodule update --init <path>`', '`git -C <path> checkout <sha>`',
     'the index already holds it as a gitlink']) expect(prompt).toContain(phrase)
 })
 

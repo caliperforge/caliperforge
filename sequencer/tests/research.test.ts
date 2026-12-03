@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Read } from '../../cli/gh.ts'
 import type { Packet, Provider } from '../../providers/kind.ts'
 import { posts } from '../../store/desk.ts'
-import { eventsOf, kindsOf, runRows } from '../../store/events.ts'
+import { eventsOf, kindsOf, runAt, runRows } from '../../store/events.ts'
+import { addRule } from '../../store/index.ts'
 import { get, LANE, set } from '../../store/lanes.ts'
 import { returnToLane } from '../../store/holds.ts'
 import { dropPlan, end, held, planRows, putPlan } from '../../store/plans.ts'
@@ -798,6 +799,26 @@ test('measure D1: a Measure line fires measurer with HEAD', async () => {
   expect(ran(w)).toEqual(['measurer'])
   expect(JSON.parse(maybe(w.root, 1, 'runs.json') ?? '')).toEqual([{ command: RUN, output: 'cold start:\n  41 ms' }])
   expect(existsSync(join(srcDir(w.root, 1), '.cf/measure/suite'))).toBe(false)
+})
+
+test('the measurer is told the tokens left under the ceiling', async () => {
+  home()
+  const w = researching(MEASURE)
+  const head = headed(w)
+  set(w.db, 'plan.token_ceiling', '1000', 'ceo', '2026-12-03')
+  addRule(w.db, { id: 'typescript_specialist', kind: 'card', path: 'rules/roster/typescript_specialist.yaml', content_hash: 'a'.repeat(64), loaded_at: '2026-12-03' })
+  runAt(w.db, 1, 2, 'typescript_specialist', new Date().toISOString())
+  w.db.exec('UPDATE runs SET input_tokens = 300, output_tokens = 100')
+  question(w.root, plan(w.db, 1))
+  const seen: Packet[] = []
+  await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p)))
+  expect(seen[0]?.prompt).toContain('# Ceiling\n\n600')
+  const asked = researching()
+  set(asked.db, 'plan.token_ceiling', '1000', 'ceo', '2026-12-03')
+  const plain: Packet[] = []
+  await gather(asked.db, asked.root, plan(asked.db, 1), mapOf('research').at(1),
+    { name: 'claude-agent-sdk', fire: (p) => { plain.push(p); return seats(FOUND).fire(p) } })
+  expect(plain[0]?.prompt).not.toContain('# Ceiling')
 })
 
 const RIGGED = `${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`

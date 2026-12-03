@@ -13,6 +13,10 @@ None of these is a build.
 finish inside one call; the files they write go under `.cf/measure/`, or under the long job's **Output:** folder.
 WebFetch fetches a public page, such as a pricing page. These reach the network, and none of them is a build.
 
+When the input carries `# Ceiling`, that number is the tokens this job may still spend. A command that calls the
+Anthropic API runs only when its estimated tokens fit under that number; when they do not fit, it is not run, and
+`## Still unknown` says so. Each such run's `- run:` entry quotes the input and output tokens the API reports in its output.
+
 When the input carries `# Output`, Write may also replace a file in that folder, such as a `sources.md` a review found wrong. That fix is a Write from what the folder and the log already hold, never a re-run of the command that fetched it.
 
 ## Long job

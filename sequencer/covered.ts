@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { cites as mentions } from '../cli/cites.ts'
 import { WINDOW, type Read } from '../cli/gh.ts'
 import { registered } from '../runner/rules.ts'
 import { logged } from '../store/events.ts'
@@ -45,7 +46,7 @@ export function covered(db: Db, root: string, plan: PlanRow | null, repo: string
   const counts = { open: open.length, landed: landed.length, names: names.length }
   const draft = { title, text: `${title}\n${body}`,
     spans: plan === null ? [] : cites(refusalRows(db, plan.id).map((r) => r.span ?? '').join('\n')), names: named(`${title}\n${body}`, names) }
-  const hit = landed.find((i) => covers(draft, i, names))
+  const hit = landed.find((i) => linked(draft, i, repo) || spanned(draft, i))
   if (hit !== undefined) return { verdict: 'landed', no: hit.number, url: hit.url, sha: hit.sha, closed: hit.closedAt, ...counts }
   for (const i of open.filter((o) => covers(draft, o, names))) {
     const on = newestOfOrigin(db, i.url)
@@ -108,9 +109,18 @@ function covers(draft: Draft, issue: Issue, names: string[]): boolean {
   const token = tokens(draft.title)[0]
   const paths = draft.text.match(PATH) ?? []
   return (token === undefined ? issue.title === draft.title : issue.title.includes(token))
-    || cites(issue.body).some((c) => draft.spans.some((s) => s.path === c.path && c.from <= s.from && s.to <= c.to))
+    || spanned(draft, issue)
     || named(text, names).some((n) => draft.names.includes(n))
     || (paths.length > 0 && paths.every((p) => text.match(PATH)?.includes(p) === true))
+}
+
+function spanned(draft: Draft, issue: Issue): boolean {
+  return cites(issue.body).some((c) => draft.spans.some((s) => s.path === c.path && c.from <= s.from && s.to <= c.to))
+}
+
+function linked(draft: Draft, issue: Issue, repo: string): boolean {
+  return issue.title === draft.title || mentions(draft.text, repo, issue.number)
+    || new RegExp(`(?<!\\w)#${String(issue.number)}(?!\\d)`).test(draft.text)
 }
 
 /** Backticked words, `name()` calls and identifiers with `_` or an inner capital, so prose that says "director" names no registry line. */

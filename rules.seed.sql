@@ -184,5 +184,5 @@ VALUES
   ('swift_specialist', 'card', 'rules/roster/swift_specialist.yaml', 'e82952d468c6fc4e19ae0a8d1e32a0f6d8867fa635c7d9c0b666dc029d1dc6a3', '2026-09-23'),
   ('text_review', 'card', 'rules/roster/text_review.yaml', '1fdabb7364e8a38ff71a59296d2d893746bc8b2cd3d79c969fc3e13dcb64c611', '2026-09-27'),
   ('typescript_specialist', 'card', 'rules/roster/typescript_specialist.yaml', 'b4498ea9536fa17b585c92ce0d5f019f6fd89a61339c58f930f098a4a6cef58c', '2026-09-17'),
-  ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', 'fd9ae8c49dd96f84a7a5e3ef17eaaed0f7a140d2c1e0987fad83b5a044154f5e', '2026-10-04'),
+  ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', '73a25dc37e7c7542e580bfe41e0d7fe4cf48e548d31767d4a2b1283df99d3013', '2026-10-04'),
   ('writer', 'card', 'rules/roster/writer.yaml', '3296261439073faf44d291efe74b0f2964e936137b65edd64fda7126eb156008', '2026-09-27');

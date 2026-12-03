@@ -74,9 +74,12 @@ function listed(paths: string[], tools = ['Read', 'Bash(git submodule add:*)']):
   return { ...packet(tools), refuse: (path) => paths.includes(path) ? null : { origin_kind: 'ruling', origin_ref: 'seat.write_paths', path } }
 }
 
+function judged(p: Packet, command: string) {
+  return gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: 't', session_id: 's', transcript_path: '', cwd: '/tmp' })
+}
+
 function ran(p: Packet, command: string) {
-  const input = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: 't', session_id: 's', transcript_path: '', cwd: '/tmp' } as const
-  return gate(p, input).hookSpecificOutput
+  return judged(p, command).hookSpecificOutput
 }
 
 test('a submodule add off the files list names the path', () => {
@@ -101,6 +104,26 @@ test('a malformed submodule command keeps the bare refusal', () => {
     expect(ran(p, command)).toMatchObject({ permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
   }
   expect(ran(listed(['.gitmodules', 'site/sky-ui'], ['Read']), ADD)).toMatchObject({ permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(ADD)}` })
+})
+
+const LOG = ['Read', 'Bash(git submodule add:*)', 'Bash(git log:*)']
+
+test('a submodule seat holding git log runs git log', () => {
+  expect(judged(listed([], LOG), 'git log --numstat main')).toEqual({ continue: true })
+})
+
+test('git log that writes, other git, and chains stay refused', () => {
+  for (const command of ['git log --output=x main', 'git log --output x', "git log '--output=x'", 'git status', 'git push origin HEAD',
+    'git -C ../x log', 'git log main | tee out', 'git log; rm x']) {
+    expect(ran(listed([], LOG), command)).toMatchObject({ permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
+  }
+})
+
+test('a submodule seat with no git pattern refuses other git', () => {
+  const p = listed([], ['Read', 'Bash(uv run:*)', 'Bash(uv sync:*)', 'Bash(just:*)', 'Bash(git submodule add:*)'])
+  for (const command of ['git log --numstat main', 'git status', 'git diff']) {
+    expect(ran(p, command)).toMatchObject({ permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
+  }
 })
 
 test('D6 fired sums every model in modelUsage', () => {

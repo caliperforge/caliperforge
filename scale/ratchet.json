@@ -1,0 +1,8 @@
+{
+  "seed.ts": {
+    "lines": 59
+  },
+  "vitest.config.ts": {
+    "lines": 6
+  }
+}

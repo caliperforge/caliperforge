@@ -77,7 +77,7 @@ export function addRule(db: Db, r: RuleRow): void {
 }
 
 export function upsertRule(db: Db, r: RuleRow): void {
-  db.prepare('INSERT OR REPLACE INTO rules (id, kind, path, content_hash, loaded_at) VALUES (?, ?, ?, ?, ?)')
+  db.prepare('INSERT INTO rules (id, kind, path, content_hash, loaded_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, path = excluded.path, content_hash = excluded.content_hash, loaded_at = excluded.loaded_at')
     .run(r.id, r.kind, r.path, r.content_hash, r.loaded_at)
 }
 

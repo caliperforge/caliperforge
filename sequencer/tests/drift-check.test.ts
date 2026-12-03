@@ -155,6 +155,23 @@ test('D1-D4 only a network hold left unresumed 2h is seen', () => {
   expect(states([2, '2026-10-02 11:00:00'])).toMatchObject([{ name: 'offline_hold', state: 'seen' }])
 })
 
+test('measure_output_kept quiet on a step-2 pass within the hour', () => {
+  const kept = REGISTRY.filter((e) => e.name === 'measure_output_kept')
+  const states = (pass: [number, string, string] | null): string[] => {
+    const d = db()
+    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+    logged(d, { plan: 1, kind: 'check', actor: 'tick', outcome: 'refuse', pointer: null, run: null,
+      message: "quote not in the run's output for x" }, '2026-10-02 10:00:00')
+    if (pass !== null) logged(d, { plan: pass[0], kind: 'check', actor: 'tick', outcome: 'pass', message: 'm', pointer: pass[1], run: null }, pass[2])
+    return drift(d, kept, NOW).map((r) => r.state)
+  }
+  expect(states([1, 'step-2', '2026-10-02 10:05:00'])).toEqual([])
+  expect(states(null)).toEqual(['seen'])
+  expect(states([2, 'step-2', '2026-10-02 10:05:00'])).toEqual(['seen'])
+  expect(states([1, 'step-2', '2026-10-02 11:30:00'])).toEqual(['seen'])
+  expect(states([1, 'step-1', '2026-10-02 10:05:00'])).toEqual(['seen'])
+})
+
 test('D3 D4 a repeat ci.unrun on one sha is seen', () => {
   const d = db()
   const unrun = REGISTRY.filter((e) => e.name === 'fork_unrun')

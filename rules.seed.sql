@@ -34,7 +34,7 @@ VALUES
   ('rules/registry/112-seat_tools_names_row.yaml', 'card', 'rules/registry/112-seat_tools_names_row.yaml', 'de4eecf36bc995a094ed6a64755abc5df1e56a4c26fcd66e354670e991c57342', '2026-11-29'),
   ('rules/registry/113-director_no_refile.yaml', 'card', 'rules/registry/113-director_no_refile.yaml', '635586fbd511b1d8244cca6fc1a3920d11bddc370c747e272720f023f7a44ea8', '2026-11-29'),
   ('rules/registry/114-limits_written.yaml', 'card', 'rules/registry/114-limits_written.yaml', '13bcfa1d621a57e939dd733f30194f40bb6432bdf2495e97a9a6bada69fb9c38', '2026-11-30'),
-  ('rules/registry/115-measure_output_kept.yaml', 'card', 'rules/registry/115-measure_output_kept.yaml', '4eee6b0c979b9373e44c90cede2f19ec8bb4cb6182b115ba2fb10082bd0eb775', '2026-11-29'),
+  ('rules/registry/115-measure_output_kept.yaml', 'card', 'rules/registry/115-measure_output_kept.yaml', '8ca5363670c5791b8b745398a01c6fa9c21ed74bb37ffc5d4ae5e00321e46103', '2026-11-29'),
   ('rules/registry/116-heavy_slot.yaml', 'card', 'rules/registry/116-heavy_slot.yaml', 'c2107c5f2d143bd67d640d66af5e71839555f2d085de8db76a7b4377fe8b586f', '2026-11-29'),
   ('rules/registry/117-stale_cover.yaml', 'card', 'rules/registry/117-stale_cover.yaml', '428182e70a8abbc4c07172b6c74db8261768765c1db02468a1c72362a07d769c', '2026-11-30'),
   ('rules/registry/118-files_row_prose.yaml', 'card', 'rules/registry/118-files_row_prose.yaml', 'e28257764035f86963c55535e8abd0dff9cd57fa75df936bbc5bdb370435e61d', '2026-11-30'),

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { manifest } from '../checks/manifest.ts'
 import { bare } from '../providers/kind.ts'
 import type { Run } from '../store/events.ts'
-import { upsertRule, type Db } from '../store/index.ts'
+import { rules as stored, upsertRule, type Db } from '../store/index.ts'
 
 const Roster = z.object({
   seats: z.array(z.string()).min(1),
@@ -77,8 +77,11 @@ export function registered(root: string): string[] {
 
 export function load(db: Db, root: string): Rule[] {
   const rows = rules(root)
+  const held = new Map(stored(db).map((r) => [r.id, r.content_hash]))
+  const changed = rows.filter((r) => held.get(r.id) !== r.content_hash)
+  if (changed.length === 0) return rows
   const at = new Date().toISOString()
-  for (const rule of rows) upsertRule(db, { ...rule, loaded_at: at })
+  db.transaction(() => { for (const rule of changed) upsertRule(db, { ...rule, loaded_at: at }) })()
   return rows
 }
 

@@ -50,7 +50,7 @@ VALUES
   ('rules/registry/122-disk_floor.yaml', 'card', 'rules/registry/122-disk_floor.yaml', 'b10caa66106b1e26b2749e29aad5e9637a1c0d49159930aba5ce991a5b2091f3', '2026-12-01'),
   ('rules/registry/123-research_pr_path_moved.yaml', 'card', 'rules/registry/123-research_pr_path_moved.yaml', '5674d38983ca79c4d0810a3250680f53a13f6a91b075d4668ae87aa240da011a', '2026-12-01'),
   ('rules/registry/124-scratch_prune.yaml', 'card', 'rules/registry/124-scratch_prune.yaml', '6b1a7d17f6b38e54374df2b9e99358da81407103e5028a2b326249e61bef00d4', '2026-12-01'),
-  ('rules/registry/13-growth_lead.yaml', 'card', 'rules/registry/13-growth_lead.yaml', '0de44f6971bc999188f2c0d50c130dca65f8f41424052d544a1f29b57b849b58', '2026-10-04'),
+  ('rules/registry/13-growth_lead.yaml', 'card', 'rules/registry/13-growth_lead.yaml', '10f2bc921dfca48c19d8785b4d9e22589f4cff4106898c02dcd82334146a84bd', '2026-10-04'),
   ('rules/registry/14-web_specialist.yaml', 'card', 'rules/registry/14-web_specialist.yaml', '01d3bd111786bd34680cee256a90965a461f897db7dc8ec99a7041ea63aab779', '2026-10-04'),
   ('rules/registry/16-go_specialist.yaml', 'card', 'rules/registry/16-go_specialist.yaml', '32fc8ef01b468557067bf1257f3891070111dac4e54ccb421cb40ac68a8c47e0', '2026-10-04'),
   ('rules/registry/17-php_specialist.yaml', 'card', 'rules/registry/17-php_specialist.yaml', '210a675d79bf824f5297286fcd926021b2c6e9686bb00532c8c6fc9aa238f49e', '2026-10-04'),

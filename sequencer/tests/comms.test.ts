@@ -26,6 +26,8 @@ const NAMES = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'ca
 const refusal = (w: World, blip: number, at = new Date().toISOString().replace('T', ' ').slice(0, 19)): number =>
   refusalAt(w.db, 1, blip, at)
 
+const bytes = (w: World): string => String(Buffer.byteLength(get(w.root, 1, 'packet.json')))
+
 const local = (w: World): string => new Date(Date.now() + zone(w.db) * 60000).toISOString().slice(0, 10)
 
 const comms = (): World => {
@@ -231,7 +233,7 @@ test('D5 D7: gather keys an untitled plan to the local day', () => {
   const today = refusal(w, 0)
   refusal(w, 1)
   refusal(w, 0, '2000-01-01 00:00:00')
-  expect(gather(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass', note: '0 landed, 1 refused' })
+  expect(gather(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass', note: `0 landed, 1 refused, ${bytes(w)} bytes` })
   const packet = JSON.parse(get(w.root, 1, 'packet.json')) as { day: string; learned: unknown[]; landed: unknown[]; refusals: unknown[] }
   expect(packet).toMatchObject({ day: local(w), learned: [], landed: [], refusals: [{ id: today, plan: 1, step: 0, title: null }] })
 })
@@ -278,10 +280,15 @@ test('growth gather packs the 7 local days ending its date', () => {
       ('plan', 2, '${d}', 'gates', 'approved', '${inside}'), ('plan', 3, '${d}', 'gates', 'approved', '${before}')`)
   const kept = refusal(w, 0, '2026-11-10 18:00:00')
   refusal(w, 0, before)
-  expect(gather(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass', note: '1 landed, 1 refused' })
+  expect(gather(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass', note: `1 landed, 1 refused, ${bytes(w)} bytes` })
   expect(JSON.parse(get(w.root, 1, 'packet.json'))).toMatchObject({
     from: '2026-11-06', to: '2026-11-12', landed: [{ plan: 2 }], refusals: [{ id: kept }],
   })
+  const newest = Array.from({ length: 60 }, () => refusal(w, 0, '2026-11-10 18:00:00')).at(-1) ?? 0
+  gather(w.db, w.root, plan(w.db, 1))
+  const cites = (id: number): ReturnType<typeof facts> => judged(w, 'One job was refused.', [{ claim: 'one job', ref: `refusal:${String(id)}` }])
+  expect(cites(kept)).toMatchObject({ outcome: 'refuse', spans: [`fence.json:refusal:${String(kept)}`] })
+  expect(cites(newest)).toMatchObject({ outcome: 'pass', spans: [] })
 })
 
 test('D2: desk writes the post in proof and its day\'s learnings', () => {

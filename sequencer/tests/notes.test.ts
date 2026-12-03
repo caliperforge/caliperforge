@@ -65,6 +65,15 @@ test('D3 notes rolled back after failed checks write no checks row', () => {
   expect(rows(db, 2)).toBe(1)
 })
 
+test('notes on our own repo run the tests the diff reaches', () => {
+  const { db, root } = world()
+  internalPlan(db, root, 2)
+  lay(root, 2, { 'package.json': '{"scripts":{"test":"vitest run"}}', 'docs/notes.md': 'teh notes\n' })
+  const seen: string[] = []
+  landed(db, root, plan(db, 2), at(4), [NOTE], (args) => { seen.push(args.join(' ')); return { ok: true, output: '' } })
+  expect(seen).toEqual(['exec -- vitest related --run docs/notes.md package.json'])
+})
+
 test('D3 a checks pass on another diff is not re-stamped', () => {
   const { db, root } = ruby('b'.repeat(64))
   expect(rows(db, 1)).toBe(1)

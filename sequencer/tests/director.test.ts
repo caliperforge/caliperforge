@@ -22,7 +22,7 @@ import { held as holding, take } from '../../store/leases.ts'
 import { busy } from '../../store/now.ts'
 import { addPart } from '../../store/parts.ts'
 import { allPlans, held, needsCeo, pipeNamed, pipeOf, planById, planRows, putPlan, requeue, retry } from '../../store/plans.ts'
-import { alike, clear, fingerprint, overBudget, refusalAt } from '../../store/refusals.ts'
+import { alike, clear, clearedOf, fingerprint, overBudget, refusalAt, refused } from '../../store/refusals.ts'
 import { runTokens } from '../../store/runs.ts'
 import { gather, question } from '../../templates/research.ts'
 import { split } from '../brief.ts'
@@ -597,8 +597,25 @@ async function rewound() {
   }
 }
 
+async function unbuiltStop() {
+  for (const [at, step] of [['1', 1], ['step 3', 2]] as const) {
+    const { db, home } = seeded('1')
+    db.exec("DELETE FROM runs; UPDATE plans SET template = 'research', step = 2 WHERE id = 7")
+    for (let i = 0; i < 6; i++) refused(db, { plan: 7, step: 2, fingerprint: fingerprint(2, [String(i)]), diff: null, own: true })
+    held(db, 7, 'coo', 'the plan has had 6 refusals')
+    put(home, 7, 'refusal.md', 'step 2 check refused by check\n')
+    await run(db, home, (REPLY.rule ?? '').replace('resume at: step 2', `resume at: ${at}`))
+    expect(clearedOf(db, 7).every((c) => c === 1)).toBe(true)
+    expect(plan7(db)).toMatchObject({ step, held_by: null })
+    expect(row(db).state).not.toBe('blocked_on_ceo')
+    if (step === 1) expect(eventsOf(db, 7, 'return').at(-1)).toMatchObject({ actor: 'director', message: 'step 2 → 1' })
+    expect(refused(db, { plan: 7, step: 2, fingerprint: fingerprint(2, ['6']), diff: null, own: true })).toBe('again')
+  }
+}
+
 describe('rule', () => {
   test('a rule goes in issue.md when built, in ask.md when not', landed)
+  test('an unbuilt rule clears refusals and resumes below its step', unbuiltStop)
   test('a rule carries its fields into issue.md', carries)
   test('a rule or waive with no instruction or resume at is fenced', LONG, unfielded)
   test('a rule on a Greptile stop accepts its open ids', accepts)

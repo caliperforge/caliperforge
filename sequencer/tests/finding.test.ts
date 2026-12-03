@@ -120,7 +120,7 @@ test.each([
   const { db, home } = seeded()
   const s: Seen = { filed: [], amended: [] }
   await answer(db, home, stub([], 'defect', POWERED), now,
-    wired(s, [], [{ number: 2027, title: 'powered() applies the 8-agent floor', body: '', url: OPEN, ...closed }]))
+    wired(s, [], [{ number: 2027, title: '`powered()` applies the 8-agent floor to lean generators', body: '', url: OPEN, ...closed }]))
   expect(s.filed).toEqual([])
   expect(findings(db)).toMatchObject([{ outcome: 'covered', ref, closed_at: now.toISOString() }])
   expect(compared(db)).toMatchObject([{ outcome: 'pass', message: expect.stringMatching(new RegExp(`: ${said}$`)) as string }])

@@ -1,3 +1,4 @@
+import { carried } from '../rails/completion-audit/index.ts'
 import { eventsOf, logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { LANE } from '../store/lanes.ts'
@@ -28,8 +29,16 @@ function asked(text: string): boolean {
   return unasked(text).length === 0 && (out === undefined ? measured(text) : work(out) !== null)
 }
 
+function unbuildable(root: string, id: number): boolean {
+  const rows = carried(maybe(root, id, 'step-2.handback.md') ?? '')
+  const cases = typeof rows === 'string' ? [] : [...rows.values()].filter((row) => /^D\d+$/.test(row.id))
+  return cases.some((row) => row.status === 'cannot-be-done')
+    && cases.every((row) => row.status === 'cannot-be-done' || (row.status === 'done' && (row.pointer ?? '').split(':')[0]?.trim() === '.gitignore'))
+}
+
 export function unresearchable(db: Db, root: string, plan: PlanRow, ask = maybe(root, plan.id, 'ask.md') ?? ''): string | null {
   if ((plan.template !== 'pr_path' && plan.template !== 'research') || !internal(plan) || plan.target_id !== null) return 'it is not a pr_path or research job of ours'
+  if (unbuildable(root, plan.id)) return null
   if (builderRan(db, plan.id) && diffOf(root, plan.id).trim() !== '') return 'its builder already changed files'
   const clone = rig(ask, plan)
   const unbuilt = clone === null ? UNBUILT : `${UNBUILT} in ${clone}`

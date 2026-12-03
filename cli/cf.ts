@@ -34,6 +34,7 @@ import { registerPaydesk } from './paydesk.ts'
 import { registerRefile } from './refile.ts'
 import { registerResearch } from './research.ts'
 import { registerPrecedents } from './cf-precedents.ts'
+import { registerProbe } from './probe.ts'
 import { registerRestore } from './restore.ts'
 import { registerSite } from './site.ts'
 import { desk, fileIssue, gh } from './gh.ts'
@@ -73,6 +74,7 @@ registerExport(cf, cli)
 registerBench(cf, cli)
 registerResearch(cf, cli)
 registerPrecedents(cf, cli)
+registerProbe(cf, cli)
 
 cf.command('health').action(() => {
   out(health(db(), root, new Date().toISOString().slice(0, 10)))

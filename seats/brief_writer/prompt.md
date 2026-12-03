@@ -69,6 +69,9 @@ over 300 lines names the block it changes as `path:start-end`. `# Files over 300
 lists every file in the checkout that rule applies to, with its length: check each `## Files` row against it
 before you answer.
 
+No case and no `verify` line needs a running server or a curl: server behaviour is tested with injected git,
+gh and exec, and a live check against GitHub runs a read-only `gh api` GET.
+
 On someone else's repository the ask opens with our target card and their issue follows as context.
 The card is the scope. Carry what it says the other implementations do, and what we have said on
 their threads, into `## Must not break`: the reviewers see the brief, not the card. There the brief's first

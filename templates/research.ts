@@ -20,7 +20,7 @@ import { posts, proofed } from '../store/desk.ts'
 import type { Db } from '../store/index.ts'
 import { get as setting, observed, wall } from '../store/lanes.ts'
 import { originRef, type PlanRow } from '../store/plans.ts'
-import { refusalRows } from '../store/refusals.ts'
+import { budget, refusalRows } from '../store/refusals.ts'
 import { transcripts } from '../store/runs.ts'
 import { byRun, outputs, pending } from '../store/transcript.ts'
 import { labelled, measured as ownMeasure, said, unasked } from './asked.ts'
@@ -190,6 +190,8 @@ function output(ask: string): { out?: string } | { why: string } {
 const BEFORE = '\n\n# Before you hand in\n\nWrite the answer and its closing fence to `.cf/draft.md`, run `cf research check .cf/draft.md`, fix what it names, '
   + 'and hand in that draft only once it prints `pass`.'
 
+const ceiling = (left: { spent: number; ceiling: number } | null): string => left === null ? '' : `\n\n# Ceiling\n\n${String(left.ceiling - left.spent)}`
+
 export async function gather(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider, read: Read = gh): Promise<Outcome> {
   const asked = question(root, plan)
   if (asked.outcome === 'refuse') return asked
@@ -218,7 +220,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const input = `# Ask\n\n${askOf(root, plan)}\n\n# question.json\n\n${get(root, plan.id, 'question.json')}${
     maybe(root, plan.id, 'refusal.md')?.replace(/^/, '\n\n# Refused — fix what this names\n\n') ?? ''}${last === null ? '' : `${ruling(root, plan)}\n\n# Your last answer — repair what the ask and the refusal name, keep the rest\n\n${
     last}\n\n# Its sources, [source:n] counting from 1\n\n${get(root, plan.id, 'sources.json')}`}${runs === null ? '' : `\n\n# HEAD\n\n${headSha(clone ?? srcDir(root, plan.id))}`}${
-    out === undefined ? '' : `\n\n# Output\n\n${out}`}${job ?? ''}${runs === null ? BEFORE : ''}`
+    out === undefined ? '' : `\n\n# Output\n\n${out}`}${job ?? ''}${runs === 'measurer' ? ceiling(budget(db, plan.id)) : ''}${runs === null ? BEFORE : ''}`
   const fires: Provider = runs === null ? { ...provider, fire: (packet) => provider.fire({ ...packet, idle: Number.POSITIVE_INFINITY }) } : provider
   const draft = join(srcDir(root, plan.id), '.cf/draft.md')
   rmSync(draft, { force: true })

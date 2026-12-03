@@ -79,6 +79,12 @@ test('D3: the prompt answers needs_build for network or writes', () => {
   for (const part of ['modal', 'aws', 'WebFetch', 'page']) expect(needs).not.toContain(part)
 })
 
+test('the prompt runs the Anthropic API only within # Ceiling', () => {
+  const ceiling = seat(root, 'measurer').prompt.split('\n\n').find((p) => p.includes('`# Ceiling`')) ?? ''
+  for (const part of ['Anthropic API', 'runs only when its estimated tokens fit under that number', 'it is not run',
+    'quotes the input and output tokens the API reports']) expect(ceiling).toContain(part)
+})
+
 test('the prompt names a Run command for a job past one call', () => {
   const prompt = seat(root, 'measurer').prompt
   for (const part of ['## Long job', '600 s', '**Run:**', '**Output:**', '`job.log`', '`# Long job`', '`cf bench medusa <checkout> --suite <dir> --workers <n>`',

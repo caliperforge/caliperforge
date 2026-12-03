@@ -48,7 +48,7 @@ function judged(command: string) {
 
 test('the gate admits a granted command and nothing beside it', () => {
   for (const command of [POSTHEAD, SUITE]) expect(judged(command)).toEqual({ continue: true })
-  for (const command of ['node tools/other.mjs', `${POSTHEAD} && rm -rf blog`, 'node --test tests/a.test.mjs']) {
+  for (const command of ['node tools/other.mjs', `${POSTHEAD} && rm -rf blog`, 'node tests/a.test.mjs']) {
     expect(judged(command).hookSpecificOutput).toMatchObject({ permissionDecision: 'deny',
       permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
   }

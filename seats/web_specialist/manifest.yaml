@@ -8,6 +8,8 @@ tools:
   - Glob
   - Grep
   - Bash(node --check:*)
+  - Bash(node --test:*)
+  - Bash(git log:*)
   - Bash(git submodule add:*)
 write_paths:
   - brief:files

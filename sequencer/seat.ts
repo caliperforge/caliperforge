@@ -21,7 +21,7 @@ import { observed, wall } from '../store/lanes.ts'
 import { briefed, builderRan, internal, type PlanRow } from '../store/plans.ts'
 import { botBody, judgedTree } from '../store/ready.ts'
 import { lastTranscript } from '../store/runs.ts'
-import { byRun, opened, pending, searched, unfinished } from '../store/transcript.ts'
+import { byRun, opened, outputs, pending, searched, unfinished } from '../store/transcript.ts'
 import { languageOfSeat, type Step } from '../templates/pr-path.ts'
 import { parse } from '../rails/diff.ts'
 import { claimed, estimate, formats, human, pointed, references, retitled, section, shape, split, TEMPLATE, wide, WIDE, type Part } from './brief.ts'
@@ -98,9 +98,9 @@ function marked(db: Db, root: string, plan: number): void {
 async function fenced(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider, text: string): Promise<string | Outcome> {
   if (step.step !== 2 || (FENCE.test(text) && audit(text, []).outcome === 'pass')) return text
   const before = diffOf(root, plan.id)
-  const ids = doneIds(get(root, plan.id, 'issue.md')).join(', ')
-  const ask = `# Your hand-back\n\n${text}\n\nWrite only the closing \`---\` fence, with a \`done:\` row for each of ${ids}. Edit no file.`
-  const again = await ran(db, root, plan, step, provider, ask, kernelPlan(plan))
+  const runs = outputs(lastTranscript(db, plan.id, 2)).map((r) => `\`${r.command}\`\n\n\`\`\`\`\n${r.output.split('\n').slice(-40).join('\n')}\n\`\`\`\``)
+  const ask = `# Your hand-back\n\n${text}\n\n# Cases\n\n${section(get(root, plan.id, 'issue.md'), '## Cases').trim()}\n\n# Your diff\n\n\`\`\`\`diff\n${inlined(before)}\n\`\`\`\`\n\n# Your test runs\n\n${runs.length === 0 ? 'none' : runs.join('\n\n')}\n\nWrite only the closing \`---\` fence, with a \`done:\` row for each of ${doneIds(get(root, plan.id, 'issue.md')).join(', ')}. Edit no file. Run no command.`
+  const again = await ran(db, root, plan, step, provider, ask, kernelPlan(plan), false)
   if (again.ended !== 'completed') return exited(step, again)
   if (diffOf(root, plan.id) !== before) {
     return { outcome: 'refuse', spans: ['step-2.handback.md'], note: `${step.runs}: the fence re-ask edited the tree` }

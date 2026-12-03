@@ -32,16 +32,39 @@ function searched(served: Node[][], open: object[] = [], more = false) {
   return { read, reads }
 }
 
-const cover = (read: Read) => {
+const cover = (read: Read, title = TITLE, body = 'body') => {
   const { db, root } = world()
-  return covered(db, root, null, SELF, TITLE, 'body', now, read)
+  return covered(db, root, null, SELF, title, body, now, read)
 }
 
 test('a landed match on the third page of closed issues is landed', () => {
-  const { read, reads } = searched(pages(issue(250, 'powered() keeps the floor', '4cb0e875')))
+  const { read, reads } = searched(pages(issue(250, TITLE, '4cb0e875')))
   expect(cover(read)).toMatchObject({ verdict: 'landed', no: 250, url: url(250), sha: '4cb0e875', closed: '2026-11-10T08:00:00Z',
     open: 0, landed: 3 })
   expect(reads.map((r) => r.find((a) => a.startsWith('after=')))).toEqual([undefined, 'after=c1', 'after=c2'])
+})
+
+test('a draft naming a closed ticket lands, a longer number not', () => {
+  const { read } = searched([[issue(250, 'powered() keeps the floor', '4cb0e875')]])
+  expect(cover(read, TITLE, 'follows #250')).toMatchObject({ verdict: 'landed', no: 250, sha: '4cb0e875' })
+  expect(cover(read, TITLE, `follows ${url(250)}`)).toMatchObject({ verdict: 'landed', no: 250 })
+  expect(cover(read, TITLE, 'follows #2500')).toMatchObject({ verdict: 'filed', landed: 1 })
+})
+
+test('a shared code token covers when open but does not land', () => {
+  const open = [{ number: 7, title: 'powered() keeps the floor', body: '', url: url(7) }]
+  const { read } = searched([[issue(9, 'powered() keeps the floor', '4cb0e875')]], open)
+  expect(cover(read)).toMatchObject({ verdict: 'open', no: 7, landed: 1 })
+})
+
+test('a closed ticket sharing only words is not landed', () => {
+  const closed = { ...issue(2223, 'Review findings reach the inbox, not as public GitHub comments', undefined, 'COMPLETED'),
+    body: 'A finding on an outside PR goes to the operator inbox; nothing is posted to the PR thread.' }
+  const { read } = searched([[closed]])
+  expect(cover(read, 'GitHub reads in plan add stop at the first 100 closed issues',
+    'A closed ticket past the first page is never compared, so a landed fix is filed again.')).toMatchObject({ verdict: 'filed', landed: 1 })
+  expect(cover(read, 'GitHub rate limits on intake crash the tick instead of waiting',
+    'Seen while filing #2264: a 403 from the search API ends the tick.')).toMatchObject({ verdict: 'filed', landed: 1 })
 })
 
 test('250 closed issues with no match leave the draft filed', () => {

@@ -1001,18 +1001,19 @@ function installed(config: string, ...files: string[]): unknown {
 
 test('a standalone medusa.json is the scored one but for workers', () => {
   const { root, db } = scoring()
-  writeFileSync(join(srcDir(root, 1), 'medusa.json'), JSON.stringify({ fuzzing: { timeout: 0, workers: 10, shrinkLimit: 5000,
-    corpusDirectory: 'test/fizz/fizz_data/corpus_medusa' }, slither: { useSlither: true } }))
+  const config = { fuzzing: { timeout: 0, workers: 10, shrinkLimit: 5000, corpusDirectory: 'test/fizz/fizz_data/corpus_medusa' }, slither: { useSlither: true } }
+  writeFileSync(join(srcDir(root, 1), 'medusa.json'), JSON.stringify(config))
   expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
   const suite = JSON.parse(readFileSync(join(planDir(root, 1), 'fuzz-bench/suites/fizz/euler-earn-m01/medusa.json'), 'utf8')) as { fuzzing: object }
   expect(suite).toEqual({ fuzzing: { timeout: 7200, workers: 8, testLimit: 0, shrinkLimit: 500, corpusDirectory: 'fizz_data/corpus_medusa' }, slither: { useSlither: false } })
   const bin = mkdtempSync(join(tmpdir(), 'cf-forge-'))
   writeFileSync(join(bin, 'forge'), '#!/bin/sh\nmkdir -p out/build-info\n', { mode: 0o755 })
   vi.stubEnv('PATH', `${bin}:${process.env.PATH ?? ''}`)
-  const [out, ignored] = [join(root, 'measure.json'), { ...suite, compilation: { platformConfig: { args: ['--foundry-ignore-compile'] } } }]
-  expect(medusaFile(db, srcDir(root, 1), 'test/fizz', 6, out)).toEqual({ clamped: [], compile: expect.any(Number) as number })
+  writeFileSync(join(srcDir(root, 1), 'medusa.json'), JSON.stringify({ ...config, compilation: { platformConfig: { target: '.' } } }))
+  const [out, ignored] = [join(srcDir(root, 1), 'test/fizz/medusa.json'), { ...suite, compilation: { platformConfig: { target: '../..', args: ['--foundry-ignore-compile'] } } }]
+  expect(medusaFile(db, srcDir(root, 1), 'test/fizz', 6)).toEqual({ path: out, clamped: [], compile: expect.any(Number) as number })
   expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual({ ...ignored, fuzzing: { ...suite.fuzzing, workers: 6 } })
-  expect(medusaFile(db, srcDir(root, 1), 'test/fizz', 10, out)).toEqual({ clamped: [], compile: 0 })
+  expect(medusaFile(db, srcDir(root, 1), 'test/fizz', 10)).toEqual({ path: out, clamped: [], compile: 0 })
   expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual({ ...ignored, fuzzing: { ...suite.fuzzing, workers: 10 } })
 })
 

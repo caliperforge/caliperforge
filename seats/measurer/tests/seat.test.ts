@@ -81,10 +81,11 @@ test('D3: the prompt answers needs_build for network or writes', () => {
 
 test('the prompt names a Run command for a job past one call', () => {
   const prompt = seat(root, 'measurer').prompt
-  for (const part of ['## Long job', '600 s', '**Run:**', '**Output:**', '`job.log`', '`# Long job`', '`cf bench medusa <checkout> --suite <dir> --workers <n> --out <path>`',
-    '`compile_s`', '`fuzz_s`', 'after `compile_s:`']) {
+  for (const part of ['## Long job', '600 s', '**Run:**', '**Output:**', '`job.log`', '`# Long job`', '`cf bench medusa <checkout> --suite <dir> --workers <n>`',
+    '`<checkout>/<dir>/medusa.json`', 'with nothing filtering its output, and stops when it exits non-zero', '`compile_s`', '`fuzz_s`', 'after `compile_s:`']) {
     expect(prompt).toContain(part)
   }
+  expect(prompt).not.toContain('--out <path>')
 })
 
 test('D7: the digests hold and measurer is a card row', () => {

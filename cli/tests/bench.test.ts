@@ -338,16 +338,15 @@ test('refuzz D3 the plan waits for 22:00 Guatemala time', () => {
 
 test('cf bench medusa refuses bad workers or no medusa.json', () => {
   const src = root()
-  const out = join(src, 'out.json')
   const d = fresh(schema)
   for (const [workers, why] of [[0, 'not 0'], [2.5, 'not 2.5'], [Number('four'), 'not NaN']] as const) {
-    expect(() => medusaFile(d, src, 'test/fizz', workers, out)).toThrow(`--workers takes a positive whole number, ${why}`)
+    expect(() => medusaFile(d, src, 'test/fizz', workers)).toThrow(`--workers takes a positive whole number, ${why}`)
   }
-  expect(() => medusaFile(d, src, 'test/fizz', 2, out)).toThrow(`no medusa.json in ${src} or ${join(src, 'test/fizz')}`)
+  expect(() => medusaFile(d, src, 'test/fizz', 2)).toThrow(`no medusa.json in ${src} or ${join(src, 'test/fizz')}`)
   writeFileSync(join(src, 'medusa.json'), '{')
-  expect(() => medusaFile(d, src, 'test/fizz', 2, out)).toThrow('JSON')
+  expect(() => medusaFile(d, src, 'test/fizz', 2)).toThrow('JSON')
   expect(ofKind(d, 'swallowed')).toMatchObject([{ plan: null, kind: 'swallowed', actor: 'score' }])
-  expect(existsSync(out)).toBe(false)
+  expect(existsSync(join(src, 'test/fizz/medusa.json'))).toBe(false)
 })
 
 afterEach(() => { vi.unstubAllEnvs() })
@@ -361,31 +360,55 @@ function forged(script: string): string {
     mkdirSync(dirname(join(src, file)), { recursive: true })
     writeFileSync(join(src, file), '{}')
   }
+  writeFileSync(join(src, 'test/fizz/medusa.json'), '{"compilation":{"platformConfig":{"target":"../.."}}}')
   return src
 }
+
+const REUSED = { compilation: { platformConfig: { target: '../..', args: ['--foundry-ignore-compile'] } } }
 
 test('cf bench medusa builds src and the suite once per change', () => {
   const src = forged('mkdir -p out/build-info')
   const d = fresh(schema)
   const builds = (): string[] => readFileSync(join(src, 'forge.log'), 'utf8').trimEnd().split('\n')
-  const [one, two] = [join(src, 'one.json'), join(src, 'two.json')]
-  for (const out of [one, two]) medusaFile(d, src, 'test/fizz', 2, out)
+  const suite = join(src, 'test/fizz/medusa.json')
+  const written = (): unknown => JSON.parse(readFileSync(suite, 'utf8'))
+  expect(medusaFile(d, src, 'test/fizz', 2).path).toBe(suite)
+  expect(written()).toMatchObject(REUSED)
+  medusaFile(d, src, 'test/fizz', 2)
   expect(builds()).toEqual(['build --build-info --force src test/fizz'])
-  for (const out of [one, two]) expect(JSON.parse(readFileSync(out, 'utf8'))).toMatchObject({ compilation: { platformConfig: { args: ['--foundry-ignore-compile'] } } })
+  expect(written()).toMatchObject(REUSED)
   writeFileSync(join(src, 'lib/x.sol'), 'contract X {}')
-  expect(medusaFile(d, src, 'test/fizz', 2, one)).toEqual({ clamped: [], compile: 0 })
+  expect(medusaFile(d, src, 'test/fizz', 2)).toEqual({ path: suite, clamped: [], compile: 0 })
   expect(builds()).toHaveLength(1)
+  expect(written()).toMatchObject(REUSED)
   writeFileSync(join(src, 'src/V.sol'), 'contract V {}')
-  medusaFile(d, src, 'test/fizz', 2, one)
+  medusaFile(d, src, 'test/fizz', 2)
   expect(builds()).toHaveLength(2)
+  expect(written()).toMatchObject(REUSED)
 })
 
 test('cf bench medusa throws on a failed forge, writes nothing', () => {
   const src = forged('exit 1')
-  const out = join(src, 'out.json')
-  expect(() => medusaFile(fresh(schema), src, 'test/fizz', 2, out)).toThrow('forge build --build-info --force src test/fizz exited 1')
-  expect(existsSync(out)).toBe(false)
+  const suite = join(src, 'test/fizz/medusa.json')
+  const was = readFileSync(suite, 'utf8')
+  expect(() => medusaFile(fresh(schema), src, 'test/fizz', 2)).toThrow('forge build --build-info --force src test/fizz exited 1')
+  expect(readFileSync(suite, 'utf8')).toBe(was)
   expect(existsSync(join(src, 'cache/fizz-medusa-build.json'))).toBe(false)
+})
+
+test('cf bench medusa refuses a target outside the checkout', () => {
+  const src = forged('mkdir -p out/build-info')
+  const suite = join(src, 'test/fizz/medusa.json')
+  const d = fresh(schema)
+  for (const config of ['{"compilation":{"platformConfig":{"target":"."}}}', '{}']) {
+    writeFileSync(suite, config)
+    expect(() => medusaFile(d, src, 'test/fizz', 2)).toThrow(`compile target . in ${join(src, 'test/fizz')} resolves to ${join(src, 'test/fizz')}, not ${src}`)
+    expect(readFileSync(suite, 'utf8')).toBe(config)
+  }
+  expect(existsSync(join(src, 'forge.log'))).toBe(false)
+  writeFileSync(join(src, 'medusa.json'), '{"compilation":{"platformConfig":{"target":"."}}}')
+  medusaFile(d, src, 'test/fizz', 2)
+  expect(JSON.parse(readFileSync(suite, 'utf8'))).toMatchObject(REUSED)
 })
 
 const RUN = { step: 1, seat: 'fizz_generator', rule_hash: 'a'.repeat(64), provider: 'claude-agent-sdk', model: 'opus', effort: 'high',

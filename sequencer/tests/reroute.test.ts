@@ -78,6 +78,39 @@ test('a plain send-back on an ask off fuzz-rig is refused', () => {
   expect(rerouted(db, home, planById(db, 7), ANSWER)).toBe(false)
 })
 
+const row = (id: string, status: string, pointer = ''): string => `  - id: ${id}\n    status: ${status}\n${pointer === '' ? '' : `    pointer: ${pointer}\n`}`
+const handback = (home: string, ...rows: string[]): void => void put(home, 7, 'step-2.handback.md', `---\ndone:\n${rows.join('')}---\n`)
+const CANNOT = [row('D1', 'cannot-be-done'), row('D2', 'cannot-be-done')]
+
+test('a send-back handed back all cannot-be-done moves', () => {
+  const { db, home } = built()
+  sentBack(db, UNBUILT)
+  handback(home, ...CANNOT)
+  expect(unresearchable(db, home, planById(db, 7))).toBeNull()
+  expect(rerouted(db, home, planById(db, 7), ANSWER)).toBe(true)
+  expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research', step: 0 })
+})
+
+test('a diff of only a done .gitignore row moves', () => {
+  const { db, home } = built()
+  sentBack(db, UNBUILT)
+  writeFileSync(join(srcDir(home, 7), 'a.ts'), 'export const a = 1\n')
+  handback(home, row('D1', 'cannot-be-done'), row('D2', 'done', '.gitignore:1'))
+  expect(unresearchable(db, home, planById(db, 7))).toBeNull()
+  expect(rerouted(db, home, planById(db, 7), ANSWER)).toBe(true)
+  expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research', step: 0 })
+})
+
+test('a send-back with a done source row is refused', () => {
+  const { db, home } = built()
+  sentBack(db, UNBUILT)
+  handback(home, row('D1', 'cannot-be-done'), row('D2', 'done', 'src/a.ts:1'))
+  const before = planById(db, 7)
+  expect(rerouted(db, home, before, ANSWER)).toBe(false)
+  expect(planById(db, 7)).toEqual(before)
+  expect(unresearchable(db, home, before)).toBe('the measurer sent it back for a build')
+})
+
 test('a build with a diff is not moved to research', () => {
   const { db, home } = built()
   writeFileSync(join(srcDir(home, 7), 'a.ts'), 'export const a = 1\n')
@@ -116,6 +149,7 @@ test('a machine-lane hand-run brief with no Measure stays held', () => {
 
 test('a research-lane plan with a target stays held', () => {
   const { db, home } = laned('research', LINES)
+  handback(home, ...CANNOT)
   const plan = { ...planById(db, 7), target_id: 1 }
   expect(unresearchable(db, home, plan)).toBe('it is not a pr_path or research job of ours')
   expect(byHand(db, home, plan, 'brief_writer', HAND_RUN)).toMatchObject(HELD)

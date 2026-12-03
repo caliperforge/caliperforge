@@ -13,10 +13,9 @@ export interface Event {
 }
 
 export function logged(db: Db, e: Event, at: string | null = null): number {
-  const row = db.prepare(`INSERT INTO events (plan, kind, actor, outcome, message, pointer, run, at)
+  return db.transaction(() => Number(db.prepare(`INSERT INTO events (plan, kind, actor, outcome, message, pointer, run, at)
     VALUES (?, ?, ?, ?, ?, ?, ?, coalesce(?, CURRENT_TIMESTAMP))`)
-    .run(e.plan, e.kind, e.actor, e.outcome, e.message, e.pointer, e.run, at)
-  return Number(row.lastInsertRowid)
+    .run(e.plan, e.kind, e.actor, e.outcome, e.message, e.pointer, e.run, at).lastInsertRowid))()
 }
 
 export function pointers(db: Db, kind: string): (string | null)[] {

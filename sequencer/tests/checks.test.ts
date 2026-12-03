@@ -704,7 +704,7 @@ test('D1 excluded keeps each line once across a missing newline', () => {
   writeFileSync(join(src, '.git', 'info', 'exclude'), '# local')
   excluded(src)
   excluded(src)
-  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('# local\n.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n')
+  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('# local\n.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n.cf/\n')
 })
 
 test('excluded un-ignores each listed lockfile once, after BUILT', () => {
@@ -712,14 +712,14 @@ test('excluded un-ignores each listed lockfile once, after BUILT', () => {
   mkdirSync(join(src, '.git', 'info'), { recursive: true })
   excluded(src, [], ['python/uv.lock', 'foundry.lock'])
   excluded(src, [], ['python/uv.lock', 'foundry.lock'])
-  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n!/python/uv.lock\n!/foundry.lock\n')
+  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n.cf/\n!/python/uv.lock\n!/foundry.lock\n')
 })
 
 test('excluded writes no line for a listed non-lockfile', () => {
   const src = tree({})
   mkdirSync(join(src, '.git', 'info'), { recursive: true })
   excluded(src, [], ['src/a.py', 'node_modules/x/index.js'])
-  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n')
+  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n.cf/\n')
 })
 
 test('a workflow checkout path is excluded once before gates run', () => {

@@ -217,7 +217,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const seat = runs === null ? step : { ...step, seat: runs, runs }
   if (out !== undefined) mkdirSync(out, { recursive: true })
   const last = maybe(root, plan.id, 'answer.md')
-  const input =`# Ask\n\n${askOf(root, plan)}\n\n# question.json\n\n${get(root, plan.id, 'question.json')}${
+  const input = `# Ask\n\n${askOf(root, plan)}\n\n# question.json\n\n${get(root, plan.id, 'question.json')}${
     maybe(root, plan.id, 'refusal.md')?.replace(/^/, '\n\n# Refused — fix what this names\n\n') ?? ''}${last === null ? '' : `${ruling(root, plan)}\n\n# Your last answer — repair what the ask and the refusal name, keep the rest\n\n${
     last}\n\n# Its sources, [source:n] counting from 1\n\n${get(root, plan.id, 'sources.json')}`}${runs === null ? '' : `\n\n# HEAD\n\n${headSha(clone ?? srcDir(root, plan.id))}`}${
     out === undefined ? '' : `\n\n# Output\n\n${out}`}${job ?? ''}${runs === 'measurer' ? ceiling(budget(db, plan.id)) : ''}${runs === null ? BEFORE : ''}`

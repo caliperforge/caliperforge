@@ -14,7 +14,8 @@ test('D7: the manifest runs uv and writes only .cf/measure', () => {
   expect(seat(root, 'measurer').manifest).toEqual({
     seat: 'measurer', model: 'claude-opus-5-5', effort: 'medium',
     tools: ['Read', 'Grep', 'Glob', 'WebFetch', 'Write', 'Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(modal run:*)',
-      'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)'],
+      'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)',
+      'Bash(gh api:*)', 'Bash(gh workflow run:*)'],
     write_paths: ['.cf/measure'],
   })
 })
@@ -25,10 +26,13 @@ test('the gate admits modal and only unsigned aws s3 reads', () => {
   const call = (tool_name: string, tool_input: object) => gate(p, { hook_event_name: 'PreToolUse', tool_name, tool_input } as never)
   const ran = (command: string) => call('Bash', { command })
   for (const command of ['modal run scrolllab/modal_app.py --train a=b', 'aws s3 ls s3://vesuvius-challenge-open-data/ --no-sign-request',
-    'aws s3 cp s3://b/k .cf/measure/k --no-sign-request']) expect(ran(command)).toEqual({ continue: true })
+    'aws s3 cp s3://b/k .cf/measure/k --no-sign-request', 'gh workflow run scale.yml --repo caliperforge/caliperforge --ref main',
+    'gh api repos/caliperforge/caliperforge/actions/runs/1/jobs']) expect(ran(command)).toEqual({ continue: true })
   expect(call('WebFetch', { url: 'https://modal.com/pricing', prompt: 'prices' })).toEqual({ continue: true })
   for (const command of ['aws s3 ls s3://b/', 'aws iam list-users', 'aws s3 rm s3://b/k --no-sign-request',
-    'aws s3 ls s3://b/ --no-sign-request && aws s3 rm s3://b/k', 'aws s3 ls s3://b/ --no-sign-request-x']) {
+    'aws s3 ls s3://b/ --no-sign-request && aws s3 rm s3://b/k', 'aws s3 ls s3://b/ --no-sign-request-x',
+    'gh workflow run scale.yml --repo acme/x --ref main', 'gh workflow run scale.yml --repo caliperforge/caliperforge --ref dev',
+    'gh api -X POST repos/o/r/issues', 'gh run rerun 1']) {
     expect(ran(command)).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('ruling:seat.tools') as string } })
   }
 })
@@ -75,7 +79,13 @@ test('D3: the prompt answers needs_build for network or writes', () => {
   for (const part of ['## Needs a build', 'outcome: needs_build', 'network', 'outside `.cf/measure/`', '`# Output`', 'never a re-run',
     '`node src/cli.ts install`', '`git submodule update --init --recursive`', '`git worktree add <path> <sha>`']) expect(prompt).toContain(part)
   const needs = prompt.slice(prompt.indexOf('## Needs a build'), prompt.indexOf('## Closing fence'))
-  for (const part of ['network', 'the install, the submodule init', '`~/cf_work/measure/<plan>/`, do not count']) expect(needs).toContain(part)
+  for (const part of ['network', 'the install, the submodule init', '`~/cf_work/measure/<plan>/`, do not count', 'reason:', 'without `reason:` is refused']) {
+    expect(needs).toContain(part)
+  }
+  const dispatch = prompt.slice(prompt.indexOf('## Dispatch'), prompt.indexOf('## Long job'))
+  for (const part of ['`gh workflow run <workflow> --repo caliperforge/<repo> --ref main`', 'GET only',
+    '`gh api \'repos/caliperforge/<repo>/actions/runs?event=workflow_dispatch&branch=main\'`', '`gh api repos/caliperforge/<repo>/actions/runs/<id>/jobs`',
+    '`gh api repos/caliperforge/<repo>/actions/jobs/<id>/logs`', '`status` is `completed`', 'Neither command is a build']) expect(dispatch).toContain(part)
   for (const part of ['modal', 'aws', 'WebFetch', 'page']) expect(needs).not.toContain(part)
 })
 

@@ -328,7 +328,8 @@ function apply(db: Db, root: string, plan: PlanRow, m: Move, wire: Wire, now: Da
       const to = rule(db, root, plan, 'director', written(m))
       if (to === null) return false
       opened(db, root, plan.id)
-      rewait(db, root, plan.id, now, () => { if (to === 'ask.md') unhold(db, root, plan.id, 'director'); else afresh(root, plan.id, (owned(root, plan, m.answer ?? '') ? !edits(root, plan, m.answer ?? '') : accepted(root, plan, m.answer ?? '') || excusing(root, plan, m.answer ?? '')) ? returnToLane(db, plan.id, 'director') : db.transaction(() => { clear(db, plan.id); return retry(db, plan, resumeAt(m)) })()) })
+      const at = resumeAt(m)
+      rewait(db, root, plan.id, now, () => { if (to === 'ask.md') { clear(db, plan.id); unhold(db, root, plan.id, 'director', at !== undefined && at < plan.step ? at : undefined) } else afresh(root, plan.id, (owned(root, plan, m.answer ?? '') ? !edits(root, plan, m.answer ?? '') : accepted(root, plan, m.answer ?? '') || excusing(root, plan, m.answer ?? '')) ? returnToLane(db, plan.id, 'director') : db.transaction(() => { clear(db, plan.id); return retry(db, plan, resumeAt(m)) })()) })
       return true
     }
     case 'waive':

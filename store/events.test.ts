@@ -1,13 +1,13 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { fresh } from '../checks/sqlite.ts'
 import type { Fired } from '../providers/kind.ts'
 import { planRow } from '../runner/index.ts'
 import { load, seat } from '../runner/rules.ts'
-import { logged, lookedSince, ofKind, repriced, runAt, runLogged, sentRound, type Event, type Run } from './events.ts'
-import type { Db } from './index.ts'
+import { allEvents, logged, lookedSince, newestEvent, ofKind, repriced, runAt, runLogged, sentRound, type Event, type Run } from './events.ts'
+import { migrate, open, type Db } from './index.ts'
 import { refused } from './refusals.ts'
 
 const root = join(import.meta.dirname, '..')
@@ -235,6 +235,42 @@ test('events take escalate, needs_coo and start, refuse others', () => {
   log('start')
   expect(ofKind(db, 'director').map((e) => e.outcome)).toEqual(['escalate', 'needs_coo', 'start'])
   expect(() => log('maybe' as Event['outcome'])).toThrow(/CHECK constraint failed/)
+})
+
+const busy = (): { db: Db; holder: Db } => {
+  const path = join(mkdtempSync(join(tmpdir(), 'cf-busy-')), 'cf.db')
+  const db = open(path)
+  migrate(db, join(root, 'schema'))
+  db.pragma('busy_timeout = 50')
+  const holder = open(path)
+  holder.exec('BEGIN IMMEDIATE')
+  return { db, holder }
+}
+
+const retry: Event = { plan: null, kind: 'retry', actor: 'ceo', outcome: 'pass', message: 'retry', pointer: null, run: null }
+
+test('a busy event write retries and commits once released', () => {
+  const { db, holder } = busy()
+  const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => { holder.exec('COMMIT'); return true })
+  try {
+    expect(logged(db, retry)).toBe(newestEvent(db))
+    expect(allEvents(db).map((e) => e.message)).toEqual(['retry'])
+    expect(write.mock.calls).toEqual([[expect.stringMatching(/^cf: store busy at store\/events\.ts:\d+ plan none, retry 1 in 100 ms\n$/)]])
+  } finally {
+    write.mockRestore()
+  }
+})
+
+test('an event write on a lock never released throws', () => {
+  const { db } = busy()
+  const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+  try {
+    expect(() => logged(db, retry)).toThrow(/database is locked/)
+    expect(write).toHaveBeenCalledTimes(4)
+    expect(allEvents(db)).toEqual([])
+  } finally {
+    write.mockRestore()
+  }
 })
 
 test('lookedSince: a director event on the plan after at', () => {

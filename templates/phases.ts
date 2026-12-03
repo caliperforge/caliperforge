@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import type { CostWall, Fired, Provider, Range } from '../providers/kind.ts'
+import { type CostWall, type Fired, FOREGROUND, type Provider, type Range } from '../providers/kind.ts'
 import { packet, real } from '../runner/index.ts'
 import type { Seat } from '../runner/rules.ts'
 import type { Outcome } from '../sequencer/kind.ts'
@@ -35,10 +35,6 @@ export const START: Sum = { tokens: 0, seconds: 0, usd: 0, machine: 0, runs: [],
 
 const SETUP = 60
 
-const TIMEOUTS = { BASH_DEFAULT_TIMEOUT_MS: '1800000', BASH_MAX_TIMEOUT_MS: '1800000' }
-
-const FOREGROUND = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' }
-
 const ATTEMPTS = '/tmp/x-ray-attempts.md'
 
 const TEMPLATES = 'phases/handoff/templates.md'
@@ -56,7 +52,7 @@ export function firing({ db, root, plan, step, provider, name, dir, tmp, granted
     const built = packet(manifest, prompt, '', issue, dir,
       pending(planDir(root, plan.id), `step-${String(step.step)}${phase === undefined ? '' : `-${phase}`}`), false, [...manifest.write_paths, tmp])
     const fired = await provider.fire({ ...built, refuse: (path) => real(resolve(dir, path)) === real(ATTEMPTS) ? null : built.refuse(path), wall: ceiling - sum.tokens,
-      cost_wall: { ...walls, usd: walls.usd - gross }, env: { ...TIMEOUTS, ...FOREGROUND, TMPDIR: tmp }, reads: [...granted, real(ATTEMPTS)], offline: true, ...(map !== undefined ? { map: { ranges: map, slice: map } } : name === 'fizz_lean_generator' ? { ranged: true } : {}), ...(['fizz_generator', 'fizz_lean_generator'].includes(name) ? { idle: SETUP } : {}) })
+      cost_wall: { ...walls, usd: walls.usd - gross }, env: { ...FOREGROUND, TMPDIR: tmp }, reads: [...granted, real(ATTEMPTS)], offline: true, ...(map !== undefined ? { map: { ranges: map, slice: map } } : name === 'fizz_lean_generator' ? { ranged: true } : {}), ...(['fizz_generator', 'fizz_lean_generator'].includes(name) ? { idle: SETUP } : {}) })
     const run = runLogged(db, { plan: plan.id, step: step.step, seat: name, rule_hash: hash, provider: provider.name, model: manifest.model,
       effort: manifest.effort, exit: fired.exit, fired, staffed: name, phase })
     for (const command of fired.offline ?? []) logged(db, { plan: plan.id, kind: 'run.offline', actor: name, outcome: 'refuse', message: command, pointer: null, run })

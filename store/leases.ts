@@ -1,4 +1,5 @@
 import type { Db } from './index.ts'
+import { skipped } from './skipped.ts'
 
 export interface Lease {
   plan: number
@@ -44,7 +45,7 @@ export const BEAT = 60_000
 
 
 export async function holding<T>(db: Db, plan: number, work: () => Promise<T>): Promise<T> {
-  const timer = setInterval(() => { beat(db, plan) }, BEAT)
+  const timer = setInterval(() => { skipped(() => { beat(db, plan) }, plan, BEAT / 1000) }, BEAT)
   try {
     return await work()
   } finally {

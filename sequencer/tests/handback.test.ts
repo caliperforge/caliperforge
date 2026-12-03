@@ -20,18 +20,21 @@ import { approve, built, CARRIED, plan, stub, watched, world, type World } from 
 const UNPOINTED = 'built\n\n---\ndone:\n  - id: D1\n    status: done\n    pointer:\n---\n'
 const REFENCED = `built\n\n${CARRIED.slice(CARRIED.indexOf('---\n'))}`
 
-/** The builder answers its n-th fire, a hand-back repair included, with `texts[n]`, running `edit(n)` first; every other seat answers as `stub` does. */
-function answers(texts: string[], edit: (n: number) => void = () => undefined): Provider {
+const MOVED = join(import.meta.dirname, '../../store/fixtures/unfinished.transcript.jsonl')
+
+/** The builder answers its n-th fire, a hand-back repair or fence re-ask included, with `texts[n]`, running `edit(n, packet)` after the stub's fire; every other seat answers as `stub` does. */
+function answers(texts: string[], edit: (n: number, packet: Packet) => void = () => undefined): Provider {
   const inner = stub(CARRIED)
   let n = 0
   return {
     ...inner,
     fire: async (packet) => {
-      if (!packet.tools.includes('Write') && !packet.prompt.includes('# Hand-back repair')) return inner.fire(packet)
-      edit(n)
+      if (!packet.tools.includes('Write') && !packet.prompt.includes('# Your hand-back')) return inner.fire(packet)
+      const fired = await inner.fire(packet)
+      edit(n, packet)
       const text = texts[n] ?? CARRIED
       n += 1
-      return { ...await inner.fire(packet), text }
+      return { ...fired, text }
     },
   }
 }
@@ -48,12 +51,20 @@ const builderRuns = (w: World): number => runRows(w.db).filter((r) => r.plan ===
 test('D1 a fenceless hand-back is asked once; the audit passes', async () => {
   const w = await atBuild()
   const diffs: string[] = []
-  const fired = (await tick(w.db, w.root, answers(['built', CARRIED], (n) => { if (n === 1) diffs.push(diffOf(w.root, 1)) })))[0]
+  const asked: Packet[] = []
+  const fired = (await tick(w.db, w.root, answers(['built', CARRIED], (n, packet) => {
+    if (n === 0) { built(w.root, 1, 'export const more = 1'); copyFileSync(MOVED, packet.transcript) }
+    if (n === 1) { diffs.push(diffOf(w.root, 1)); asked.push(packet) }
+  })))[0]
   diffs.push(diffOf(w.root, 1))
   expect(fired).toMatchObject({ step: 2, outcome: 'pass' })
   expect(builderRuns(w)).toBe(2)
   expect(get(w.root, 1, 'step-2.handback.md')).toBe(REFENCED)
   expect(diffs[0]).toBe(diffs[1])
+  expect(asked[0]?.tools).toEqual([])
+  expect(asked[0]?.prompt).toContain('- D2 a call with no name is refused')
+  expect(asked[0]?.prompt).toContain('+export const more = 1')
+  expect(asked[0]?.prompt).toMatch(/`npm test`\n\n````\n[^`]*moved to the background/)
   await tick(w.db, w.root, stub(CARRIED), undefined, undefined, watched([], w.root, 1))
   expect(verdictRows(w.db, 1).find((v) => v.rail_id === 'completion-audit')?.outcome).toBe('pass')
 })
@@ -70,8 +81,6 @@ test('D2 a re-ask answer that edits the tree is refused', async () => {
   const fired = (await tick(w.db, w.root, answers(['built', CARRIED], (n) => { if (n === 1) built(w.root, 1, 'export const more = 1') })))[0]
   expect(fired).toMatchObject({ step: 2, outcome: 'refuse', spans: ['step-2.handback.md'] })
 })
-
-const MOVED = join(import.meta.dirname, '../../store/fixtures/unfinished.transcript.jsonl')
 
 /** The builder hands back UNPOINTED from a transcript whose test run was moved to the background. */
 function unfinishedBuild(): Provider {

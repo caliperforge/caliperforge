@@ -1,0 +1,22 @@
+name: scale
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+  push:
+    paths: ['store/**', 'schema/**', 'scale/**', '.github/workflows/scale.yml']
+  pull_request:
+    paths: ['store/**', 'schema/**', 'scale/**', '.github/workflows/scale.yml']
+
+jobs:
+  scale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --config scale/vitest.config.ts

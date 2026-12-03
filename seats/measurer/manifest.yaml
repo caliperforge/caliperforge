@@ -15,5 +15,7 @@ tools:
   - Bash(node src/cli.ts:*)
   - Bash(git worktree add:*)
   - Bash(git submodule update --init:*)
+  - Bash(gh api:*)
+  - Bash(gh workflow run:*)
 write_paths:
   - .cf/measure

@@ -12,8 +12,8 @@ import type { Outcome } from './kind.ts'
 import { headOf } from './push.ts'
 import { mapOf } from './steps.ts'
 import { firstLine } from './unpolled.ts'
-import { abortMerge, behindMain, cloned, commitMerge, conflicted, diffOf, diffSince, fetchMain, get, holds, maybe, merging, mergeMain, narrowing,
-  put, recut, reground, restand, srcDir, theirs, unmerged } from './workspace.ts'
+import { abortMerge, cloned, commitMerge, conflicted, diffOf, diffSince, fetchMain, get, holds, maybe, mergeBase, merging, mergeMain, narrowing,
+  overtaken, put, recut, reground, restand, srcDir, theirs, unmerged } from './workspace.ts'
 
 const ratchet = (path: string): boolean => path === 'ratchet.json' || path.endsWith('/ratchet.json')
 
@@ -32,7 +32,10 @@ export function freshBase(db: Db, root: string, plan: PlanRow): Outcome | null {
   if (conflicted(src)) abortMerge(src)
   restand(root, plan.id)
   const main = fetchMain(src)
-  if (!behindMain(src, main)) return null
+  if (mergeBase(src) === main) {
+    overtaken(root, plan.id, main)
+    return null
+  }
   const paths = takeMain(db, root, plan, src, main, mapOf(plan.template).at(plan.step).step)
   if (paths === null) return null
   recut(root, plan.id)
@@ -117,10 +120,7 @@ export function baseMoved(db: Db, root: string, plan: PlanRow): Outcome | null {
   if (!cloned(src)) return null
   if (conflicted(src)) return toRails(root, plan, 'base:conflict', 'the checkout has unmerged paths from a tick that stopped mid-merge')
   const main = fetchMain(src)
-  if (!behindMain(src, main)) {
-    reground(root, plan.id)
-    return null
-  }
+  if (mergeBase(src) === main) return null
   if (maybe(root, plan.id, 'base.merged') !== null) return toRails(root, plan, 'base:stale', 'main moved again')
   if (takeMain(db, root, plan, src, main, mapOf(plan.template).at(plan.step).step) !== null) return toRails(root, plan, 'base:conflict', 'the branch conflicts with main')
   put(root, plan.id, 'base.merged', `${main}\n`)

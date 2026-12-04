@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { join } from 'node:path'
 import { z } from 'zod'
 import { scoredSuite } from '../cli/bench.ts'
 import { gh, type Read } from '../cli/gh.ts'
@@ -24,6 +24,7 @@ import { transcripts } from '../store/runs.ts'
 import { byRun, outputs, pending } from '../store/transcript.ts'
 import { labelled, measured as ownMeasure, said, unasked } from './asked.ts'
 import { copied, scratched } from './copied.ts'
+import { folderOf, work } from './folder.ts'
 import { DEFAULT_BUILDER, type Step } from './pr-path.ts'
 import { rig, rigged } from './rig.ts'
 import { planted } from './rooted.ts'
@@ -31,7 +32,7 @@ import { ruling } from './ruling.ts'
 import { unbuilt } from './unbuilt.ts'
 import { verified, type Ran } from './verified.ts'
 
-export { unasked }
+export { unasked, work }
 
 export const FENCE = /(?:^|\n)(?:```\w*\n)?---[ \t]*\n(sources:[\s\S]*?)\n---[ \t]*(?:\n```[ \t]*)?\s*$/
 
@@ -173,18 +174,11 @@ function suited(db: Db, root: string, plan: PlanRow): Outcome | null {
   }
 }
 
-/** `named` made absolute when it is a folder strictly under ~/cf_work/. */
-export function work(named: string): string | null {
-  const out = resolve(named.startsWith('~/') ? join(homedir(), named.slice(2)) : named)
-  const rel = relative(join(homedir(), 'cf_work'), out)
-  return rel === '' || rel.startsWith('..') || isAbsolute(rel) ? null : out
-}
-
 /** The ask's `**Output:**` folder made absolute, or why it is refused. */
-function output(ask: string): { out?: string } | { why: string } {
+function output(ask: string, id: number): { out?: string } | { why: string } {
   const named = labelled(ask, OUTPUT)
   if (named === undefined) return {}
-  const out = work(named)
+  const out = folderOf(named, id)
   return out === null ? { why: `${OUTPUT} ${named} is not a folder under ~/cf_work/` } : { out }
 }
 
@@ -204,7 +198,7 @@ export async function gather(db: Db, root: string, plan: PlanRow, step: Step, pr
 
 async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider, read: Read, measured = false, fetch = false): Promise<Outcome> {
   const ask = askOf(root, plan)
-  const folder = output(ask)
+  const folder = output(ask, plan.id)
   if ('why' in folder) return { outcome: 'refuse', spans: ['ask.md'], note: folder.why }
   const { out } = folder
   const job = exited(db, root, plan)
@@ -245,7 +239,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
 export async function answered(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider): Promise<Outcome> {
   loadReviews(db, root)
   const answer = get(root, plan.id, 'answer.md')
-  const folder = output(askOf(root, plan))
+  const folder = output(askOf(root, plan), plan.id)
   if ('why' in folder) return { outcome: 'refuse', spans: ['ask.md'], note: folder.why }
   const { out } = folder
   const input = { repo: srcDir(root, plan.id), issue: get(root, plan.id, 'question.json'),

@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { digestOf } from '../store/approvals.ts'
 import { alive } from '../store/leases.ts'
+import { waits, type Waited } from '../store/readings.ts'
 
 /** The host's one heavy slot, the folder `~/cf_work/bin/heavy` takes with `mkdir`. */
 const lock = (): string => join(homedir(), 'cf_v2/.cf/heavy.lock')
@@ -26,7 +28,11 @@ export function holder(): { pid: number; label: string; since: string } | null {
   return { pid: Number(pid), label: field('label'), since: field('since') }
 }
 
-export function take(label: string, pid = process.pid, now = new Date()): boolean {
+export function take(label: string, pid = process.pid, now = new Date(), waited?: Waited): boolean {
+  return waits(join(homedir(), 'cf_v2/.cf/heavy.waits', digestOf(label)), claimed(label, pid, now), now, waited)
+}
+
+function claimed(label: string, pid: number, now: Date): boolean {
   if (holder() !== null) return false
   mkdirSync(dirname(lock()), { recursive: true })
   try {

@@ -18,6 +18,7 @@ import { verdictRows } from '../../store/verdict.ts'
 import { based, checks, excluded, finish, gated, mode, network, npm, own, type Ran, type Run } from '../checks.ts'
 import { ruled, ruledTest } from '../cited.ts'
 import { ciFeatures, formatLine, type Outside } from '../gates.ts'
+import { take } from '../heavy.ts'
 import { tick } from '../index.ts'
 import { capped, faulted, narrow, offline } from '../rails.ts'
 import { recipes } from '../recipes.ts'
@@ -1808,6 +1809,22 @@ test('a heavy check waits for the heavy slot, a light one does not', async () =>
     expect(waited).toHaveLength(1)
     expect(waited[0]?.[1]).toBeGreaterThanOrEqual(1.5)
     expect(existsSync(lock)).toBe(false)
+  } finally {
+    holder.kill()
+  }
+})
+
+test('a heavy check hears its own wait, not another caller\'s', async () => {
+  const { bin, began, holder } = await weighing({ cargo: 'exit 0' })
+  try {
+    expect(take(`check: ${join(bin, 'cargo')} build-sbf`, process.pid, new Date(0), () => undefined)).toBe(false)
+    const waited: [string, number][] = []
+    const start = Date.now()
+    npm(['build-sbf'], tmpdir(), join(bin, 'cargo'), undefined, undefined, undefined, (since, seconds) => void waited.push([since, seconds]))
+    const [since, seconds] = waited[0] ?? ['', 0]
+    expect(waited).toHaveLength(1)
+    expect(Date.parse(since)).toBeGreaterThanOrEqual(start)
+    expect(seconds).toBeGreaterThanOrEqual((began + 1500 - Date.parse(since)) / 1000)
   } finally {
     holder.kill()
   }

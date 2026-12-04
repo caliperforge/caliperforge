@@ -326,6 +326,25 @@ test('a queued job records its heavy slot wait once', () => {
   }
 })
 
+test('a wait refused after the tick began records 0 seconds', () => {
+  const dir = home()
+  const w = researching()
+  vi.useFakeTimers({ now: new Date('2026-12-04T10:00:00.000Z'), toFake: ['Date'] })
+  try {
+    take('hand', process.pid)
+    launched(w.db, w.root, plan(w.db, 1), '**Run:** echo 1\n', join(dir, 'job'), mkdtempSync(join(tmpdir(), 'cf-cwd-')))
+    free(process.pid)
+    longJobs(w.db, w.root, new Date(Date.now() - 60_000))
+    expect(eventsOf(w.db, 1, 'long_job').map((e) => e.actor)).toEqual(['queued', 'started'])
+    free((JSON.parse(get(w.root, 1, 'job.json')) as { pid: number }).pid)
+    expect(readingsSince(w.db, 'slot_wait', '')).toEqual([
+      { at: '2026-12-04T10:00:00.000Z', reading: 'slot_wait', cause: 'heavy_slot', value: 0, detail: 'plan 1: echo 1' },
+    ])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('at 60 GB free the job starts', async () => {
   home()
   const w = researching()

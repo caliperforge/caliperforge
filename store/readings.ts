@@ -28,8 +28,8 @@ export function waits(marker: string, taken: boolean, now: Date, waited?: Waited
   }
   if (taken && existsSync(marker)) {
     const since = readFileSync(marker, 'utf8')
-    waited?.(since, (now.getTime() - Date.parse(since)) / 1000)
     rmSync(marker)
+    waited?.(since, Math.max(0, (now.getTime() - Date.parse(since)) / 1000))
   }
   return taken
 }

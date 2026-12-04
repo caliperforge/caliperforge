@@ -316,10 +316,15 @@ function heavy(bin: string, args: string[]): boolean {
 function weighed(bin: string, args: string[], note?: Note, waited?: Waited): boolean {
   if (!heavy(bin, args)) return false
   const command = `${bin} ${args.join(' ')}`
-  for (let first = true; !take(`check: ${command}`, process.pid, new Date(), waited); first = false) {
-    if (first) note?.('waiting for the heavy slot', command)
+  let since: Date | undefined
+  while (!take(`check: ${command}`)) {
+    if (since === undefined) {
+      since = new Date()
+      note?.('waiting for the heavy slot', command)
+    }
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)
   }
+  if (since !== undefined) waited?.(since.toISOString(), (Date.now() - since.getTime()) / 1000)
   return true
 }
 

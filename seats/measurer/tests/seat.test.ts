@@ -14,7 +14,7 @@ test('D7: the manifest runs uv and writes only .cf/measure', () => {
   expect(seat(root, 'measurer').manifest).toEqual({
     seat: 'measurer', model: 'claude-opus-5-5', effort: 'medium',
     tools: ['Read', 'Grep', 'Glob', 'WebFetch', 'Write', 'Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(modal run:*)',
-      'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)',
+      'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)',
       'Bash(gh api:*)', 'Bash(gh workflow run:*)'],
     write_paths: ['.cf/measure'],
   })
@@ -40,9 +40,11 @@ test('the gate admits modal and only unsigned aws s3 reads', () => {
 test('runs fuzz-rig\'s CLI and the cleanup scan, no other node', () => {
   const tools = seat(root, 'measurer').manifest.tools
   for (const command of ['node src/cli.ts run --suite suite --workers 4', 'node tools/cleanup-scan/run.ts',
-    'node tools/cleanup-scan/run.ts . --db .cf/measure/1/cf.db', 'node tools/cleanup-scan/run.ts --plans .cf/measure/1/cf.db']) expect(admitted(tools, command)).toBe(true)
+    'node tools/cleanup-scan/run.ts . --db .cf/measure/1/cf.db', 'node tools/cleanup-scan/run.ts --plans .cf/measure/1/cf.db',
+    'node tools/lasair/run.ts --topics ampel --ids data/truth.json --since 61000 --budget 20 --out .cf/measure/1']) expect(admitted(tools, command)).toBe(true)
   for (const command of ['node scripts/x.ts', 'node src/cli.ts; rm x', 'node', 'node tools/cleanup-scan/run.ts . --db x > .cf/measure/1/out.txt',
-    'node tools/parity/run.ts']) expect(admitted(tools, command)).toBe(false)
+    'node tools/parity/run.ts', 'node tools/lasair/run.ts --budget 20 --out .cf/measure/1 > .cf/measure/1/out.txt',
+    'node tools/lasair/run.ts --budget 20 && curl x']) expect(admitted(tools, command)).toBe(false)
 })
 
 test('a clone folder fence admits only writes inside it', () => {
@@ -74,7 +76,8 @@ test('D7: the prompt opens with its name and closes on a run fence', () => {
 test('D2: the prompt runs forge and medusa', () => {
   const prompt = seat(root, 'measurer').prompt
   for (const part of ['`uv run`', '`forge`', '`medusa`', '`node src/cli.ts`', 'fuzz-rig', '`~/cf_work/measure/<plan>/`', '`node tools/cleanup-scan/run.ts`',
-    '`node tools/cleanup-scan/run.ts . --db <copy>`', '`node tools/cleanup-scan/run.ts --plans <copy>`', '`# cf.db`', '`$TMPDIR`']) expect(prompt).toContain(part)
+    '`node tools/cleanup-scan/run.ts . --db <copy>`', '`node tools/cleanup-scan/run.ts --plans <copy>`', '`# cf.db`', '`$TMPDIR`',
+    '`node tools/lasair/run.ts`', '`LASAIR_LSST_TOKEN`', '`--budget`']) expect(prompt).toContain(part)
 })
 
 test('D3: the prompt answers needs_build for network or writes', () => {

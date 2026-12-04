@@ -796,13 +796,21 @@ test.each([null, '101'])('a harness clone is gone after clippy exits %s, each la
     return code !== null && args[0] === 'clippy' ? { ok: false, code, output: 'error: unused' } : { ok: true, output: '' }
   }
   const outside: Outside = { language: 'python', files: ['harness/keychain/src/main.rs'] }
-  const first = checks(src, OWN, run, [], outside)
+  const first = checks(src, OWN, run, [], outside, outside.files)
   expect(existsSync(join(src, 'keychain'))).toBe(false)
-  expect(checks(src, OWN, run, [], outside)).toEqual(first)
+  expect(checks(src, OWN, run, [], outside, outside.files)).toEqual(first)
   expect(existsSync(join(src, 'keychain'))).toBe(false)
   expect(first?.code ?? null).toBe(code)
   expect(held).toEqual([false, false, false, false, false, false])
   expect(seen.filter((c) => c === 'clone https://github.com/o/k keychain')).toHaveLength(2)
+})
+
+test('a kotlin plan whose listed .rs is untouched runs no cargo', () => {
+  const src = nested({ ...KEYCHAIN, '.git/info/exclude': '', 'kotlin/build.gradle.kts': '', 'kotlin/src/Runner.kt': '' })
+  const bins: string[] = []
+  const run: Run = (...[, , bin]) => { bins.push(bin ?? 'npm'); return { ok: true, output: '' } }
+  expect(checks(src, OWN, run, [], { language: 'kotlin', files: ['kotlin/src/Runner.kt', 'harness/keychain/src/main.rs'] }, ['kotlin/src/Runner.kt'])).toBeNull()
+  expect(bins).toEqual(['gradle'])
 })
 
 test('the caliperforge and atelier profiles run the same commands', () => {

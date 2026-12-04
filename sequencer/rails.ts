@@ -19,11 +19,13 @@ import { filesOf, listed, record as recordFiles } from '../store/files.ts'
 import type { Db } from '../store/index.ts'
 import { digestOf } from '../store/approvals.ts'
 import { ratchetRules } from '../store/lanes.ts'
+import { busy } from '../store/now.ts'
 import { laneOff, type PlanRow } from '../store/plans.ts'
 import { profile, type Profile } from '../store/profile.ts'
+import { slotWait } from '../store/readings.ts'
 import { rebuilt } from '../store/runs.ts'
 import { builder } from '../templates/pr-path.ts'
-import { based, checks, finish, gated, mode, network, noted, own, slot, type Commands, type Failure } from './checks.ts'
+import { based, checks, finish, gated, mode, network, npm, own, slot, type Commands, type Failure, type Run } from './checks.ts'
 import { ciChecks } from './ci.ts'
 import { newest, ruled } from './cited.ts'
 import { outsideLanguage, sushi } from './gates.ts'
@@ -189,6 +191,8 @@ export function offline(failed: Failure): Outcome | null {
 export function narrow(db: Db, plan: PlanRow, ci = false): string[] {
   return ci || rebuilt(db, plan.id) ? filesOf(db, plan.id).map((f) => f.path) : []
 }
+
+const noted = (db: Db, plan: number): Run => (args, cwd, bin, cap) => npm(args, cwd, bin, cap, (doing, detail) => { busy(db, plan, doing, detail) }, undefined, slotWait(db, 'heavy_slot', `plan ${String(plan)}`))
 
 /** The roster and seat files a fill reads are the builder's, so their typo refuses this plan where a throw takes the lap. */
 function unfilled(db: Db, plan: number, src: string): Outcome | null {

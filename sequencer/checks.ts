@@ -3,7 +3,6 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { Db } from '../store/index.ts'
 import type { Lease } from '../store/leases.ts'
-import { busy } from '../store/now.ts'
 import type { Profile } from '../store/profile.ts'
 import { slotWait, waits, type Waited } from '../store/readings.ts'
 import { exitedOutside } from './exited.ts'
@@ -349,8 +348,4 @@ export function slot(db: Db, root: string, plan: number, marker: string, alone: 
   const holder = alone ? lock(root, plan, new Date(), undefined, true) : light ? lock(root, plan, new Date(), 1) : lock(root, plan)
   waits(marker, holder === null, new Date(), slotWait(db, 'check_slot', `plan ${String(plan)}`))
   return holder
-}
-
-export function noted(db: Db, plan: number): Run {
-  return (args, cwd, bin, cap) => npm(args, cwd, bin, cap, (doing, detail) => { busy(db, plan, doing, detail) }, undefined, slotWait(db, 'heavy_slot', `plan ${String(plan)}`))
 }

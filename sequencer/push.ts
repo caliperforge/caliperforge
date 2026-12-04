@@ -41,7 +41,7 @@ import { clean, subjectOf } from './shape.ts'
 import { size } from './size.ts'
 import { prosed } from './tells.ts'
 import { picked, theirs } from './theirs.ts'
-import { dispatchable, fired, started, unrun, UNRUN } from './triggers.ts'
+import { dispatchable, fired, started, unrun, unstarted, UNRUN } from './triggers.ts'
 import { excused } from './excused.ts'
 
 interface Head { dir: string; branch: string; sha: string }
@@ -140,6 +140,7 @@ export function forkCi(db: Db, root: string, plan: PlanRow, repo: string, wire: 
   const early = unfired(db, root, plan, repo, head, on, wire)
   if (early !== null) return early.stop
   const { verdict, board, absent } = owing(root, plan.id, judge(on, { body: '', commits: commits(head.dir), issue_ref: profile(root, repo, plan.id)?.issue_ref }, touched(root, plan.id), wire.runs))
+  if (board.length > 0) started(root, plan.id, unstarted(head.dir, absent), tip, (file) => { wire.dispatch?.(fork, file, ci) })
   put(root, plan.id, BOARD, `${JSON.stringify(board)}\n`)
   const at = `${fork}@${head.sha.slice(0, 12)}`
   const waiting = unfinished(verdict.spans) ?? others(board)

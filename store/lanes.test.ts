@@ -140,6 +140,40 @@ it('a lane:fuzzrig issue elsewhere names fuzz-rig', () => {
   expect(filed.why).toContain(`the fuzzrig lane builds in ${FORK}/fuzz-rig`)
 })
 
+it('the keychaindiff lane builds keychain-diff on its own pipe', () => {
+  expect(LANE.keychaindiff).toEqual({ template: 'pr_path', seat: 'typescript_specialist', home: `${FORK}/keychain-diff`, pipe: 'keychaindiff' })
+  expect(laneOf([{ name: 'lane:keychaindiff' }])).toBe('keychaindiff')
+})
+
+it('the keychaindiff pipe ships on, all day, two wide', () => {
+  expect(pipeNamed(fresh(schema), 'keychaindiff')).toMatchObject({ enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 })
+})
+
+it('plans take keychaindiff and no unlisted lane', () => {
+  const db = fresh(schema)
+  expect(rejects(db, row('keychaindiff', 'keychain-diff'))).toBe(false)
+  expect(planById(db, 1).lane).toBe('keychaindiff')
+  expect(rejects(fresh(schema), row('solana', 'keychain-diff'))).toBe(true)
+})
+
+it('intake lists keychain-diff, its issue queues on keychaindiff', () => {
+  const log: string[] = []
+  intake(fresh(schema), mkdtempSync(join(tmpdir(), 'cf-keychaindiff-')), listing(log))
+  expect(log).toContain(`${FORK}/keychain-diff`)
+  const db = fresh(schema)
+  const filed = add(db, mkdtempSync(join(tmpdir(), 'cf-keychaindiff-')), `${FORK}/keychain-diff#1`, 'ceo', undefined,
+    canned('keychaindiff', 'keychain-diff'))
+  expect(filed).toMatchObject({ state: 'queued', lane: 'keychaindiff', seat: 'typescript_specialist' })
+  expect(planById(db, Number(filed.plan)).pipe_id).toBe(pipeNamed(db, 'keychaindiff')?.id)
+})
+
+it('a lane:keychaindiff issue elsewhere names keychain-diff', () => {
+  const filed = add(fresh(schema), mkdtempSync(join(tmpdir(), 'cf-keychaindiff-')), `${FORK}/fuzz-bench#1`, 'ceo', undefined,
+    canned('keychaindiff', 'fuzz-bench'))
+  expect(filed).toMatchObject({ state: 'refused', origin: { origin_ref: 'plan.lane_home' } })
+  expect(filed.why).toContain(`the keychaindiff lane builds in ${FORK}/keychain-diff`)
+})
+
 it('1486 D1 rubin 6 homes, machine 2, fuzzrig 3, others 1', () => {
   expect(homes('rubin')).toEqual(RUBIN.map((r) => `${FORK}/${r}`))
   expect(homes('machine')).toEqual([LANE.machine.home, `${FORK}/ledger-rig`])

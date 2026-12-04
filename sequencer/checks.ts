@@ -1,13 +1,17 @@
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join } from 'node:path'
+import type { Db } from '../store/index.ts'
+import type { Lease } from '../store/leases.ts'
+import { busy } from '../store/now.ts'
 import type { Profile } from '../store/profile.ts'
-import type { Waited } from '../store/readings.ts'
+import { slotWait, waits, type Waited } from '../store/readings.ts'
 import { exitedOutside } from './exited.ts'
 import { checkouts, gates, type Gate, type Outside, type OutsideLanguage, unclone, waived } from './gates.ts'
 import { free as unweigh, take } from './heavy.ts'
 import { fresh, inherited } from './inherited.ts'
 import type { Outcome } from './kind.ts'
+import { lock } from './lock.ts'
 import { contained, subprojects } from './loose.ts'
 import { malformed } from './malformed.ts'
 import { nodeTests, Package } from './node.ts'
@@ -338,4 +342,15 @@ export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.include
   } finally {
     if (weighs) unweigh(process.pid)
   }
+}
+
+/** Step 3's check slot, as `lock()` answers; `marker` keeps a refused plan's first try until it takes the slot. */
+export function slot(db: Db, root: string, plan: number, marker: string, alone: boolean, light: boolean): Lease | null {
+  const holder = alone ? lock(root, plan, new Date(), undefined, true) : light ? lock(root, plan, new Date(), 1) : lock(root, plan)
+  waits(marker, holder === null, new Date(), slotWait(db, 'check_slot', `plan ${String(plan)}`))
+  return holder
+}
+
+export function noted(db: Db, plan: number): Run {
+  return (args, cwd, bin, cap) => npm(args, cwd, bin, cap, (doing, detail) => { busy(db, plan, doing, detail) }, undefined, slotWait(db, 'heavy_slot', `plan ${String(plan)}`))
 }

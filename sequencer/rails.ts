@@ -19,19 +19,17 @@ import { filesOf, listed, record as recordFiles } from '../store/files.ts'
 import type { Db } from '../store/index.ts'
 import { digestOf } from '../store/approvals.ts'
 import { ratchetRules } from '../store/lanes.ts'
-import { busy } from '../store/now.ts'
 import { laneOff, type PlanRow } from '../store/plans.ts'
 import { profile, type Profile } from '../store/profile.ts'
-import { slotWait, waits } from '../store/readings.ts'
 import { rebuilt } from '../store/runs.ts'
 import { builder } from '../templates/pr-path.ts'
-import { based, checks, finish, gated, mode, network, npm, own, type Commands, type Failure, type Run } from './checks.ts'
+import { based, checks, finish, gated, mode, network, noted, own, slot, type Commands, type Failure } from './checks.ts'
 import { ciChecks } from './ci.ts'
 import { newest, ruled } from './cited.ts'
 import { outsideLanguage, sushi } from './gates.ts'
 import { forkOf } from './home.ts'
 import type { Outcome } from './kind.ts'
-import { lock, unlock } from './lock.ts'
+import { unlock } from './lock.ts'
 import { seat } from '../runner/rules.ts'
 import { broken, renumbered, strays } from './fence.ts'
 import { fenceFor, languageFor } from './route.ts'
@@ -140,8 +138,7 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
   if (local || outside !== null || guide.length > 0) {
     const files = narrow(db, plan, on?.checks === 'ci')
     const alone = maybe(root, plan.id, 'step-3.capped') !== null
-    const holder = alone ? lock(root, plan.id, new Date(), undefined, true) : local && files.length === 0 ? lock(root, plan.id, new Date(), 1) : lock(root, plan.id)
-    waits(join(planDir(root, plan.id), 'step-3.slot'), holder === null, new Date(), slotWait(db, 'check_slot', `plan ${String(plan.id)}`))
+    const holder = slot(db, root, plan.id, join(planDir(root, plan.id), 'step-3.slot'), alone, local && files.length === 0)
     if (holder !== null) return { outcome: 'pass', held: true, spans: ['checks'], note: `checks wait: plan ${String(holder.plan)} is running its tests` }
     try {
       const diff = diffOf(root, plan.id)
@@ -191,10 +188,6 @@ export function offline(failed: Failure): Outcome | null {
  */
 export function narrow(db: Db, plan: PlanRow, ci = false): string[] {
   return ci || rebuilt(db, plan.id) ? filesOf(db, plan.id).map((f) => f.path) : []
-}
-
-function noted(db: Db, plan: number): Run {
-  return (args, cwd, bin, cap) => npm(args, cwd, bin, cap, (doing, detail) => { busy(db, plan, doing, detail) }, undefined, slotWait(db, 'heavy_slot', `plan ${String(plan)}`))
 }
 
 /** The roster and seat files a fill reads are the builder's, so their typo refuses this plan where a throw takes the lap. */

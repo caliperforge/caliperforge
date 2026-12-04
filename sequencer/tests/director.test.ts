@@ -836,6 +836,14 @@ describe('return', () => {
 const WIDEN = '---\nmove: widen\nwhy: the wake pipe is full\n---\n'
 const widths = (db: Db) => ({ cap: cap(db), dial: setting(db, 'lanes.dial'), ceiling: setting(db, 'lanes.ceiling') })
 const widened = (db: Db) => decisions(db, 7).filter((d) => d.verb === 'widen')
+const OFFERED = 'rule, waive, close, file, ask_ceo, ask_coo, return, fix, widen, park, research'
+const LANE_CAP = `${OFFERED.replace('widen, ', '')}\n\nwaits on lane_over_cap: only lanes.dial or the band frees it`
+
+async function widenOn(db: Db, home: string, posted: string[] = []) {
+  const packets: Packet[] = []
+  await cooLite(db, home, row(db), bySeat(packets, WIDEN, WIDEN), now, (t) => void posted.push(t), wire())
+  return { moves: /^# Moves\n\n([\s\S]*?)\n\n# /m.exec(packets[0]?.prompt ?? '')?.[1], fixers: fixing(packets) }
+}
 
 async function widens() {
   const { db, home } = seeded('1')
@@ -860,14 +868,14 @@ async function widens() {
   expect(widened(shadow.db)).toEqual([])
   const lane = seeded('1')
   lane.db.exec("UPDATE plans SET wait_reason = 'lane_over_cap' WHERE id = 7")
-  await run(lane.db, lane.home, WIDEN)
+  expect((await widenOn(lane.db, lane.home)).moves).toBe(LANE_CAP)
   expect(pipeOf(lane.db, 99).max_concurrent).toBe(1)
   expect(widened(lane.db)).toEqual([])
   expect(plan7(lane.db)).toMatchObject({ state: 'blocked_on_ceo', held_by: 'coo' })
   expect(told(lane.db).map((t) => t.message)).toEqual([expect.stringMatching(/^widen did not apply, .*lane_over_cap/)])
   const pipe = seeded('1')
   pipe.db.exec("UPDATE plans SET wait_reason = 'over_cap' WHERE id = 7")
-  await run(pipe.db, pipe.home, WIDEN)
+  expect((await widenOn(pipe.db, pipe.home)).moves).toBe(OFFERED)
   expect(pipeOf(pipe.db, 99).max_concurrent).toBe(2)
   const queued = queuedOverCap()
   await run(queued.db, queued.home, WIDEN)
@@ -878,8 +886,22 @@ async function widens() {
   expect(ofKind(queued.db, 'return')).toEqual([])
 }
 
+async function droppedOnce() {
+  const { db, home } = seeded('1')
+  db.exec("UPDATE plans SET wait_reason = 'lane_over_cap' WHERE id = 7")
+  await run(db, home, WIDEN)
+  db.exec("UPDATE plans SET wait_reason = 'lane_over_cap' WHERE id = 7")
+  const posted: string[] = []
+  expect((await widenOn(db, home, posted)).fixers).toEqual([])
+  expect(told(db).map((t) => t.message)).toEqual([expect.stringMatching(/^widen did not apply, .*lane_over_cap/)])
+  expect(posted).toEqual([])
+  expect(widened(db)).toEqual([])
+  expect(plan7(db)).toMatchObject({ state: 'blocked_on_ceo', held_by: 'coo' })
+}
+
 describe('widen', () => {
   test('a widen grows the pipe by one, up to 8 wide', LONG, widens)
+  test('a lane_over_cap widen dropped twice a day logs once', LONG, droppedOnce)
 })
 
 async function handsOff() {
@@ -2003,7 +2025,7 @@ async function overCapWakes() {
     const fires: string[] = []
     await woke(db, home, wokeStub(ASK_CEO, fires), day, () => undefined)
     expect(fires).toHaveLength(fired)
-    expect(fires.every((f) => f.includes(', waiting on over_cap\n\n# Stop'))).toBe(true)
+    expect(fires.every((f) => f.includes(', waiting on over_cap\n\n# Moves'))).toBe(true)
     expect(wokeTold(db)).toEqual(fired === 0 ? [] : [{ outcome: 'needs_coo', message: 'ask_ceo: refused by the fence, the job waits on a full pipe' }])
   }
 }

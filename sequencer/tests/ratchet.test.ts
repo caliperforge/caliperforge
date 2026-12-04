@@ -3,7 +3,6 @@ import { eventsOf } from '../../store/events.ts'
 import type { Db } from '../../store/index.ts'
 import { openPipes } from '../../store/plans.ts'
 import { tick } from '../index.ts'
-import { lock, unlock } from '../lock.ts'
 import { approve, built, CARRIED, internalPlan, moveMain, ours, plan, stub, watched, world, type World } from './world.ts'
 
 const SLOW = 30000
@@ -30,14 +29,10 @@ async function railed(w: World, id: number, line: string, issue = 34): Promise<A
   return (await tick(w.db, w.root, stub(CARRIED))).find((f) => f.plan === id)
 }
 
-test('D3 in warn mode a job over budget passes, one event', async () => {
+test('D3 warn mode: a job over budget passes, no slot, one event', async () => {
   const w = kernel()
   warning(w.db)
-  lock(w.root, 9)
-  expect(await railed(w, 2, CAUGHT)).toMatchObject({ step: 3, held: true })
-  expect(eventsOf(w.db, 2, 'ratchet')).toEqual([])
-  unlock(w.root, 9)
-  expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 3, outcome: 'pass' })
+  expect(await railed(w, 2, CAUGHT)).toMatchObject({ step: 3, outcome: 'pass' })
   expect(plan(w.db, 2).step).toBe(4)
   expect(eventsOf(w.db, 2, 'ratchet')).toEqual([{ actor: 'ratchet', outcome: 'pass',
     message: 'would refuse: src/hello.ts silent-catch 1 over budget 0: rethrow or record an event with logged()' }])
@@ -47,7 +42,6 @@ test('D4 in refuse mode the same job is refused before the checks', async () => 
   const w = kernel()
   expect(() => w.db.exec(`INSERT INTO settings (key, value, who, origin_kind, origin_ref, set_at)
     VALUES ('ratchet.mode', 'refuse', 'ceo', 'ruling', 'test', '2026-09-26')`)).toThrow()
-  lock(w.root, 9)
   expect(await railed(w, 2, CAUGHT)).toMatchObject({ step: 3, outcome: 'refuse', spans: ['ratchet:src/hello.ts'],
     note: 'ratchet: the job grew a file past its budget' })
 }, SLOW)

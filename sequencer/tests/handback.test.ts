@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import type { Packet, Provider } from '../../providers/kind.ts'
+import { FOREGROUND, type Packet, type Provider } from '../../providers/kind.ts'
 import { seat } from '../../runner/rules.ts'
 import { digestOf } from '../../store/approvals.ts'
 import { newestMode, runRows } from '../../store/events.ts'
@@ -9,6 +9,7 @@ import { holdOf, retried } from '../../store/holds.ts'
 import { back } from '../../store/plans.ts'
 import { refusedOf } from '../../store/record.ts'
 import { refusalsOf } from '../../store/refusals.ts'
+import { lastTranscript } from '../../store/runs.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { at } from '../../templates/pr-path.ts'
 import { tick } from '../index.ts'
@@ -39,10 +40,10 @@ function answers(texts: string[], edit: (n: number, packet: Packet) => void = ()
   }
 }
 
-async function atBuild(): Promise<World> {
+async function atBuild(seen?: (packet: Packet) => void): Promise<World> {
   const w = world()
   approve(w.db, w.target)
-  for (let at = 0; at < 2; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  for (let at = 0; at < 2; at += 1) await tick(w.db, w.root, stub(CARRIED, 0, undefined, seen))
   return w
 }
 
@@ -302,6 +303,25 @@ test('D1 D3 D4 an identifiers refusal repairs the hand-back alone', async () => 
   expect(plan(w.db, 1).step).toBe(3)
   expect((await tick(w.db, w.root, stub(REPAIRED), undefined, undefined, watched([], w.root, 1)))[0]?.step).toBe(3)
   expect(get(w.root, 1, 'step-3.judged').split('\n')[0]).toBe(before)
+})
+
+test('the hand-back repair sees the cases, diff and test runs', async () => {
+  const { seen } = await sentBack('completion-audit: cannot-be-done: D1, D2', (w) => { copyFileSync(MOVED, lastTranscript(w.db, 1, 2)) })
+  expect(seen).toHaveLength(1)
+  expect(seen[0]?.tools).toEqual([])
+  expect(seen[0]?.prompt).toContain('# Cases\n\n- D1 add')
+  expect(seen[0]?.prompt).toContain('- D2 a call with no name is refused')
+  expect(seen[0]?.prompt).toContain('+export const more = 1')
+  expect(seen[0]?.prompt).toMatch(/# Your test runs\n\n[\s\S]*`npm test`\n\n````\n[^`]*moved to the background/)
+})
+
+test('a language seat keeps Bash in the foreground', async () => {
+  const briefs: Packet[] = []
+  await atBuild((p) => { if (p.seat === 'brief_writer') briefs.push(p) })
+  const { seen } = await sentBack('npm run test exit 1')
+  expect(seen.find((p) => p.tools.includes('Write'))?.env).toEqual(FOREGROUND)
+  expect(briefs).not.toEqual([])
+  expect(briefs.map((p) => p.env)).toEqual(briefs.map(() => undefined))
 })
 
 test.each([IDENTIFIERS, AUDIT])('D2 %s is the hand-back\'s alone', (note) => {

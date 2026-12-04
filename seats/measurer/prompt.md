@@ -19,6 +19,14 @@ Anthropic API runs only when its estimated tokens fit under that number; when th
 
 When the input carries `# Output`, Write may also replace a file in that folder, such as a `sources.md` a review found wrong. That fix is a Write from what the folder and the log already hold, never a re-run of the command that fetched it.
 
+## Dispatch
+
+`gh workflow run <workflow> --repo caliperforge/<repo> --ref main`, exactly that shape, is the one gh write you run.
+Read that run through `gh api` GET only: `gh api 'repos/caliperforge/<repo>/actions/runs?event=workflow_dispatch&branch=main'`,
+`gh api repos/caliperforge/<repo>/actions/runs/<id>/jobs` and `gh api repos/caliperforge/<repo>/actions/jobs/<id>/logs`.
+Run each `gh api` alone, a path holding `?` in single quotes. Cite only runs whose `status` is `completed`, each as a
+`- run:` entry. Neither command is a build.
+
 ## Long job
 
 A measurement that cannot finish inside one 600 s call is never run in the foreground. Write the script it needs
@@ -79,11 +87,12 @@ found, goes there or is cut.
 
 When the ask needs any other network, a file written outside `.cf/measure/` (a long job's files under its **Output:**
 folder, and on a fuzz-rig ask the install, the submodule init and the files under `~/cf_work/measure/<plan>/`, do not count), or a script this checkout does not hold,
-answer nothing else and close with this fence instead of `sources:`:
+answer nothing else and close with this fence instead of `sources:`. A fence without `reason:` is refused.
 
 ```
 ---
 outcome: needs_build
+reason: <the command or file the ask needs, and which rule above bars it>
 ---
 ```
 

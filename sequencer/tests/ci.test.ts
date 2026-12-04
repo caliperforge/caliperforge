@@ -4,11 +4,13 @@ import { expect, test } from 'vitest'
 import type { Gh } from '../../rails/ci-green/index.ts'
 import { addSetting } from '../../store/drift.ts'
 import { ofKind, pointers } from '../../store/events.ts'
+import { width } from '../../store/lanes.ts'
 import { current } from '../../store/now.ts'
 import { dropPlan, rewind } from '../../store/plans.ts'
 import { passed } from '../../store/ready.ts'
 import { tick } from '../index.ts'
 import { ciChecks, SHOWS } from '../ci.ts'
+import { picks } from '../next.ts'
 import type { Wire } from '../push.ts'
 import { srcDir } from '../workspace.ts'
 import { CARRIED, internalPlan, ours, plan, runsAfter, runsOn, stub, watched, world, type World } from './world.ts'
@@ -112,6 +114,22 @@ test('2058 D1 a run going at tick 21 waits, then green passes', async () => {
   expect(seen[20]).toHaveProperty('wait')
   expect(seen[28]).toHaveProperty('wait')
   expect(seen[29]).toMatchObject({ failed: null })
+})
+
+test('a job waiting on its run gives its slot to the next', async () => {
+  const w = mine()
+  internalPlan(w.db, w.root, 3, 'let a second plan run', 35)
+  width(w.db, 1, 1)
+  const wire = watched([], w.root, ID, going(w, 2))
+  await toRails(w, wire)
+  await rails(w, wire)
+  expect(plan(w.db, ID).step).toBe(3)
+  const fired = await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(fired.find((f) => f.plan === 3)).toMatchObject({ step: 0 })
+  await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(plan(w.db, ID).step).toBe(4)
+  expect(current(w.db).some((n) => n.plan === ID)).toBe(false)
+  expect(picks(w.db, { ...w.pipe, max_concurrent: 1 }).map((p) => p.id)).toEqual([ID])
 })
 
 test('2058 D2 a run still going at tick 61 falls back', async () => {

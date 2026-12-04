@@ -5,6 +5,7 @@ import { logged, pointers } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { busy } from '../store/now.ts'
 import type { PlanRow } from '../store/plans.ts'
+import { addReading } from '../store/readings.ts'
 import { entries, type Failure } from './checks.ts'
 import { forkOf, homeOf, kernelPlan } from './home.ts'
 import type { Outcome } from './kind.ts'
@@ -57,7 +58,7 @@ export function ciChecks(db: Db, root: string, plan: PlanRow, wire: Wire = WIRE)
     pointer = `${fork}:${head.branch}`
     if (pointers(db, 'gone').includes(pointer)) return { fallback: true }
     wire.send(head.dir, `+${head.branch}`)
-    const { verdict } = judge({ fork, branch: head.branch, sha: head.sha }, { body: '', commits: [] }, [], wire.runs)
+    const { verdict, board } = judge({ fork, branch: head.branch, sha: head.sha }, { body: '', commits: [] }, [], wire.runs)
     const at = `${fork}@${head.sha.slice(0, 12)}`
     const waiting = unfinished(verdict.spans)
     if (waiting !== null) {
@@ -66,6 +67,9 @@ export function ciChecks(db: Db, root: string, plan: PlanRow, wire: Wire = WIRE)
       if (hold === null) return { fallback: true }
       busy(db, plan.id, 'waiting on CI', hold.note)
       return { wait: hold }
+    }
+    for (const r of board) {
+      if (r.seconds !== undefined) addReading(db, { at: new Date().toISOString(), reading: 'ci_github', cause: r.workflow, value: r.seconds, detail: r.url ?? null })
     }
     if (carries(verdict.spans, 'ci.unreadable')) return { fallback: true }
     return { failed: verdict.outcome === 'pass' ? null : failure(srcDir(root, plan.id), fork, verdict.spans, wire.runs), at }

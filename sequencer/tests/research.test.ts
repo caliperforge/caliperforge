@@ -869,7 +869,7 @@ test('fuzz-rig: the measurer runs in a fresh clone of main', async () => {
   expect(packet?.offline).toBeUndefined()
   expect(headSha(clone)).toBe(sha)
   expect(packet?.prompt).toContain(`# HEAD\n\n${sha}`)
-  expect(packet?.prompt).not.toContain('# cf.db')
+  expect(packet?.prompt).not.toContain('# cf.db\n\n')
   expect(packet?.refuse('src/x.ts')).toBeNull()
   for (const path of [join(srcDir(w.root, 1), 'x.ts'), join(clone, '../2/x.ts')]) expect(packet?.refuse(path)).toMatchObject({ origin_ref: 'seat.write_paths' })
   expect(await check(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass' })

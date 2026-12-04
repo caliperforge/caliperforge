@@ -21,6 +21,7 @@ import { tick } from '../index.ts'
 import { capped, faulted, narrow, offline } from '../rails.ts'
 import { recipes } from '../recipes.ts'
 import { streak } from '../refusal.ts'
+import { waiveRail } from '../waived.ts'
 import { get, put, srcDir } from '../workspace.ts'
 import { ATELIER, BROKEN, git, GREEN, GREETED, NAPPING, ORPHANED, pkg, RED, TIMEOUT } from './bases.ts'
 import { approve, built as edited, CARRIED, internalPlan, moveMain, ours, plan, stub, watched, world, type World } from './world.ts'
@@ -118,6 +119,29 @@ test('a red lint goes back to step 2 with its output, no reviewer', async () => 
     gate: 'pre_review', kind: 'rail', step: 3, outcome: 'refuse', rail_id: 'checks',
     origin_kind: 'rail', origin_ref: 'checks', tokens: 0, seconds: 0,
   })
+}, SLOW)
+
+async function waivedLint(): Promise<World> {
+  const w = mine(RED)
+  for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  expect(plan(w.db, ID).step).toBe(2)
+  waiveRail(w.db, w.root, ID, 'checks', 'coo', 'lint is red on main', 'https://x/run/1')
+  return w
+}
+
+test('a red lint waived reaches step 4 on the next tick', async () => {
+  const w = await waivedLint()
+  const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
+  expect(fired).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'pass' })
+  expect(fired?.note).toMatch(/^pre-review: six rails pass; checks waived at [0-9a-f]{12} by coo: lint is red on main \(evidence https:\/\/x\/run\/1\)$/)
+  expect(plan(w.db, ID).step).toBe(4)
+}, SLOW)
+
+test('new bytes after a waiver refuse checks:lint again', async () => {
+  const w = await waivedLint()
+  edited(w.root, ID, 'export const two = (): number => 2')
+  const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
+  expect(fired).toMatchObject({ plan: ID, step: 3, outcome: 'refuse', spans: ['checks:lint'] })
 }, SLOW)
 
 test('green scripts move to step 4 with a pass row for `proof()`', async () => {

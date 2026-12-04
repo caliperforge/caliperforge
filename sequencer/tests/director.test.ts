@@ -35,6 +35,7 @@ import { hold, unhold } from '../hold.ts'
 import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
 import { capped } from '../refusal.ts'
+import { WHY as UNBUILT_WHY } from '../reroute.ts'
 import { parted } from '../split.ts'
 import { mapOf } from '../steps.ts'
 import { unruled } from '../unruled.ts'
@@ -1517,12 +1518,14 @@ async function emptyBuild() {
 
 const SENT_BACK = (db: Db) => logged(db, { plan: 7, kind: 'return', actor: 'tick', outcome: 'pass',
   message: 'research → machine: the measurer needs a build', pointer: null, run: null })
+const REASONED = `the ask\n\n${UNBUILT_WHY}\n\nit reads the built binary\n`
 
 const FENCED = [
   { seed: (db: Db, home: string) => { db.exec('UPDATE plans SET step = 1 WHERE id = 7'); writeFileSync(join(srcDir(home, 7), 'a.ts'), 'export const a = 1\n') },
     why: 'its builder already changed files' },
   { seed: (db: Db) => db.exec(`${UNBUILT}; ${TARGETED}`), why: 'it is not a pr_path or research job of ours' },
-  { seed: (db: Db) => { db.exec(UNBUILT); SENT_BACK(db) }, why: 'the measurer sent it back for a build' },
+  { seed: (db: Db, home: string) => { db.exec(UNBUILT); SENT_BACK(db); put(home, 7, 'ask.md', REASONED) },
+    why: 'the measurer sent it back for a build', ask: REASONED },
 ]
 
 const UNRESEARCHED = [
@@ -1534,7 +1537,7 @@ const UNRESEARCHED = [
 
 async function unresearched() {
   expect(read('---\nmove: research\nwhy: the ask only measures\n---\n')).toBeNull()
-  for (const { seed, why } of FENCED) {
+  for (const { seed, why, ask = 'the ask\n' } of FENCED) {
     const { db, home } = seeded('1')
     seed(db, home)
     const { template, lane, step } = row(db)
@@ -1543,7 +1546,7 @@ async function unresearched() {
     expect(prompts.slice(0, 2).map((p) => p.includes(`# Fence\n\nresearch is refused: ${why}. Choose another move.`))).toEqual([false, true])
     expect(told(db).map((t) => t.message)).toEqual([`research: refused by the fence, ${why}`])
     expect(plan7(db)).toMatchObject({ template, lane, step })
-    expect(maybe(home, 7, 'ask.md')).toBe('the ask\n')
+    expect(maybe(home, 7, 'ask.md')).toBe(ask)
   }
   for (const { lines, ask = 'the ask\n' } of UNRESEARCHED) {
     const { db, home } = seeded('1')

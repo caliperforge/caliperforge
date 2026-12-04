@@ -9,6 +9,7 @@ import type { Db } from '../store/index.ts'
 import { count } from '../store/lanes.ts'
 import { alive } from '../store/leases.ts'
 import { end, needsCeo, planById, type PlanRow, terminal } from '../store/plans.ts'
+import { slotWait } from '../store/readings.ts'
 import { labelled } from '../templates/asked.ts'
 import { work } from '../templates/research.ts'
 import type { Ran } from '../templates/verified.ts'
@@ -75,7 +76,7 @@ export function launched(db: Db, root: string, plan: PlanRow, reply: string, fol
     return { outcome: 'needs_coo', spans: ['research.disk_floor'], note }
   }
   mkdirSync(out, { recursive: true })
-  if (!take(label(plan.id, command))) {
+  if (!take(label(plan.id, command), process.pid, new Date(), slotWait(db, 'heavy_slot', label(plan.id, command)))) {
     put(root, plan.id, 'queued.json', JSON.stringify({ command, out, cwd }))
     logged(db, { plan: plan.id, kind: KIND, actor: 'queued', outcome: 'pass', message: command, pointer: null, run: null })
     return { outcome: 'pass', held: true, spans: [], note: `long job queued for the heavy slot: ${command}` }
@@ -164,5 +165,5 @@ export function longJobs(db: Db, root: string, now: Date): void {
     needsCeo(db, planById(db, next), note)
     return
   }
-  if (take(label(next, job.command))) detach(db, root, next, job.command, job.out, job.cwd)
+  if (take(label(next, job.command), process.pid, now, slotWait(db, 'heavy_slot', label(next, job.command)))) detach(db, root, next, job.command, job.out, job.cwd)
 }

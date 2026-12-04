@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { Profile } from '../store/profile.ts'
+import type { Waited } from '../store/readings.ts'
 import { exitedOutside } from './exited.ts'
 import { checkouts, gates, type Gate, type Outside, type OutsideLanguage, unclone, waived } from './gates.ts'
 import { free as unweigh, take } from './heavy.ts'
@@ -309,10 +310,10 @@ function heavy(bin: string, args: string[]): boolean {
   return HEAVY.includes(name)
 }
 
-function weighed(bin: string, args: string[], note?: Note): boolean {
+function weighed(bin: string, args: string[], note?: Note, waited?: Waited): boolean {
   if (!heavy(bin, args)) return false
   const command = `${bin} ${args.join(' ')}`
-  for (let first = true; !take(`check: ${command}`); first = false) {
+  for (let first = true; !take(`check: ${command}`, process.pid, new Date(), waited); first = false) {
     if (first) note?.('waiting for the heavy slot', command)
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)
   }
@@ -323,9 +324,9 @@ function weighed(bin: string, args: string[], note?: Note): boolean {
  * A command the cap killed leaves no status, and that is the failure it is recorded as. A program that never
  * started has no output at all, so the spawn error is what the builder reads.
  */
-export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.includes(bin) ? XCODE_CAP : CAP, note?: Note, env?: NodeJS.ProcessEnv): Ran {
+export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.includes(bin) ? XCODE_CAP : CAP, note?: Note, env?: NodeJS.ProcessEnv, waited?: Waited): Ran {
   const command = `${bin} ${args.join(' ')}`
-  const weighs = weighed(bin, args, note)
+  const weighs = weighed(bin, args, note, waited)
   note?.('checks', command)
   try {
     const done = spawnSync(bin, args, { cwd, encoding: 'utf8', timeout: cap, maxBuffer: MAX,

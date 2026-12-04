@@ -22,6 +22,7 @@ import { ratchetRules } from '../store/lanes.ts'
 import { busy } from '../store/now.ts'
 import { laneOff, type PlanRow } from '../store/plans.ts'
 import { profile, type Profile } from '../store/profile.ts'
+import { slotWait, waits } from '../store/readings.ts'
 import { rebuilt } from '../store/runs.ts'
 import { builder } from '../templates/pr-path.ts'
 import { based, checks, finish, gated, mode, network, npm, own, type Commands, type Failure, type Run } from './checks.ts'
@@ -34,7 +35,7 @@ import { lock, unlock } from './lock.ts'
 import { seat } from '../runner/rules.ts'
 import { broken, renumbered, strays } from './fence.ts'
 import { fenceFor, languageFor } from './route.ts'
-import { diffOf, doneIds, drop, get, handedBack as handbackOf, maybe, PR_BRANCH, put, srcDir } from './workspace.ts'
+import { diffOf, doneIds, drop, get, handedBack as handbackOf, maybe, planDir, PR_BRANCH, put, srcDir } from './workspace.ts'
 import type { Wire } from './push.ts'
 import { repoOf } from './ready.ts'
 
@@ -138,6 +139,7 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
     const files = narrow(db, plan, on?.checks === 'ci')
     const alone = maybe(root, plan.id, 'step-3.capped') !== null
     const holder = alone ? lock(root, plan.id, new Date(), undefined, true) : local && files.length === 0 ? lock(root, plan.id, new Date(), 1) : lock(root, plan.id)
+    waits(join(planDir(root, plan.id), 'step-3.slot'), holder === null, new Date(), slotWait(db, 'check_slot', `plan ${String(plan.id)}`))
     if (holder !== null) return { outcome: 'pass', held: true, spans: ['checks'], note: `checks wait: plan ${String(holder.plan)} is running its tests` }
     try {
       const diff = diffOf(root, plan.id)
@@ -190,7 +192,7 @@ export function narrow(db: Db, plan: PlanRow, ci = false): string[] {
 }
 
 function noted(db: Db, plan: number): Run {
-  return (args, cwd, bin, cap) => npm(args, cwd, bin, cap, (doing, detail) => { busy(db, plan, doing, detail) })
+  return (args, cwd, bin, cap) => npm(args, cwd, bin, cap, (doing, detail) => { busy(db, plan, doing, detail) }, undefined, slotWait(db, 'heavy_slot', `plan ${String(plan)}`))
 }
 
 /** The roster and seat files a fill reads are the builder's, so their typo refuses this plan where a throw takes the lap. */

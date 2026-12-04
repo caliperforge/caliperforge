@@ -8,6 +8,7 @@ import { allEvents, eventsOf } from '../../store/events.ts'
 import { holdOf } from '../../store/holds.ts'
 import { set } from '../../store/lanes.ts'
 import { dropPlan, end, putPlan } from '../../store/plans.ts'
+import { readingsSince } from '../../store/readings.ts'
 import { refusalRows } from '../../store/refusals.ts'
 import { free, holder, take } from '../heavy.ts'
 import { unhold } from '../hold.ts'
@@ -301,6 +302,28 @@ test('a queued job under 50 GB free is held when the slot frees', () => {
   expect(holdOf(w.db, 1)).toMatchObject({ held_by: 'coo', held_why: expect.stringContaining('40 GB') as string })
   expect(eventsOf(w.db, 1, 'long_job').map((e) => e.actor)).toEqual(['queued', 'held'])
   expect(holder()).toBeNull()
+})
+
+test('a queued job records its heavy slot wait once', () => {
+  const dir = home()
+  const w = researching()
+  vi.useFakeTimers({ now: new Date('2026-12-04T10:00:00.000Z'), toFake: ['Date'] })
+  try {
+    take('hand', process.pid)
+    launched(w.db, w.root, plan(w.db, 1), '**Run:** echo 1\n', join(dir, 'job'), mkdtempSync(join(tmpdir(), 'cf-cwd-')))
+    expect(readingsSince(w.db, 'slot_wait', '')).toEqual([])
+    free(process.pid)
+    longJobs(w.db, w.root, new Date(Date.now() + 60_000))
+    expect(eventsOf(w.db, 1, 'long_job').map((e) => e.actor)).toEqual(['queued', 'started'])
+    free((JSON.parse(get(w.root, 1, 'job.json')) as { pid: number }).pid)
+    expect(take('plan 1: echo 1')).toBe(true)
+    free(process.pid)
+    expect(readingsSince(w.db, 'slot_wait', '')).toEqual([
+      { at: '2026-12-04T10:00:00.000Z', reading: 'slot_wait', cause: 'heavy_slot', value: 60, detail: 'plan 1: echo 1' },
+    ])
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('at 60 GB free the job starts', async () => {

@@ -7,6 +7,12 @@
 - name: growth_packet_empty
   table: events
   column: at
-  where: "kind = 'gather' AND message = '0 landed, 0 refused' AND plan IN (SELECT id FROM plans WHERE title GLOB 'growth *')"
+  where: "kind = 'gather' AND message GLOB '0 landed, 0 refused, *' AND plan IN (SELECT id FROM plans WHERE title GLOB 'growth *')"
+  gap: 7d
+  expected: 0
+- name: growth_packet_size
+  table: events
+  column: at
+  where: "kind = 'gather' AND CAST(substr(message, instr(message, 'refused, ') + 9) AS INTEGER) >= 120000 AND plan IN (SELECT id FROM plans WHERE title GLOB 'growth *')"
   gap: 7d
   expected: 0

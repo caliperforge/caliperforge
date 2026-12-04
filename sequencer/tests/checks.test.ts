@@ -22,6 +22,7 @@ import { tick } from '../index.ts'
 import { capped, faulted, narrow, offline } from '../rails.ts'
 import { recipes } from '../recipes.ts'
 import { streak } from '../refusal.ts'
+import { waiveRail } from '../waived.ts'
 import { get, put, srcDir } from '../workspace.ts'
 import { ATELIER, BROKEN, git, GREEN, GREETED, NAPPING, ORPHANED, pkg, RED, TIMEOUT } from './bases.ts'
 import { approve, built as edited, CARRIED, internalPlan, moveMain, ours, plan, stub, watched, world, type World } from './world.ts'
@@ -119,6 +120,29 @@ test('a red lint goes back to step 2 with its output, no reviewer', async () => 
     gate: 'pre_review', kind: 'rail', step: 3, outcome: 'refuse', rail_id: 'checks',
     origin_kind: 'rail', origin_ref: 'checks', tokens: 0, seconds: 0,
   })
+}, SLOW)
+
+async function waivedLint(): Promise<World> {
+  const w = mine(RED)
+  for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  expect(plan(w.db, ID).step).toBe(2)
+  waiveRail(w.db, w.root, ID, 'checks', 'coo', 'lint is red on main', 'https://x/run/1')
+  return w
+}
+
+test('a red lint waived reaches step 4 on the next tick', async () => {
+  const w = await waivedLint()
+  const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
+  expect(fired).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'pass' })
+  expect(fired?.note).toMatch(/^pre-review: six rails pass; checks waived at [0-9a-f]{12} by coo: lint is red on main \(evidence https:\/\/x\/run\/1\)$/)
+  expect(plan(w.db, ID).step).toBe(4)
+}, SLOW)
+
+test('new bytes after a waiver refuse checks:lint again', async () => {
+  const w = await waivedLint()
+  edited(w.root, ID, 'export const two = (): number => 2')
+  const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
+  expect(fired).toMatchObject({ plan: ID, step: 3, outcome: 'refuse', spans: ['checks:lint'] })
 }, SLOW)
 
 test('green scripts move to step 4 with a pass row for `proof()`', async () => {
@@ -798,13 +822,21 @@ test.each([null, '101'])('a harness clone is gone after clippy exits %s, each la
     return code !== null && args[0] === 'clippy' ? { ok: false, code, output: 'error: unused' } : { ok: true, output: '' }
   }
   const outside: Outside = { language: 'python', files: ['harness/keychain/src/main.rs'] }
-  const first = checks(src, OWN, run, [], outside)
+  const first = checks(src, OWN, run, [], outside, outside.files)
   expect(existsSync(join(src, 'keychain'))).toBe(false)
-  expect(checks(src, OWN, run, [], outside)).toEqual(first)
+  expect(checks(src, OWN, run, [], outside, outside.files)).toEqual(first)
   expect(existsSync(join(src, 'keychain'))).toBe(false)
   expect(first?.code ?? null).toBe(code)
   expect(held).toEqual([false, false, false, false, false, false])
   expect(seen.filter((c) => c === 'clone https://github.com/o/k keychain')).toHaveLength(2)
+})
+
+test('a kotlin plan whose listed .rs is untouched runs no cargo', () => {
+  const src = nested({ ...KEYCHAIN, '.git/info/exclude': '', 'kotlin/build.gradle.kts': '', 'kotlin/src/Runner.kt': '' })
+  const bins: string[] = []
+  const run: Run = (...[, , bin]) => { bins.push(bin ?? 'npm'); return { ok: true, output: '' } }
+  expect(checks(src, OWN, run, [], { language: 'kotlin', files: ['kotlin/src/Runner.kt', 'harness/keychain/src/main.rs'] }, ['kotlin/src/Runner.kt'])).toBeNull()
+  expect(bins).toEqual(['gradle'])
 })
 
 test('the caliperforge and atelier profiles run the same commands', () => {

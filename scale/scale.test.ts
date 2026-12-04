@@ -21,8 +21,6 @@ vi.mock('../cli/gh.ts', async (importOriginal) => ({ ...await importOriginal<obj
 
 const root = join(import.meta.dirname, '..')
 
-const CEILING_MS = 100
-
 const WAITER = `
 const { parentPort, workerData } = require('node:worker_threads')
 const Database = require('better-sqlite3')
@@ -58,7 +56,15 @@ async function held(path: string, run: () => unknown): Promise<number> {
   return new Float64Array(longest)[0] ?? 0
 }
 
-it('reports each hot path and fails on a slow load()', async () => {
+function report(holds: Map<string, number>): void {
+  const summary = process.env.GITHUB_STEP_SUMMARY
+  const rows = [...holds].map(([name, ms]) => `| ${name} | ${(ms / 1000).toFixed(3)} |`).join('\n')
+  const table = `| path | longest hold (s) |\n| --- | --- |\n${rows}\n`
+  process.stdout.write(table)
+  if (summary !== undefined) appendFileSync(summary, table)
+}
+
+it('reports each hot path and fails past its ceiling', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cf-scale-'))
   const path = join(dir, 'cf.db')
   const store = seed(path, root)
@@ -67,28 +73,32 @@ it('reports each hot path and fails on a slow load()', async () => {
   const lease: Taken = { plan: PLANS, pid: process.pid, taken_at: new Date().toISOString(), stole: null }
   const files = [...Array(10).keys()].map((n) => ({ path: `scale/f${String(n)}.ts`, is_new: false }))
   expect(stored(store).map((r) => r.content_hash)).toEqual(rules(root).map(() => STALE))
-  const paths: [string, () => unknown][] = [
-    ['load()', () => load(store, root)],
-    ['packet', () => { const s = seat(root, 'brief_writer'); return packet(s.manifest, s.prompt, '', '', root, join(dir, 'packet.transcript.jsonl')) }],
-    ['lease take', () => take(store, PLANS)],
-    ['beat', () => { beat(store, PLANS) }],
-    ['drop', () => { drop(store, PLANS) }],
-    ['logged', () => logged(store, { plan: PLANS, kind: 'scale', actor: 'scale', outcome: 'pass', message: 'scale', pointer: null, run: null })],
-    ['settle', () => stepped(store, root, pipe, planById(store, PLANS), lease, idle)],
-    ['record', () => { record(store, 1, files) }],
-    ['cf brief', () => {
+  const paths: [string, number, () => unknown][] = [
+    ['load()', 100, () => load(store, root)],
+    // 0.000 s, https://github.com/caliperforge/caliperforge/actions/runs/47261596324
+    ['packet', 10, () => { const s = seat(root, 'brief_writer'); return packet(s.manifest, s.prompt, '', '', root, join(dir, 'packet.transcript.jsonl')) }],
+    // 0.001 s, https://github.com/caliperforge/caliperforge/actions/runs/47261600398
+    ['lease take', 10, () => take(store, PLANS)],
+    // 0.000 s, https://github.com/caliperforge/caliperforge/actions/runs/47261596324
+    ['beat', 10, () => { beat(store, PLANS) }],
+    // 0.000 s, https://github.com/caliperforge/caliperforge/actions/runs/47261596324
+    ['drop', 10, () => { drop(store, PLANS) }],
+    // 0.001 s, https://github.com/caliperforge/caliperforge/actions/runs/47261596324
+    ['logged', 10, () => logged(store, { plan: PLANS, kind: 'scale', actor: 'scale', outcome: 'pass', message: 'scale', pointer: null, run: null })],
+    // 0.003 s, https://github.com/caliperforge/caliperforge/actions/runs/47261596324
+    ['settle', 30, () => stepped(store, root, pipe, planById(store, PLANS), lease, idle)],
+    // 0.001 s, https://github.com/caliperforge/caliperforge/actions/runs/47261596324
+    ['record', 10, () => { record(store, 1, files) }],
+    // 0.001 s, https://github.com/caliperforge/caliperforge/actions/runs/47261596324
+    ['cf brief', 10, () => {
       const cf = new Command()
       registerSession(cf, { root, db: () => store, out: () => undefined })
       return cf.parseAsync(['brief'], { from: 'user' })
     }],
   ]
   const holds = new Map<string, number>()
-  for (const [name, run] of paths) holds.set(name, await held(path, run))
-  const summary = process.env.GITHUB_STEP_SUMMARY
-  const rows = [...holds].map(([name, ms]) => `| ${name} | ${(ms / 1000).toFixed(3)} |`).join('\n')
-  const table = `| path | longest hold (s) |\n| --- | --- |\n${rows}\n`
-  process.stdout.write(table)
-  if (summary !== undefined) appendFileSync(summary, table)
+  for (const [name, , run] of paths) holds.set(name, await held(path, run))
+  report(holds)
   expect(stored(store).filter((r) => r.content_hash === STALE)).toEqual([])
-  expect(holds.get('load()')).toBeLessThanOrEqual(CEILING_MS)
+  expect(paths.filter(([name, ceiling]) => (holds.get(name) ?? Infinity) > ceiling).map(([name]) => [name, holds.get(name)])).toEqual([])
 })

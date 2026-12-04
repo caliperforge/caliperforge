@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -9,7 +9,8 @@ import { eventsOf, kindsOf, runAt, runRows } from '../../store/events.ts'
 import { addRule } from '../../store/index.ts'
 import { get, LANE, set } from '../../store/lanes.ts'
 import { returnToLane } from '../../store/holds.ts'
-import { dropPlan, end, held, planRows, putPlan } from '../../store/plans.ts'
+import { reader } from '../../store/metrics.ts'
+import { dropPlan, end, held, planById, planRows, putPlan } from '../../store/plans.ts'
 import { fingerprint, refusalsOf, refused, WHY } from '../../store/refusals.ts'
 import { check, gather, question, record, sourced } from '../../templates/research.ts'
 import { rigged } from '../../templates/rig.ts'
@@ -821,6 +822,24 @@ test('the measurer is told the tokens left under the ceiling', async () => {
   expect(plain[0]?.prompt).not.toContain('# Ceiling')
 })
 
+test('a measurer on our checkout gets a read-only copy of cf.db', async () => {
+  home()
+  const w = researching(MEASURE)
+  const head = headed(w)
+  question(w.root, plan(w.db, 1))
+  const seen: Packet[] = []
+  const gathered = () => gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p)))
+  expect(await gathered()).toMatchObject({ outcome: 'pass' })
+  const copy = join(srcDir(w.root, 1), '.cf/measure/1/cf.db')
+  expect(seen[0]?.prompt).toContain('# cf.db\n\n.cf/measure/1/cf.db')
+  expect(planById(reader(copy), 1).template).toBe('research')
+  expect(reader(copy).pragma('journal_mode', { simple: true })).toBe('delete')
+  expect(statSync(copy).mode & 0o222).toBe(0)
+  set(w.db, 'plan.token_ceiling', '1000', 'ceo', '2026-12-03')
+  expect(await gathered()).toMatchObject({ outcome: 'pass' })
+  expect(get(reader(copy), 'plan.token_ceiling')).toBe('1000')
+})
+
 const RIGGED = `${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`
 
 const LOCK = { name: 'fuzz-rig', version: '0.0.0', lockfileVersion: 3, requires: true, packages: { '': { name: 'fuzz-rig', version: '0.0.0' } } }
@@ -850,6 +869,7 @@ test('fuzz-rig: the measurer runs in a fresh clone of main', async () => {
   expect(packet?.offline).toBeUndefined()
   expect(headSha(clone)).toBe(sha)
   expect(packet?.prompt).toContain(`# HEAD\n\n${sha}`)
+  expect(packet?.prompt).not.toContain('# cf.db\n\n')
   expect(packet?.refuse('src/x.ts')).toBeNull()
   for (const path of [join(srcDir(w.root, 1), 'x.ts'), join(clone, '../2/x.ts')]) expect(packet?.refuse(path)).toMatchObject({ origin_ref: 'seat.write_paths' })
   expect(await check(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass' })

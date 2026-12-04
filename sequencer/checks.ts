@@ -1,12 +1,16 @@
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join } from 'node:path'
+import type { Db } from '../store/index.ts'
+import type { Lease } from '../store/leases.ts'
 import type { Profile } from '../store/profile.ts'
+import { slotWait, waits, type Waited } from '../store/readings.ts'
 import { exitedOutside } from './exited.ts'
 import { checkouts, gates, type Gate, type Outside, type OutsideLanguage, unclone, waived } from './gates.ts'
 import { free as unweigh, take } from './heavy.ts'
 import { fresh, inherited } from './inherited.ts'
 import type { Outcome } from './kind.ts'
+import { lock } from './lock.ts'
 import { contained, subprojects } from './loose.ts'
 import { malformed } from './malformed.ts'
 import { nodeTests, Package } from './node.ts'
@@ -309,13 +313,18 @@ function heavy(bin: string, args: string[]): boolean {
   return HEAVY.includes(name)
 }
 
-function weighed(bin: string, args: string[], note?: Note): boolean {
+function weighed(bin: string, args: string[], note?: Note, waited?: Waited): boolean {
   if (!heavy(bin, args)) return false
   const command = `${bin} ${args.join(' ')}`
-  for (let first = true; !take(`check: ${command}`); first = false) {
-    if (first) note?.('waiting for the heavy slot', command)
+  let since: Date | undefined
+  while (!take(`check: ${command}`)) {
+    if (since === undefined) {
+      since = new Date()
+      note?.('waiting for the heavy slot', command)
+    }
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)
   }
+  if (since !== undefined) waited?.(since.toISOString(), (Date.now() - since.getTime()) / 1000)
   return true
 }
 
@@ -323,9 +332,9 @@ function weighed(bin: string, args: string[], note?: Note): boolean {
  * A command the cap killed leaves no status, and that is the failure it is recorded as. A program that never
  * started has no output at all, so the spawn error is what the builder reads.
  */
-export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.includes(bin) ? XCODE_CAP : CAP, note?: Note, env?: NodeJS.ProcessEnv): Ran {
+export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.includes(bin) ? XCODE_CAP : CAP, note?: Note, env?: NodeJS.ProcessEnv, waited?: Waited): Ran {
   const command = `${bin} ${args.join(' ')}`
-  const weighs = weighed(bin, args, note)
+  const weighs = weighed(bin, args, note, waited)
   note?.('checks', command)
   try {
     const done = spawnSync(bin, args, { cwd, encoding: 'utf8', timeout: cap, maxBuffer: MAX,
@@ -337,4 +346,11 @@ export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.include
   } finally {
     if (weighs) unweigh(process.pid)
   }
+}
+
+/** Step 3's check slot, as `lock()` answers; `marker` keeps a refused plan's first try until it takes the slot. */
+export function slot(db: Db, root: string, plan: number, marker: string, alone: boolean, light: boolean): Lease | null {
+  const holder = alone ? lock(root, plan, new Date(), undefined, true) : light ? lock(root, plan, new Date(), 1) : lock(root, plan)
+  waits(marker, holder === null, new Date(), slotWait(db, 'check_slot', `plan ${String(plan)}`))
+  return holder
 }

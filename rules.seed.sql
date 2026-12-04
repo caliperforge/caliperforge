@@ -157,7 +157,7 @@ VALUES
   ('ci-green', 'rail', 'rules/rails.yaml', 'b46b445806d399b61887a5259eb0a6893444efcbe5acf2e6dd534507bc0882f3', '2026-09-17'),
   ('ready', 'rail', 'rules/rails.yaml', 'b46b445806d399b61887a5259eb0a6893444efcbe5acf2e6dd534507bc0882f3', '2026-09-17'),
   ('account_lead', 'card', 'rules/roster/account_lead.yaml', '11c673ed88e2d18c6c88f19d271782ba7845a74f20a214de2caf10b4080a6e0d', '2026-10-14'),
-  ('brief_writer', 'card', 'rules/roster/brief_writer.yaml', 'c697ea37e3bc254f58e5e0bce88c55511cb373c66d1c49b1be1d7952f48569b4', '2026-09-17'),
+  ('brief_writer', 'card', 'rules/roster/brief_writer.yaml', '7fc04afbc830f5827a9f5bcc5b9518e588bb10d43ca543ae19510f31cd5f69b6', '2026-09-17'),
   ('claims_checker', 'card', 'rules/roster/claims_checker.yaml', 'b9abab1c779495ee547d4096962a7d8c36b628e08339c6fb2ebb7a41b21fbc88', '2026-10-20'),
   ('design_lead', 'card', 'rules/roster/design_lead.yaml', 'cd6c8c262f9a50f3bc0c15ebaa4fc33a0cab0809d13d51c9680cb79257ea3c46', '2026-10-11'),
   ('director', 'card', 'rules/roster/director.yaml', 'd7b21080f2b422951a63289985f39d4f3446b67079a7d61866fdfc8c543b21bf', '2026-10-04'),
@@ -184,5 +184,5 @@ VALUES
   ('swift_specialist', 'card', 'rules/roster/swift_specialist.yaml', 'e82952d468c6fc4e19ae0a8d1e32a0f6d8867fa635c7d9c0b666dc029d1dc6a3', '2026-09-23'),
   ('text_review', 'card', 'rules/roster/text_review.yaml', '1fdabb7364e8a38ff71a59296d2d893746bc8b2cd3d79c969fc3e13dcb64c611', '2026-09-27'),
   ('typescript_specialist', 'card', 'rules/roster/typescript_specialist.yaml', 'b4498ea9536fa17b585c92ce0d5f019f6fd89a61339c58f930f098a4a6cef58c', '2026-09-17'),
-  ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', '73a25dc37e7c7542e580bfe41e0d7fe4cf48e548d31767d4a2b1283df99d3013', '2026-10-04'),
+  ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', 'f1116d5f58e308a6a554a5c9fe20adf6d4bed5f78f056df171cd1b36677a6420', '2026-10-04'),
   ('writer', 'card', 'rules/roster/writer.yaml', '3296261439073faf44d291efe74b0f2964e936137b65edd64fda7126eb156008', '2026-09-27');

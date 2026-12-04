@@ -60,6 +60,11 @@ test('D1 D3 our ci frees disk before the exact test step', () => {
   expect(disk).toBeLessThan(runs.indexOf('npm run test'))
 })
 
+test('our ci cancels a branch\'s older run, never main\'s', () => {
+  const ci = parseDocument(readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8')).toJS() as { concurrency: unknown }
+  expect(ci.concurrency).toEqual({ group: 'ci-${{ github.ref }}', 'cancel-in-progress': "${{ github.ref != 'refs/heads/main' }}" })
+})
+
 test('D2 our own ci still fires on a push of any branch', () => {
   expect(fired(repoRoot, 'x-next', ['src/a.ts'])).toBe(true)
   expect(workflows(repoRoot)).toBe(true)

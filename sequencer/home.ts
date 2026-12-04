@@ -1,8 +1,8 @@
-import { homes } from '../store/homes.ts'
 import type { Db } from '../store/index.ts'
 import { partOf, partsOf } from '../store/parts.ts'
 import { internal, originRef, type PlanRow } from '../store/plans.ts'
 import { targetRef } from '../store/targets.ts'
+import { homed } from './homed.ts'
 import { FORK, maybe, repoName, SELF } from './workspace.ts'
 
 /**
@@ -33,11 +33,7 @@ export function onto(db: Db, root: string, plan: PlanRow): string {
 const FORKED = new RegExp(`^Fork: (${FORK}/[\\w.-]+)(?: from ([\\w.-]+/[\\w.-]+))?$`, 'm')
 
 /** The repo of ours an internal ask's `Fork:` line has it cloned, built and landed in, else another home of its lane its first `**What:**` line names, or null. */
-export function forkOf(root: string, plan: PlanRow): string | null {
-  const ask = maybe(root, plan.id, 'ask.md') ?? ''
-  const named = /^\*\*What:\*\* (.*)$/m.exec(ask)?.[1]?.split(/[\s,]+/) ?? []
-  return FORKED.exec(ask)?.[1] ?? (plan.lane === null ? null : homes(plan.lane).find((h) => h !== homeOf(plan) && named.includes(h)) ?? null)
-}
+export const forkOf = (root: string, plan: PlanRow): string | null => FORKED.exec(maybe(root, plan.id, 'ask.md') ?? '')?.[1] ?? homed(root, plan, homeOf(plan))
 
 /** The outside repo a `Fork: <ours> from <owner>/<name>` line has our fork made from when it does not exist yet, or null. */
 export const upstreamOf = (root: string, plan: PlanRow): string | null => FORKED.exec(maybe(root, plan.id, 'ask.md') ?? '')?.[2] ?? null

@@ -18,14 +18,14 @@ export function kernelPlan(plan: PlanRow): boolean {
   return internal(plan) && plan.target_id === null && homeOf(plan) === SELF
 }
 
-/** The branch on our fork a part of an outside plan is cut from and lands on, the nearest outside plan's `asm/<id>`, or null for any other plan. */
+/** The branch on our fork a part of an outside plan is cut from and lands on, or null for any other plan. */
 export function assembly(db: Db, plan: PlanRow): { branch: string; fork: string } | null {
   const part = partOf(db, plan.id)
   const target = targetRef(db, plan.target_id)
   return part === undefined || target === null ? null : internal(planById(db, part.parent)) ? assembly(db, planById(db, part.parent)) : { branch: `asm/${String(part.parent)}`, fork: `${FORK}/${repoName(target.repo)}` }
 }
 
-/** The branch an internal plan is cut from and lands on: a part's `asm/<parent>`, else the one its ask's `Base:` or `**Base:**` line names, else `main`. */
+/** The branch an internal plan is cut from and lands on: a part's nearest outside plan's `asm/<id>`, else the one its ask's `Base:` or `**Base:**` line names, else `main`. */
 export function onto(db: Db, root: string, plan: PlanRow): string {
   return assembly(db, plan)?.branch ?? /^(?:Base:|\*\*Base:\*\*) ([\w./-]+)$/m.exec(maybe(root, plan.id, 'ask.md') ?? '')?.[1] ?? 'main'
 }

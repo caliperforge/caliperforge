@@ -27,7 +27,7 @@ import { work, type Hit } from './theirs.ts'
 import { UNRUN } from './triggers.ts'
 import { tried } from './unread.ts'
 import { listed, settled, unruled } from './unruled.ts'
-import { waived } from './waived.ts'
+import { railWaivers, waived } from './waived.ts'
 import { diffOf, drop, FORK, get, maybe, put, repoName, srcDir } from './workspace.ts'
 
 /**
@@ -194,7 +194,7 @@ function bodyFor(db: Db, root: string, card: Card, desk: Desk, read: Read): stri
     `- Upstream: ${code(s.repo)} issue ${code(String(s.issue_no))}, written as code so this card leaves no mark on their thread`,
     `- Change: ${card.change.trim().split('\t').join(', ')}; ${files}[the commit on our fork](https://github.com/${fork}/commit/${head.sha})`,
     `- Gates: ${card.marks.map((m) => `${m.name} ${m.ok ? 'pass' : 'NOT PASSED'}`).join(', ')}`,
-    ...modes(root, card.id), ...precedents(db, card.id),
+    ...railWaivers(root, card.id), ...modes(root, card.id), ...precedents(db, card.id),
     ci === null ? `- ${maybe(root, card.id, 'ci.unrun') === head.sha ? UNRUN : 'this repo has no CI'}; checked with: ${ranAt(db, root, card.id)}` : `- Their CI on our fork: ${ciLine(ci)}`,
     ...forkPass(db, root, card.id, head.sha),
     open === null

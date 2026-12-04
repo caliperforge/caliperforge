@@ -5,7 +5,7 @@ import { setting } from '../../store/drift.ts'
 import { kindsOf } from '../../store/events.ts'
 import { LANE, set } from '../../store/lanes.ts'
 import { lanePipe } from '../../store/origins.ts'
-import { addPlan, allPlans, briefed, dropPlan, end, pipeNamed, titles } from '../../store/plans.ts'
+import { addPlan, allPlans, briefed, dropPlan, end, pipeNamed, planRows, titles } from '../../store/plans.ts'
 import { unasked } from '../../templates/asked.ts'
 import { rig } from '../../templates/rig.ts'
 import { board } from '../board.ts'
@@ -33,38 +33,54 @@ function research(w: World, title: string): number {
   return plan
 }
 
-test('Sunday 22:00 files one research plan on the research pipe', () => {
+const STAGES = ['install', 'ours', 'ours-blind', 'solana-fuzz']
+
+const BOARD = STAGES.map((s) => `solana board 2026-12-06 ${s}`)
+
+function chain(w: World): unknown[] {
+  return planRows(w.db).map((r) => [r.title, r.state, r.waits_on])
+}
+
+test('Sunday 22:00 files four research plans, each on the last', () => {
   const w = clocked()
   board(w.db, w.root, SUNDAY)
   const plans = allPlans(w.db)
-  expect(plans).toHaveLength(1)
-  expect(plans[0]).toMatchObject({ template: 'research', lane: null, origin: null, pipe_id: pipeNamed(w.db, 'research')?.id })
-  expect(titles(w.db, 'research')).toEqual(['solana board 2026-12-06'])
-  expect(kindsOf(w.db, plans[0]?.id ?? 0)).toEqual([{ kind: 'filed', outcome: 'pass' }])
+  expect(titles(w.db, 'research')).toEqual(BOARD)
+  const [a, b, c] = plans.map((p) => p.id)
+  expect(chain(w)).toEqual([[BOARD[0], 'queued', null], [BOARD[1], 'blocked_on_ceo', a], [BOARD[2], 'blocked_on_ceo', b], [BOARD[3], 'blocked_on_ceo', c]])
+  for (const p of plans) {
+    expect(p).toMatchObject({ template: 'research', lane: null, origin: null, seat: LANE.research.seat, pipe_id: pipeNamed(w.db, 'research')?.id })
+    expect(kindsOf(w.db, p.id)).toEqual([{ kind: 'filed', outcome: 'pass' }])
+  }
 })
 
-test('a second call the same night files nothing', () => {
+test('a second call the same night files nothing, even after done', () => {
   const w = clocked()
   board(w.db, w.root, SUNDAY)
   board(w.db, w.root, new Date('2026-12-07T05:30:00Z'))
-  expect(allPlans(w.db)).toHaveLength(1)
+  expect(allPlans(w.db)).toHaveLength(4)
+  for (const p of allPlans(w.db)) end(w.db, p.id, 'done')
+  board(w.db, w.root, new Date('2026-12-07T05:45:00Z'))
+  expect(allPlans(w.db)).toHaveLength(4)
 })
 
-test('an open earlier board holds the Sunday board until it ends', () => {
+test('an open or halted earlier board holds the Sunday board', () => {
   const w = clocked()
-  const open = research(w, 'solana board 2026-12-02')
+  const open = research(w, 'solana board 2026-11-29 ours')
   board(w.db, w.root, SUNDAY)
-  expect(titles(w.db, 'research')).toEqual(['solana board 2026-12-02'])
-  end(w.db, open, 'done')
+  end(w.db, open, 'halted', 'wall')
   board(w.db, w.root, SUNDAY)
-  expect(titles(w.db, 'research')).toEqual(['solana board 2026-12-02', 'solana board 2026-12-06'])
+  expect(titles(w.db, 'research')).toEqual(['solana board 2026-11-29 ours'])
+  end(w.db, open, 'refused')
+  board(w.db, w.root, SUNDAY)
+  expect(titles(w.db, 'research')).toEqual(['solana board 2026-11-29 ours', ...BOARD])
 })
 
 test('a research plan that is not a board does not hold it', () => {
   const w = clocked()
   research(w, 'pyth lazer latency')
   board(w.db, w.root, SUNDAY)
-  expect(titles(w.db, 'research')).toEqual(['pyth lazer latency', 'solana board 2026-12-06'])
+  expect(titles(w.db, 'research')).toEqual(['pyth lazer latency', ...BOARD])
 })
 
 test('Saturday, before 22:00 or switched off files nothing', () => {
@@ -76,26 +92,33 @@ test('Saturday, before 22:00 or switched off files nothing', () => {
   }
 })
 
-test('the ask is a fuzz-rig measure with the board steps and cap', () => {
+test('each stage asks a fuzz-rig measure with its own steps', () => {
   const w = clocked()
   board(w.db, w.root, SUNDAY)
-  const plan = allPlans(w.db)[0]
-  if (plan === undefined) throw new Error('no plan filed')
-  const ask = maybe(w.root, plan.id, 'ask.md') ?? ''
-  for (const part of ['caliperforge/fuzz-rig', '\n**Measure:**', 'solana-install', 'vault-fixture', '--budget 50000000', '--repeats 3', '$1,000']) {
-    expect(ask).toContain(part)
+  const [install, ...generators] = allPlans(w.db).map((plan) => ({ plan, ask: maybe(w.root, plan.id, 'ask.md') ?? '' }))
+  if (install === undefined) throw new Error('no plan filed')
+  for (const part of ['solana-install', 'vault-fixture', 'built.txt', 'dropped.tsv']) expect(install.ask).toContain(part)
+  generators.forEach(({ ask }, i) => {
+    const g = STAGES[i + 1] ?? ''
+    for (const part of ['built.txt', `--generator ${g} `, '--budget 50000000', '--repeats 3', '$1,000', `Skip any (target, repeat) row for \`${g}\` already in the folder`]) {
+      expect(ask).toContain(part)
+    }
+  })
+  for (const { plan, ask } of [install, ...generators]) {
+    expect(ask.includes('board report')).toBe(ask.startsWith(`# ${BOARD[3] ?? ''}\n`))
+    expect(ask).toContain('caliperforge/fuzz-rig')
+    expect(ask).toContain('\n**Measure:**')
+    expect(rig(ask, plan)).toContain('cf_work/measure')
+    expect(unasked(ask)).toEqual([])
   }
-  const order = ['`ours`', '`ours-blind`', '`solana-fuzz`'].map((g) => ask.indexOf(g))
-  expect(order).toEqual([...order].sort((a, b) => a - b))
-  expect(order[0]).toBeGreaterThan(-1)
-  expect(rig(ask, plan)).toContain('cf_work/measure')
-  expect(unasked(ask)).toEqual([])
 })
 
-test('a tick files the board plan', async () => {
+test('a tick files the board plans in a chain', async () => {
   const w = clocked()
   await tick(w.db, w.root, stub(''), SUNDAY)
-  expect(titles(w.db, 'research')).toEqual(['solana board 2026-12-06'])
+  expect(titles(w.db, 'research')).toEqual(BOARD)
+  const ids = allPlans(w.db).map((p) => p.id)
+  expect(planRows(w.db).map((r) => r.waits_on)).toEqual([null, ...ids.slice(0, 3)])
 })
 
 test('a fresh store has the board switched on', () => {

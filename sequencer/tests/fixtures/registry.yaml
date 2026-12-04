@@ -209,7 +209,7 @@
   switch: { key: board.weekly, value: '1' }
   table: plans
   column: queued_at
-  where: "template = 'research' AND title GLOB 'solana board *'"
+  where: "template = 'research' AND title GLOB 'solana board * install'"
   gap: 8d
 - name: text_review
   table: runs

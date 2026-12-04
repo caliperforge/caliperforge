@@ -66,14 +66,17 @@ test('a second call the same night files nothing, even after done', () => {
 
 test('an open or halted earlier board holds the Sunday board', () => {
   const w = clocked()
-  const open = research(w, 'solana board 2026-11-29 ours')
+  const earlier = ['solana board 2026-11-29 install', 'solana board 2026-11-29 ours']
+  const install = research(w, earlier[0] ?? '')
+  const open = research(w, earlier[1] ?? '')
   board(w.db, w.root, SUNDAY)
+  end(w.db, install, 'done')
   end(w.db, open, 'halted', 'wall')
   board(w.db, w.root, SUNDAY)
-  expect(titles(w.db, 'research')).toEqual(['solana board 2026-11-29 ours'])
+  expect(titles(w.db, 'research')).toEqual(earlier)
   end(w.db, open, 'refused')
   board(w.db, w.root, SUNDAY)
-  expect(titles(w.db, 'research')).toEqual(['solana board 2026-11-29 ours', ...BOARD])
+  expect(titles(w.db, 'research')).toEqual([...earlier, ...BOARD])
 })
 
 test('a research plan that is not a board does not hold it', () => {

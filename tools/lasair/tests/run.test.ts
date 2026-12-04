@@ -36,7 +36,7 @@ function opts(given: Partial<Options> = {}): Options {
 
 const logged = (o: Options) => readFileSync(join(o.out, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>)
 
-test('posts the query form with the token and pages until short',async () => {
+test('posts the query form with the token and pages until short', async () => {
   const { get, sent } = lasair(({ offset }) => ({ status: 200, body: rows(offset === 0 ? PAGE : 2, offset) }))
   expect((await annotated(opts(), get, 'tok')).calls).toBe(2)
   expect(sent.map((s) => [s.url, s.auth, s.form.get('offset')])).toEqual([[`${HOST}query/`, 'Token tok', '0'], [`${HOST}query/`, 'Token tok', String(PAGE)]])

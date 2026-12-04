@@ -29,7 +29,7 @@ import { measure } from '../steps.ts'
 import { logged, ofKind, pointers, runLogged, runRows } from '../../store/events.ts'
 import { LANE, priority } from '../../store/lanes.ts'
 import { setLimit } from '../../store/limits.ts'
-import { addPart, allParts } from '../../store/parts.ts'
+import { addPart, allParts, queuePart } from '../../store/parts.ts'
 import { allPlans, dropPlan, end, finish, holdOn, pipeNamed, planRows, putPlan } from '../../store/plans.ts'
 import { afterOf, recordListing } from '../../store/tickets.ts'
 import { approve, CARRIED, internalPlan, ours, plan, stub, watched, world, type World } from './world.ts'
@@ -635,6 +635,11 @@ test('D1: an approved outside split files our parts on asm/<plan>', async () => 
   const a = parts[0]?.plan ?? 0
   expect(plan(out.db, a)).toMatchObject({ target_id: 1 })
   expect(assembly(out.db, plan(out.db, a))?.branch).toBe('asm/1')
+  const url = 'https://github.com/caliperforge/caliperforge/issues/9'
+  addPart(out.db, { parent: a, n: 0, url, title: 't', body: 'b' })
+  const grand = plan(out.db, queuePart(out.db, plan(out.db, a), 0, url, 'machine', 'typescript_specialist'))
+  expect(assembly(out.db, grand)?.branch).toBe('asm/1')
+  expect(assembly(out.db, { ...grand, target_id: null })).toBeNull()
 })
 
 test('an outside split whose asm branch send throws files no part', () => {

@@ -3,10 +3,11 @@ import type { Db } from '../store/index.ts'
 import { held, type Lease } from '../store/leases.ts'
 import { cap, hhmm, pipes } from '../store/lanes.ts'
 import { PARKED } from '../store/parked.ts'
-import { inWindow, live, planById, underCap, type PipeRow, type PlanRow, type Wait } from '../store/plans.ts'
+import { inWindow, live, planById, type PipeRow, type PlanRow, type Wait } from '../store/plans.ts'
 import { overBudget } from '../store/refusals.ts'
 import type { Step } from '../templates/pr-path.ts'
 import { fuzzes, fuzzLane } from './night.ts'
+import { polling } from './polling.ts'
 import { blocked, heldOn, mapOf, overlapping } from './steps.ts'
 
 export type Route = { fire: Step } | { wait: Wait; on: number | null }
@@ -86,7 +87,7 @@ export function working(offers: Offer[], wide: number): Offer[] {
  * The plans this pipe steps this tick, in priority order. A queued plan that is
  * blocked holds no slot; a running one holds the slot it already took, and so does
  * one another tick has leased, which this tick offers to nobody; a running one that
- * waits on a person or the outside world, or is held at the rails on a plan in its own pipe, and is not leased gives its slot up.
+ * waits on a person or the outside world, or is held at the rails on a plan in its own pipe, and is not leased gives its slot up, and one at the rails waiting only on its GitHub run is stepped first, to poll it, and holds no slot.
  */
 export function picks(db: Db, pipe: PipeRow, now: Date = new Date(), mine: Lease | null = null,
   among: PlanRow[] = live(db, pipe)): PlanRow[] {
@@ -98,6 +99,6 @@ export function picks(db: Db, pipe: PipeRow, now: Date = new Date(), mine: Lease
     return leases.has(p.id) || (!mapped.some((o) => o.id === on)
       && (stop === null || (p.state === 'running' && overlapping(db, p) === null && !OFF.has(stop))))
   })
-  return underCap(pipe, free, leases)
+  return polling(db, pipe, free, leases)
     .filter((p) => !leases.has(p.id) && (p.state !== 'running' || blocked(db, p, now) === null))
 }

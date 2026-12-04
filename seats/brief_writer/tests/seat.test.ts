@@ -106,6 +106,12 @@ test('the prompt states the brief check\'s path and length rules', () => {
   ]) expect(prompt).toContain(rule)
 })
 
+test('no case or verify needs a running server or a curl', () => {
+  expect(seat(root, 'brief_writer').prompt.replace(/\s+/g, ' ')).toContain(
+    'No case and no `verify` line needs a running server or a curl: server behaviour is tested with injected git, gh and exec, and a live check against GitHub runs a read-only `gh api` GET.',
+  )
+})
+
 test('the prompt lists a submodule path on its own Files row', () => {
   expect(seat(root, 'brief_writer').prompt.replace(/\s+/g, ' ')).toContain(
     'When the ask adds a git submodule, `## Files` lists `.gitmodules` and the submodule\'s path, each on its own row with the path leading it (`- site/sky-ui (new)`), the one row that names a folder: the builder runs `git submodule add <url> <path>` and `git -C <path> checkout <sha>` only for a path that list holds.',

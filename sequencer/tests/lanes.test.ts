@@ -6,7 +6,10 @@ import { release } from '../../store/holds.ts'
 import { take } from '../../store/leases.ts'
 import type { Read } from '../../cli/gh.ts'
 import { addSetting, dropSettings } from '../../store/drift.ts'
+import { gated } from '../../store/deliverables.ts'
 import { newestRun, ofKind } from '../../store/events.ts'
+import { addRule } from '../../store/index.ts'
+import { busy } from '../../store/now.ts'
 import { amend, cap, dial, forget, lanes, name, priority, record, set, templatePriority, usage, width, windows, type Reading } from '../../store/lanes.ts'
 import { addPipe, addPlan, advance, allPlans, live, pipeNamed, retry, rewind } from '../../store/plans.ts'
 import { refusalRows } from '../../store/refusals.ts'
@@ -126,6 +129,17 @@ test('D4: a running plan on ready_proof gives up its slot', () => {
   expect(picks(w.db, one).map((p) => p.id)).toEqual([2])
   amend(w.db, 1, { step: 0 })
   expect(picks(w.db, one).map((p) => p.id)).toEqual([1])
+})
+
+test('a step-6 plan waiting on CI keeps its slot', () => {
+  const w = world()
+  amend(w.db, 1, { step: 6, state: 'running' })
+  addRule(w.db, { id: 'typescript_specialist', kind: 'roster', path: 'seats/typescript_specialist', content_hash: '0'.repeat(64), loaded_at: TODAY })
+  gated(w.db, { plan: 1, step: 3, seat: 'typescript_specialist', diff_digest: 'd'.repeat(64), evidence: 'gated' },
+    { tests_pass: true, byte_identical_elsewhere: true, fork_ci_green: false, bot_clean: true, target_warm: true })
+  busy(w.db, 1, 'waiting on CI', 'fork CI')
+  queued(w, 2, 1, 1)
+  expect(picks(w.db, { ...w.pipe, max_concurrent: 1 }).map((p) => p.id)).toEqual([1])
 })
 
 test('a plan already under way queues ahead of one not yet started', () => {

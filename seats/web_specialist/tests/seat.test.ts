@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { fresh } from '../../../checks/sqlite.ts'
+import { gate } from '../../../providers/claude-agent-sdk/index.ts'
 import { authority } from '../../../rails/authority/index.ts'
-import { refuse } from '../../../runner/index.ts'
+import { packet, refuse } from '../../../runner/index.ts'
 import { seat } from '../../../runner/rules.ts'
 import { languageSeat } from '../../../runner/tests/language-seat.ts'
 import { kernelPlan } from '../../../sequencer/home.ts'
@@ -18,10 +19,22 @@ const root = join(import.meta.dirname, '../../..')
 languageSeat({
   seat: 'web_specialist',
   language: 'web',
-  commands: ['Bash(node --check:*)', 'Bash(node --test:*)', 'Bash(git log:*)', 'Bash(git submodule add:*)'],
-  allowed: ['node --check public/app.js', 'node --test public/app.test.mjs', 'git log --numstat main'],
+  commands: ['Bash(node --check:*)', 'Bash(node --test:*)', 'Bash(git log:*)', 'Bash(git submodule add:*)', 'Bash(gh api:*)'],
+  allowed: ['node --check public/app.js', 'node --test public/app.test.mjs', 'git log --numstat main', 'gh api repos/x/y/actions/runs'],
   listed: 'public/app.js',
   beside: 'public/index.html',
+})
+
+test('the gate admits a gh api GET and refuses gh api writes', () => {
+  const { manifest, prompt } = seat(root, 'web_specialist')
+  const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'))
+  const ran = (command: string) =>
+    gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
+  expect(ran('gh api repos/x/y/actions/runs')).toEqual({ continue: true })
+  for (const command of ['gh api -X POST repos/x/y/issues', 'gh api repos/x/y/issues -f title=t']) {
+    expect(ran(command)).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: 'deny',
+      permissionDecisionReason: `ruling:seat.tools refuses ${JSON.stringify(command)}: gh runs only as a gh api GET read` } })
+  }
 })
 
 test('D3 the six checks come before the answer fence', () => {

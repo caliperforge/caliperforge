@@ -4,14 +4,13 @@ import { gone, type Lease } from '../store/leases.ts'
 
 const LOCK = '.cf/checks.lock'
 
-/** More than any host sets; `unlock` looks this far so a lowered width still frees what a wider one took. */
-const MOST = 8
+const PLACES = 2
 
 /**
- * Step 3 test runs on the host at once: `CF_CHECK_SLOTS` of them, one when unset.
+ * Step 3 test runs on the host at once: `PLACES` of them.
  * Null when this job holds a place, or every place when `alone`, else a live holder's lease.
  */
-export function lock(root: string, plan: number, now: Date = new Date(), width = widthOf(), alone = false): Lease | null {
+export function lock(root: string, plan: number, now: Date = new Date(), width = PLACES, alone = false): Lease | null {
   let first: Lease | null = null
   for (const path of places(root, width)) {
     let holder = claim(path, plan, now)
@@ -30,15 +29,11 @@ export function lock(root: string, plan: number, now: Date = new Date(), width =
 }
 
 export function unlock(root: string, plan: number): void {
-  for (const path of places(root, MOST)) if (holderOf(path)?.plan === plan) rmSync(path, { force: true })
-}
-
-function widthOf(): number {
-  return Math.max(1, Number(process.env.CF_CHECK_SLOTS ?? 1) || 1)
+  for (const path of places(root, PLACES)) if (holderOf(path)?.plan === plan) rmSync(path, { force: true })
 }
 
 function places(root: string, n: number): string[] {
-  return [...Array(Math.min(n, MOST)).keys()].map((i) => join(root, i === 0 ? LOCK : `${LOCK}.${String(i)}`))
+  return [...Array(n).keys()].map((i) => join(root, i === 0 ? LOCK : `${LOCK}.${String(i)}`))
 }
 
 function holderOf(path: string): Lease | null {

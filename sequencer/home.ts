@@ -1,6 +1,6 @@
 import type { Db } from '../store/index.ts'
 import { partOf, partsOf } from '../store/parts.ts'
-import { internal, originRef, type PlanRow } from '../store/plans.ts'
+import { internal, originRef, planById, type PlanRow } from '../store/plans.ts'
 import { targetRef } from '../store/targets.ts'
 import { homed } from './homed.ts'
 import { FORK, maybe, repoName, SELF } from './workspace.ts'
@@ -18,11 +18,11 @@ export function kernelPlan(plan: PlanRow): boolean {
   return internal(plan) && plan.target_id === null && homeOf(plan) === SELF
 }
 
-/** The branch on our fork a part of an outside plan is cut from and lands on, or null for any other plan. */
+/** The branch on our fork a part of an outside plan is cut from and lands on, the nearest outside plan's `asm/<id>`, or null for any other plan. */
 export function assembly(db: Db, plan: PlanRow): { branch: string; fork: string } | null {
   const part = partOf(db, plan.id)
   const target = targetRef(db, plan.target_id)
-  return part === undefined || target === null ? null : { branch: `asm/${String(part.parent)}`, fork: `${FORK}/${repoName(target.repo)}` }
+  return part === undefined || target === null ? null : internal(planById(db, part.parent)) ? assembly(db, planById(db, part.parent)) : { branch: `asm/${String(part.parent)}`, fork: `${FORK}/${repoName(target.repo)}` }
 }
 
 /** The branch an internal plan is cut from and lands on: a part's `asm/<parent>`, else the one its ask's `Base:` or `**Base:**` line names, else `main`. */

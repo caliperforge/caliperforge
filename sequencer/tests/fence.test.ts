@@ -10,8 +10,8 @@ import { cooLite } from '../director.ts'
 import { broken, deletions, renumbered, strays } from '../fence.ts'
 import { tick } from '../index.ts'
 import { modes } from '../moded.ts'
-import { get, srcDir } from '../workspace.ts'
-import { CARRIED, internalPlan, ours, plan, stub, watched, world, type World } from './world.ts'
+import { fetchMain, get, git, MAIN, mergeMain, srcDir } from '../workspace.ts'
+import { CARRIED, internalPlan, moveMain, ours, plan, stub, watched, world, type World } from './world.ts'
 
 const ID = 2
 const LISTED = ['sequencer/fence.ts', 'sequencer/rails.ts']
@@ -39,6 +39,12 @@ async function strayed(w: World, handback: string, before = (): unknown => null,
   writeFileSync(join(srcDir(w.root, ID), 'cli/extra.ts'), 'export const extra = 1\n')
   before()
   return (await tick(w.db, w.root, stub(handback, 0, director)))[0]
+}
+
+const mergedMain = (w: World) => (): void => {
+  moveMain(w.root, 'sequencer/landed.ts', 'export const landed = 1\n')
+  fetchMain(srcDir(w.root, ID))
+  mergeMain(srcDir(w.root, ID))
 }
 
 async function directed(move: string): Promise<World> {
@@ -96,6 +102,19 @@ test('D1 an unowned stray stops for the director', async () => {
   expect(plan(w.db, ID)).toMatchObject({ state: 'blocked_on_ceo', step: 3 })
   expect(runRows(w.db).filter((r) => r.plan === ID && r.seat === 'director')).toHaveLength(1)
   for (const part of ['cli/extra.ts', '- `cli/extra.ts` — ']) expect(get(w.root, ID, 'refusal.md')).toContain(part)
+})
+
+test('a merged main\'s file is no stray; the real stray still is', async () => {
+  const w = mine()
+  const rails = await strayed(w, CARRIED, mergedMain(w), RULE)
+  expect(rails).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'refuse', spans: ['cli/extra.ts:1 authority.outside_files'] })
+  expect(get(w.root, ID, 'base.sha').trim()).toBe(git(srcDir(w.root, ID), ['rev-parse', MAIN]).trim())
+})
+
+test('over a merged main, an owned stray goes to review', async () => {
+  const w = mine()
+  await strayed(w, OWNS, mergedMain(w))
+  expect(plan(w.db, ID).step).toBe(4)
 })
 
 test('D2 a director rule owns the stray; the rails pass', async () => {

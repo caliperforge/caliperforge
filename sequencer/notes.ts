@@ -10,7 +10,7 @@ import type { Db } from '../store/index.ts'
 import { internal, type PlanRow } from '../store/plans.ts'
 import { profile } from '../store/profile.ts'
 import type { Step } from '../templates/pr-path.ts'
-import { checks } from './checks.ts'
+import { checks, npm, type Run } from './checks.ts'
 import { homeOf } from './home.ts'
 import type { Outcome } from './kind.ts'
 import { diffOf, git, holds, maybe, srcDir } from './workspace.ts'
@@ -44,7 +44,7 @@ interface Token {
 }
 
 /** A pass's notes, landed only when every one is admitted on a copy and, on our own repository, dropped when the checks go red. */
-export function landed(db: Db, root: string, plan: PlanRow, step: Step, notes: Note[]): Outcome {
+export function landed(db: Db, root: string, plan: PlanRow, step: Step, notes: Note[], run: Run = npm): Outcome {
   const src = srcDir(root, plan.id)
   const base = maybe(root, plan.id, 'base.sha')?.trim() ?? null
   const diff = diffOf(root, plan.id)
@@ -69,7 +69,8 @@ export function landed(db: Db, root: string, plan: PlanRow, step: Step, notes: N
   }
   for (const [n, reason] of skipped) noted(db, plan, step, n, `dropped: ${reason}`)
   write(src, after)
-  const failed = internal(plan) && kept.length > 0 ? checks(src, profile(root, homeOf(plan))?.commands ?? {}) : null
+  const read = profile(root, homeOf(plan))
+  const failed = internal(plan) && kept.length > 0 ? checks(src, read?.commands ?? {}, run, read?.rails?.checks === 'ci' ? [...diffed] : []) : null
   if (failed !== null) write(src, before)
   if (kept.length > 0 && failed === null) restamp(db, plan.id, digestOf(diff), digestOf(diffOf(root, plan.id)))
   const dropped = failed === null ? null : `dropped: ${failed.script} failed after the notes`

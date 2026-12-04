@@ -517,7 +517,7 @@ function gated(db: Db, root: string, plan: PlanRow, src: string, diff: string): 
   }
   const paths = parse(diff).map((f) => f.path)
   const scope = contained(src, paths) ? 'no tests: the diff sits in its python subprojects'
-    : narrow(db, plan).length > 0 ? 'the tests this plan\'s files reach' : 'the whole suite'
+    : narrow(db, plan, profile(root, repoOf(db, plan) ?? '')?.rails?.checks === 'ci').length > 0 ?'the tests this plan\'s files reach' : 'the whole suite'
   const python = subprojects(src, paths).map((g) => ({ language: 'python', dir: g.dir, command: [g.bin, ...g.args].join(' ') }))
   return [{ language, dir: '', command: `every script the checkout names (${mode(src)}, ${scope})` }, ...python]
 }

@@ -25,6 +25,11 @@ export function keepWait(db: Db, plan: number): void {
   db.prepare("DELETE FROM now WHERE plan = ? AND doing <> 'waiting on CI'").run(plan)
 }
 
+export function waitingOnCi(db: Db): number[] {
+  return (db.prepare("SELECT plan FROM now WHERE doing = 'waiting on CI' ORDER BY plan").all() as { plan: number }[])
+    .map((row) => row.plan)
+}
+
 export function current(db: Db): Now[] {
   return (db.prepare('SELECT plan, doing, detail, since, pid FROM now ORDER BY plan').all() as Omit<Now, 'stale'>[])
     .map((row) => ({ ...row, stale: !alive(row.pid) }))

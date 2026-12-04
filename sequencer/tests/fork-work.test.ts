@@ -183,12 +183,18 @@ test('a What line naming another home of its lane clones that home', { timeout: 
 
 test('forkOf takes a lane\'s home from the What line, not a path', () => {
   const { w } = forked([])
-  const fork = (lane: 'machine' | 'rubin', body: string): string | null => {
+  const fork = (lane: 'machine' | 'rubin', body: string, origin?: string): string | null => {
     relane(w.db, ID, lane)
     put(w.root, ID, 'ask.md', `# ask\n\n${body}\n`)
-    return forkOf(w.root, plan(w.db, ID))
+    return forkOf(w.root, { ...plan(w.db, ID), ...(origin === undefined ? {} : { origin }) })
   }
   const SKY = '**What:** In caliperforge/sky-schema schema/object.json, add "antares" to the enums.'
+  const RUBIN = 'https://github.com/caliperforge/rubin-alert-monitor/issues/70'
+  const vendor = '**What:** In caliperforge/rubin-alert-monitor alert_monitor/record.py, re-vendor schema/object.json from caliperforge/sky-schema at f724912.'
+
+  expect(fork('rubin', vendor, RUBIN)).toBeNull()
+  expect(fork('rubin', '**What:** Re-vendor schema/object.json from caliperforge/sky-schema into alert_monitor/.', RUBIN)).toBeNull()
+  expect(fork('machine', `**What:** In ${SELF} src/hello.ts and caliperforge/ledger-rig src/x.ts`)).toBeNull()
 
   expect(fork('rubin', SKY)).toBe('caliperforge/sky-schema')
   expect(fork('rubin', '**What:** In tests/fixtures/sky-schema/object.json, add "antares".')).toBeNull()

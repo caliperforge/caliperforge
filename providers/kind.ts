@@ -45,6 +45,9 @@ export interface Packet {
   servers?: Record<string, McpSdkServerConfigWithInstance>
 }
 
+/** The SDK moves a Bash run past its 600s default to the background, where the seat never sees its output. */
+export const FOREGROUND = { BASH_DEFAULT_TIMEOUT_MS: '1800000', BASH_MAX_TIMEOUT_MS: '1800000', CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' }
+
 /** `stop_reason` is the SDK's `terminal_reason` verbatim, so the refire keys on the SDK's own spelling. */
 export const CAPPED: Extract<TerminalReason, 'max_turns'> = 'max_turns'
 export const API_ERROR = 'api_error'

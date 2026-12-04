@@ -326,6 +326,7 @@ test('#77: first build runs the suite; a rebuild what it reaches', () => {
   record(w.db, 1, [{ path: 'store/plans.ts', is_new: false }, { path: 'store/lanes.ts', is_new: false }])
 
   expect(narrow(w.db, row)).toEqual([])
+  expect(narrow(w.db, row, true)).toEqual(['store/plans.ts', 'store/lanes.ts'])
   built(w, 1)
   expect(narrow(w.db, row)).toEqual([])
   built(w, 2)
@@ -1145,6 +1146,7 @@ function locked(w: World, pid: number, place = 'checks.lock'): string {
 test('a live tick\'s checks lock holds step 3, running nothing', async () => {
   const w = mine(GREEN)
   locked(w, process.ppid)
+  locked(w, process.ppid, 'checks.lock.1')
   for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED))
 
   const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
@@ -1163,27 +1165,18 @@ test('a dead holder\'s checks lock is taken, then released', async () => {
   }
 }, SLOW)
 
-/** Two step 3 places, and `npm()`'s slots in a temp dir rather than the host's. */
-function two(): void {
-  vi.stubEnv('CF_CHECK_SLOTS', '2')
-  vi.stubEnv('CF_CHECK_SLOTS_DIR', mkdtempSync(join(tmpdir(), 'cf-slots-')))
-}
-
-test('D1 a whole suite waits on place 0 though place 1 is free', async () => {
-  two()
+test('our repo\'s first pass takes place 1 while place 0 is held', async () => {
   const w = mine(GREEN)
   locked(w, process.ppid)
   for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  record(w.db, ID, [{ path: 'store/plans.ts', is_new: false }])
 
-  const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
-  expect(fired).toMatchObject({ step: 3, note: 'checks wait: plan 9 is running its tests' })
-  expect(plan(w.db, ID).step).toBe(3)
-  expect(verdictRows(w.db, ID).filter((v) => v.rail_id === 'checks')).toEqual([])
+  await tick(w.db, w.root, stub(CARRIED))
+  expect(plan(w.db, ID).step).not.toBe(3)
   expect(existsSync(join(w.root, '.cf', 'checks.lock.1'))).toBe(false)
 }, SLOW)
 
 test('D2 a rebuild takes place 1 while place 0 is held', async () => {
-  two()
   const w = mine(GREEN)
   locked(w, process.ppid)
   for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED))
@@ -1196,8 +1189,7 @@ test('D2 a rebuild takes place 1 while place 0 is held', async () => {
   expect(existsSync(join(w.root, '.cf', 'checks.lock.1'))).toBe(false)
 }, SLOW)
 
-test('D3 a whole suite takes place 0 while place 1 is held', async () => {
-  two()
+test('D3 a first pass takes place 0 while place 1 is held', async () => {
   const w = mine(GREEN)
   locked(w, process.ppid, 'checks.lock.1')
   for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CARRIED))

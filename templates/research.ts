@@ -12,7 +12,6 @@ import type { Outcome } from '../sequencer/kind.ts'
 import { exited, jobRun, launched, RUN } from '../sequencer/long-job.ts'
 import { prose } from '../sequencer/prose.ts'
 import { WIRE, type Wire } from '../sequencer/push.ts'
-import { built, UNBUILT } from '../sequencer/reroute.ts'
 import { ran } from '../sequencer/seat.ts'
 import { get, headSha, maybe, planDir, put, srcDir, titleOf } from '../sequencer/workspace.ts'
 import { logged, runLogged } from '../store/events.ts'
@@ -28,13 +27,14 @@ import { DEFAULT_BUILDER, type Step } from './pr-path.ts'
 import { rig, rigged } from './rig.ts'
 import { planted } from './rooted.ts'
 import { ruling } from './ruling.ts'
+import { unbuilt } from './unbuilt.ts'
 import { verified, type Ran } from './verified.ts'
 
 export { unasked }
 
 export const FENCE = /(?:^|\n)(?:```\w*\n)?---[ \t]*\n(sources:[\s\S]*?)\n---[ \t]*(?:\n```[ \t]*)?\s*$/
 
-const NEEDS = /(?:^|\n)(?:```\w*\n)?---[ \t]*\noutcome:[ \t]*(needs_run|needs_build)[ \t]*\n---[ \t]*(?:\n```[ \t]*)?\s*$/
+const NEEDS = /(?:^|\n)(?:```\w*\n)?---[ \t]*\noutcome:[ \t]*(needs_run|needs_build)[ \t]*\n(?:reason:[ \t]*(.*)\n)?---[ \t]*(?:\n```[ \t]*)?\s*$/
 
 const MOVING = /^(https?:\/\/(?:github\.com\/[^/]+\/[^/]+\/(?:blob|commits)|raw\.githubusercontent\.com\/[^/]+\/[^/]+|api\.github\.com\/repos\/[^/]+\/[^/]+\/(?:commits|git\/trees))\/)(main|master|HEAD)(?=[/?#]|$)/
 
@@ -227,12 +227,10 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const fired = await ran(db, root, plan, seat, fires, input, false, true, out, clone ?? undefined)
   if (fired.ended !== 'completed') return { outcome: 'refuse', spans: [fired.stop_reason ?? 'seat.exit'], note: `${seat.runs} ${fired.ended}` }
   if (runs !== null && RUN.test(fired.text)) return launched(db, root, plan, fired.text, runs === 'measurer' ? out : undefined, clone ?? undefined)
-  const needs = NEEDS.exec(fired.text)?.[1]
+  const [, needs, why = ''] = NEEDS.exec(fired.text) ?? []
+  if (runs !== null && needs === 'needs_build' && why.trim() === '') return { outcome: 'refuse', spans: [`${seat.runs}.reason`], note: `${seat.runs}: needs_build has no reason: line` }
   if ((runs === null && needs === 'needs_run') || (runs === 'measurer' && out !== undefined && needs === 'needs_build')) return gathering(db, root, plan, step, provider, read, true, runs !== null)
-  if (runs !== null && needs === 'needs_build') {
-    const lane = built(db, root, plan.id, `${UNBUILT}${rig(ask, plan)?.replace(/^/, ' in ') ?? ''}`)
-    return { outcome: 'pass', spans: [], note: `${seat.runs}: ${UNBUILT}: sent to the ${lane} lane`, rewind: 0 }
-  }
+  if (runs !== null && needs === 'needs_build') return unbuilt(db, root, plan, ask, runs, why.trim())
   const fromDraft = !FENCE.test(fired.text) && existsSync(draft)
   const reply = fromDraft ? readFileSync(draft, 'utf8') : fired.text
   const sources = sourced(db, root, plan, reply, read)

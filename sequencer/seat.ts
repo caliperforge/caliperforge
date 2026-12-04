@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { map } from '../cli/map.ts'
-import type { Fired, Provider } from '../providers/kind.ts'
+import { type Fired, FOREGROUND, type Provider } from '../providers/kind.ts'
 import { packet } from '../runner/index.ts'
 import { inlined } from '../runner/inlined.ts'
 import { reviewManifest, SYMBOLS_LEAD, type Bench } from '../runner/packet.ts'
@@ -43,6 +43,7 @@ import { answered } from './answered.ts'
 import { inputs } from './output.ts'
 import { looked } from './design.ts'
 import { dropped } from './dropped.ts'
+import { evidence } from './evidence.ts'
 import { moded } from './moded.ts'
 import { asked, blinded, findings, left, owed } from './findings.ts'
 import { byHand } from './reroute.ts'
@@ -98,9 +99,7 @@ function marked(db: Db, root: string, plan: number): void {
 async function fenced(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider, text: string): Promise<string | Outcome> {
   if (step.step !== 2 || (FENCE.test(text) && audit(text, []).outcome === 'pass')) return text
   const before = diffOf(root, plan.id)
-  const ids = doneIds(get(root, plan.id, 'issue.md')).join(', ')
-  const ask = `# Your hand-back\n\n${text}\n\nWrite only the closing \`---\` fence, with a \`done:\` row for each of ${ids}. Edit no file.`
-  const again = await ran(db, root, plan, step, provider, ask, kernelPlan(plan))
+  const again = await ran(db, root, plan, step, provider, `# Your hand-back\n\n${text}\n\n${evidence(db, root, plan.id, before)}\n\nWrite only the closing \`---\` fence, with a \`done:\` row for each of ${doneIds(get(root, plan.id, 'issue.md')).join(', ')}. Edit no file. Run no command.`, kernelPlan(plan), false)
   if (again.ended !== 'completed') return exited(step, again)
   if (diffOf(root, plan.id) !== before) {
     return { outcome: 'refuse', spans: ['step-2.handback.md'], note: `${step.runs}: the fence re-ask edited the tree` }
@@ -273,6 +272,7 @@ export async function ran(db: Db, root: string, plan: PlanRow, step: Step, provi
     ...built, ...(step.runs === 'brief_writer' ? { tools: [...built.tools, READ], servers: { [SERVER]: server(db, plan.id) } } : step.step === 2 ? { tools: [...built.tools, ...granted(maybe(root, plan.id, 'issue.md') ?? '')] } : {}),
     prompt: `${atlas}\n\n${built.prompt}`,
     wall: wall(db),
+    ...(languageOfSeat(step.runs) === null ? {} : { env: FOREGROUND }),
     reads: [...new Set([...machineReads(root, plan, step.runs), ...inputs(root, plan.id), ...(out === undefined ? [] : [out])])],
   } : { ...built, tools: [], wall: wall(db) }
   if (Buffer.byteLength(sent.prompt, 'utf8') > PROMPT) return tooLong(atlas, spec + rules, issue, built.transcript)
@@ -286,7 +286,7 @@ export async function ran(db: Db, root: string, plan: PlanRow, step: Step, provi
 async function repaired(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider, prev: string): Promise<Outcome> {
   const { manifest, prompt, hash } = seat(root, step.runs, 'handback')
   const low = { ...manifest, effort: 'low' as const }
-  const issue = `# Refused\n\n${get(root, plan.id, 'refusal.md')}\n\n# Your hand-back\n\n${prev}\n\n# Your diff\n\n\`\`\`\`diff\n${inlined(diffOf(root, plan.id))}\n\`\`\`\``
+  const issue = `# Refused\n\n${get(root, plan.id, 'refusal.md')}\n\n# Your hand-back\n\n${prev}\n\n${evidence(db, root, plan.id, diffOf(root, plan.id))}`
   const fired = await provider.fire({ ...packet(low, prompt, tight(root), issue, srcDir(root, plan.id), transcriptOf(root, plan.id, 2), false, [join(planDir(root, plan.id), 'step-2.handback.md')]), tools: [], wall: wall(db) })
   recorded(db, plan.id, 2, step.runs, hash, provider.name, low, fired, 'handback', staffedOn(db, root, plan, 2))
   observed(db, fired.limits)
@@ -512,12 +512,12 @@ function gated(db: Db, root: string, plan: PlanRow, src: string, diff: string): 
     const outside = outsideLanguage(languageFor(db, plan, src, false))
     const listed = internal(plan) ? tools(src, profile(root, repoOf(db, plan) ?? '')?.commands ?? {}, parse(diff).map((f) => f.path)) : []
     if (outside === null || listed.length > 0) return listed.map(([, args, bin]) => ({ language: TOOL[bin] ?? 'python', dir: '', command: [bin, ...args].join(' ') }))
-    return gates(src, { language: outside, files: filesOf(db, plan.id).map((f) => f.path) })
+    return gates(src, { language: outside, files: filesOf(db, plan.id).map((f) => f.path) }, [], parse(diff).map((f) => f.path))
       .map((g) => ({ language: g.language ?? outside, dir: g.dir, command: [g.bin, ...g.args].join(' ') }))
   }
   const paths = parse(diff).map((f) => f.path)
   const scope = contained(src, paths) ? 'no tests: the diff sits in its python subprojects'
-    : narrow(db, plan).length > 0 ? 'the tests this plan\'s files reach' : 'the whole suite'
+    : narrow(db, plan, profile(root, repoOf(db, plan) ?? '')?.rails?.checks === 'ci').length > 0 ?'the tests this plan\'s files reach' : 'the whole suite'
   const python = subprojects(src, paths).map((g) => ({ language: 'python', dir: g.dir, command: [g.bin, ...g.args].join(' ') }))
   return [{ language, dir: '', command: `every script the checkout names (${mode(src)}, ${scope})` }, ...python]
 }

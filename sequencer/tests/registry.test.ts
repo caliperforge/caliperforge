@@ -357,6 +357,25 @@ test('a held pr_path measure part is seen; a research one not', () => {
   expect(held('pr_path', '**What:** w\n\n## Parent ticket\n\n**Measure:** the parent counts')).toEqual([])
 })
 
+const gathered = (name: string, title: string, message: string): Drifted[] => {
+  const d = db()
+  briefed(d, 1, { title, what: null, why: null, ends: null })
+  logged(d, { plan: 1, kind: 'gather', actor: 'gather', outcome: 'pass', message, pointer: null, run: null }, '2026-10-02 10:00:00')
+  return drift(d, REGISTRY.filter((e) => e.name === name), NOW)
+}
+
+test('a growth packet of 120,000 bytes or more is seen', () => {
+  const seen = [{ name: 'growth_packet_size', state: 'seen', newest: '2026-10-02 10:00:00' }]
+  expect(gathered('growth_packet_size', 'growth 2026-10-02', '3 landed, 60 refused, 130000 bytes')).toMatchObject(seen)
+  expect(gathered('growth_packet_size', 'growth 2026-10-02', '3 landed, 60 refused, 4000 bytes')).toEqual([])
+  expect(gathered('growth_packet_size', 'daily 2026-10-02', '3 landed, 60 refused, 130000 bytes')).toEqual([])
+})
+
+test('an empty growth packet with its size is seen', () => {
+  expect(gathered('growth_packet_empty', 'growth 2026-10-02', '0 landed, 0 refused, 900 bytes'))
+    .toMatchObject([{ name: 'growth_packet_empty', state: 'seen', newest: '2026-10-02 10:00:00' }])
+})
+
 test('catchupRangeClearsSilent D4', () => {
   const d = db()
   const catchup = REGISTRY.filter((e) => e.name === 'writer_catchup')

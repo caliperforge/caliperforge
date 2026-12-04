@@ -48,9 +48,6 @@ vi.mock(import('../../rails/record.ts'), async (importOriginal) => {
   return { ...real, record: vi.fn(real.record) }
 })
 
-// a live tick's CF_CHECK_SLOTS reaches the suite it runs, and a check here would queue behind that tick's lanes
-delete process.env.CF_CHECK_SLOTS
-
 const head = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
 const UNPOINTED = 'built\n\n---\ndone:\n  - id: D1\n    status: done\n    pointer:\n---\n'
@@ -159,9 +156,10 @@ const ECOSYSTEMS: Record<string, string> = {
   'pyproject.toml': '[project]\nname = "widget"\n', 'uv.lock': 'version = 1\n',
   'foundry.toml': '[profile.default]\nsrc = "src"\n', 'foundry.lock': '{}\n',
   'package.json': '{"name": "widget"}\n', [PAD]: 'module.exports = 1\n',
+  '.cf/draft.md': '# draft\n',
 }
 const SOURCES = ['pkg/m.py', 'kotlin/Main.kt', 'rust/src/main.rs', 'pyproject.toml', 'foundry.toml', 'package.json']
-const LEFT_OUT = ['.pyc', '.gradle', 'kotlin/build', 'rust/target', 'uv.lock', 'foundry.lock', 'node_modules']
+const LEFT_OUT = ['.pyc', '.gradle', 'kotlin/build', 'rust/target', 'uv.lock', 'foundry.lock', 'node_modules', '.cf/draft.md']
 
 const CHECKED = once(async () => {
   const w = await FRESH()
@@ -190,9 +188,11 @@ test('a reused checkout drops intent-to-add build output', async () => {
   const { dir, base, root } = await ecosystems()
   const added = [PYC, CACHE, APP, 'uv.lock', 'foundry.lock', PAD]
   head(dir, ['add', '-f', '--intent-to-add', ...added])
+  head(dir, ['add', '-f', '.cf/draft.md'])
   head(dir, ['add', 'pkg/m.py'])
   checkout(root, 1, 'acme/widget', 'widget-12-a1')
-  expect(head(dir, ['ls-files', '--', ...added])).toBe('')
+  expect(head(dir, ['ls-files', '--', ...added, '.cf'])).toBe('')
+  expect(existsSync(join(dir, '.cf/draft.md'))).toBe(true)
   expect(head(dir, ['diff', '--cached', '--name-only'])).toBe('pkg/m.py')
   for (const path of LEFT_OUT) expect(gitDiff(dir, base)).not.toContain(path)
 })

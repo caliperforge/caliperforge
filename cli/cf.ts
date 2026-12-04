@@ -8,7 +8,6 @@ import { credential } from '../providers/credential.ts'
 import { mechanisms } from '../sequencer/drift.ts'
 import { CHAIN_MINUTES, dry, EACH, lap, tick } from '../sequencer/index.ts'
 import { garden } from '../sequencer/garden.ts'
-import { CHECK_SLOTS } from '../sequencer/checks.ts'
 import { halted, upgraded } from '../sequencer/upgrade.ts'
 import { late } from '../sequencer/signals.ts'
 import { signoffs } from '../sequencer/signoff.ts'
@@ -34,6 +33,7 @@ import { registerPaydesk } from './paydesk.ts'
 import { registerRefile } from './refile.ts'
 import { registerResearch } from './research.ts'
 import { registerPrecedents } from './cf-precedents.ts'
+import { registerProbe } from './probe.ts'
 import { registerRestore } from './restore.ts'
 import { registerSite } from './site.ts'
 import { desk, fileIssue, gh } from './gh.ts'
@@ -73,6 +73,7 @@ registerExport(cf, cli)
 registerBench(cf, cli)
 registerResearch(cf, cli)
 registerPrecedents(cf, cli)
+registerProbe(cf, cli)
 
 cf.command('health').action(() => {
   out(health(db(), root, new Date().toISOString().slice(0, 10)))
@@ -98,7 +99,6 @@ cf.command('lap').argument('<plan>', 'a plan the tick leased').requiredOption('-
   .description('run one leased job in this process, for the tick that forked it (#311)')
   .action(async (id: string, options: { from: string; stole?: string }) => {
     const at = headSha(root)
-    process.env.CF_CHECK_SLOTS ??= String(CHECK_SLOTS)
     const fired = await lap(db(), root, claudeAgentSdk, Number(id), Number(options.from),
       options.stole === undefined ? null : Number(options.stole), CHAIN_MINUTES, gh, () => headSha(root) !== at)
     out(`\n${FIRED}${JSON.stringify(fired)}\n`)
@@ -123,7 +123,6 @@ async function ticked(options: { dry?: boolean }, now: Date): Promise<void> {
   }
   const { auth } = credential()
   process.stderr.write(`auth ${auth.kind} from ${auth.from}\n`)
-  process.env.CF_CHECK_SLOTS ??= String(CHECK_SLOTS)
   const lines: string[] = []
   const fired = await tick(handle, root, claudeAgentSdk, now, undefined, undefined, CHAIN_MINUTES, gh, EACH, apart(fileURLToPath(import.meta.url)), lines,
     mechanisms(root, 'HEAD'))

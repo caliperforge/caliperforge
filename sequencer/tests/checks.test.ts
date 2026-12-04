@@ -21,6 +21,7 @@ import { tick } from '../index.ts'
 import { capped, faulted, narrow, offline } from '../rails.ts'
 import { recipes } from '../recipes.ts'
 import { streak } from '../refusal.ts'
+import { waiveRail } from '../waived.ts'
 import { get, put, srcDir } from '../workspace.ts'
 import { ATELIER, BROKEN, git, GREEN, GREETED, NAPPING, ORPHANED, pkg, RED, TIMEOUT } from './bases.ts'
 import { approve, built as edited, CARRIED, internalPlan, moveMain, ours, plan, stub, watched, world, type World } from './world.ts'
@@ -118,6 +119,29 @@ test('a red lint goes back to step 2 with its output, no reviewer', async () => 
     gate: 'pre_review', kind: 'rail', step: 3, outcome: 'refuse', rail_id: 'checks',
     origin_kind: 'rail', origin_ref: 'checks', tokens: 0, seconds: 0,
   })
+}, SLOW)
+
+async function waivedLint(): Promise<World> {
+  const w = mine(RED)
+  for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  expect(plan(w.db, ID).step).toBe(2)
+  waiveRail(w.db, w.root, ID, 'checks', 'coo', 'lint is red on main', 'https://x/run/1')
+  return w
+}
+
+test('a red lint waived reaches step 4 on the next tick', async () => {
+  const w = await waivedLint()
+  const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
+  expect(fired).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'pass' })
+  expect(fired?.note).toMatch(/^pre-review: six rails pass; checks waived at [0-9a-f]{12} by coo: lint is red on main \(evidence https:\/\/x\/run\/1\)$/)
+  expect(plan(w.db, ID).step).toBe(4)
+}, SLOW)
+
+test('new bytes after a waiver refuse checks:lint again', async () => {
+  const w = await waivedLint()
+  edited(w.root, ID, 'export const two = (): number => 2')
+  const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
+  expect(fired).toMatchObject({ plan: ID, step: 3, outcome: 'refuse', spans: ['checks:lint'] })
 }, SLOW)
 
 test('green scripts move to step 4 with a pass row for `proof()`', async () => {
@@ -326,6 +350,7 @@ test('#77: first build runs the suite; a rebuild what it reaches', () => {
   record(w.db, 1, [{ path: 'store/plans.ts', is_new: false }, { path: 'store/lanes.ts', is_new: false }])
 
   expect(narrow(w.db, row)).toEqual([])
+  expect(narrow(w.db, row, true)).toEqual(['store/plans.ts', 'store/lanes.ts'])
   built(w, 1)
   expect(narrow(w.db, row)).toEqual([])
   built(w, 2)
@@ -704,7 +729,7 @@ test('D1 excluded keeps each line once across a missing newline', () => {
   writeFileSync(join(src, '.git', 'info', 'exclude'), '# local')
   excluded(src)
   excluded(src)
-  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('# local\n.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n')
+  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('# local\n.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n.cf/\n')
 })
 
 test('excluded un-ignores each listed lockfile once, after BUILT', () => {
@@ -712,14 +737,14 @@ test('excluded un-ignores each listed lockfile once, after BUILT', () => {
   mkdirSync(join(src, '.git', 'info'), { recursive: true })
   excluded(src, [], ['python/uv.lock', 'foundry.lock'])
   excluded(src, [], ['python/uv.lock', 'foundry.lock'])
-  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n!/python/uv.lock\n!/foundry.lock\n')
+  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n.cf/\n!/python/uv.lock\n!/foundry.lock\n')
 })
 
 test('excluded writes no line for a listed non-lockfile', () => {
   const src = tree({})
   mkdirSync(join(src, '.git', 'info'), { recursive: true })
   excluded(src, [], ['src/a.py', 'node_modules/x/index.js'])
-  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n')
+  expect(readFileSync(join(src, '.git', 'info', 'exclude'), 'utf8')).toBe('.cf-derived/\n__pycache__/\n.gradle/\nbuild/\ntarget/\nuv.lock\nfoundry.lock\n.venv/\nnode_modules/\n.cf/\n')
 })
 
 test('a workflow checkout path is excluded once before gates run', () => {
@@ -796,13 +821,21 @@ test.each([null, '101'])('a harness clone is gone after clippy exits %s, each la
     return code !== null && args[0] === 'clippy' ? { ok: false, code, output: 'error: unused' } : { ok: true, output: '' }
   }
   const outside: Outside = { language: 'python', files: ['harness/keychain/src/main.rs'] }
-  const first = checks(src, OWN, run, [], outside)
+  const first = checks(src, OWN, run, [], outside, outside.files)
   expect(existsSync(join(src, 'keychain'))).toBe(false)
-  expect(checks(src, OWN, run, [], outside)).toEqual(first)
+  expect(checks(src, OWN, run, [], outside, outside.files)).toEqual(first)
   expect(existsSync(join(src, 'keychain'))).toBe(false)
   expect(first?.code ?? null).toBe(code)
   expect(held).toEqual([false, false, false, false, false, false])
   expect(seen.filter((c) => c === 'clone https://github.com/o/k keychain')).toHaveLength(2)
+})
+
+test('a kotlin plan whose listed .rs is untouched runs no cargo', () => {
+  const src = nested({ ...KEYCHAIN, '.git/info/exclude': '', 'kotlin/build.gradle.kts': '', 'kotlin/src/Runner.kt': '' })
+  const bins: string[] = []
+  const run: Run = (...[, , bin]) => { bins.push(bin ?? 'npm'); return { ok: true, output: '' } }
+  expect(checks(src, OWN, run, [], { language: 'kotlin', files: ['kotlin/src/Runner.kt', 'harness/keychain/src/main.rs'] }, ['kotlin/src/Runner.kt'])).toBeNull()
+  expect(bins).toEqual(['gradle'])
 })
 
 test('the caliperforge and atelier profiles run the same commands', () => {
@@ -1137,6 +1170,7 @@ function locked(w: World, pid: number, place = 'checks.lock'): string {
 test('a live tick\'s checks lock holds step 3, running nothing', async () => {
   const w = mine(GREEN)
   locked(w, process.ppid)
+  locked(w, process.ppid, 'checks.lock.1')
   for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED))
 
   const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
@@ -1155,27 +1189,18 @@ test('a dead holder\'s checks lock is taken, then released', async () => {
   }
 }, SLOW)
 
-/** Two step 3 places, and `npm()`'s slots in a temp dir rather than the host's. */
-function two(): void {
-  vi.stubEnv('CF_CHECK_SLOTS', '2')
-  vi.stubEnv('CF_CHECK_SLOTS_DIR', mkdtempSync(join(tmpdir(), 'cf-slots-')))
-}
-
-test('D1 a whole suite waits on place 0 though place 1 is free', async () => {
-  two()
+test('our repo\'s first pass takes place 1 while place 0 is held', async () => {
   const w = mine(GREEN)
   locked(w, process.ppid)
   for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  record(w.db, ID, [{ path: 'store/plans.ts', is_new: false }])
 
-  const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
-  expect(fired).toMatchObject({ step: 3, note: 'checks wait: plan 9 is running its tests' })
-  expect(plan(w.db, ID).step).toBe(3)
-  expect(verdictRows(w.db, ID).filter((v) => v.rail_id === 'checks')).toEqual([])
+  await tick(w.db, w.root, stub(CARRIED))
+  expect(plan(w.db, ID).step).not.toBe(3)
   expect(existsSync(join(w.root, '.cf', 'checks.lock.1'))).toBe(false)
 }, SLOW)
 
 test('D2 a rebuild takes place 1 while place 0 is held', async () => {
-  two()
   const w = mine(GREEN)
   locked(w, process.ppid)
   for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED))
@@ -1188,8 +1213,7 @@ test('D2 a rebuild takes place 1 while place 0 is held', async () => {
   expect(existsSync(join(w.root, '.cf', 'checks.lock.1'))).toBe(false)
 }, SLOW)
 
-test('D3 a whole suite takes place 0 while place 1 is held', async () => {
-  two()
+test('D3 a first pass takes place 0 while place 1 is held', async () => {
   const w = mine(GREEN)
   locked(w, process.ppid, 'checks.lock.1')
   for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CARRIED))

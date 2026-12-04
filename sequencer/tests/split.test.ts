@@ -7,7 +7,7 @@ import { tick } from '../index.ts'
 import { assembly } from '../home.ts'
 import { following, languages, parted, released } from '../split.ts'
 import { inputs } from '../output.ts'
-import { built, MEASURE, misrouted, moved, rerouted, UNBUILT } from '../reroute.ts'
+import { built, MEASURE, misrouted, moved, rerouted, UNBUILT, WHY } from '../reroute.ts'
 import { holdOf } from '../../store/holds.ts'
 import { upsertRule } from '../../store/index.ts'
 import { take } from '../../store/leases.ts'
@@ -773,6 +773,7 @@ test('a part the measurer sent to build stays on build', () => {
   const { w, a } = forced()
   const parent = plan(w.db, ID)
   const lane = parent.lane ?? 'machine'
+  put(w.root, a, 'ask.md', `${maybe(w.root, a, 'ask.md') ?? ''}\n${WHY}\n\nit reads the built binary\n`)
   expect(built(w.db, w.root, a, UNBUILT)).toBe(lane)
   expect(plan(w.db, a)).toMatchObject({ template: parent.template, pipe_id: parent.pipe_id, lane, state: 'queued', step: 0 })
   expect(ofKind(w.db, 'return').map((e) => [e.plan, e.message])).toEqual([[a, `research → ${lane}: the measurer needs a build`]])

@@ -37,6 +37,7 @@ import { fenceFor, languageFor } from './route.ts'
 import { diffOf, doneIds, drop, get, handedBack as handbackOf, maybe, PR_BRANCH, put, srcDir } from './workspace.ts'
 import type { Wire } from './push.ts'
 import { repoOf } from './ready.ts'
+import { waivers } from './waived.ts'
 
 type Rails = Profile['rails']
 
@@ -58,16 +59,16 @@ export function preReview(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   if (refusal !== null) return refusal
   const bare = unbuilt(root, plan.id)
   const handback = bare ? '' : handbackOf(root, plan.id)
-  const diff = diffOf(root, plan.id)
+  const diff = diffOf(root, plan.id), waived = waivers(root, plan.id, digestOf(diff))
   if (bare && filesOf(db, plan.id).length === 0) recordFiles(db, plan.id, parse(diff).map((f) => ({ path: f.path, is_new: false })))
-  const unaudited = bare ? null : completed(db, root, plan.id, handback, diff)
+  const unaudited = bare || waived.has('completion-audit') ? null : completed(db, root, plan.id, handback, diff)
   if (unaudited !== null) return unaudited
-  for (const [rail, run] of rest(db, root, plan, handback, diff, on)) {
+  for (const [rail, run] of rest(db, root, plan, handback, diff, on).filter(([rail]) => !waived.has(rail))) {
     const verdict = run()
     recordRail(db, join(root, 'rails', rail), plan.id, verdict, 0)
     if (verdict.outcome !== 'pass') return named(rail, verdict)
   }
-  return on?.ratchet === true ? ratchetFirst(db, root, plan, diff, on, commands, finishes, wire) : suite(db, root, plan, on, commands, finishes, wire)
+  return on?.ratchet === true ? ratchetFirst(db, root, plan, diff, on, commands, finishes, waived.get('checks'), wire) : suite(db, root, plan, on, commands, finishes, waived.get('checks'), wire)
 }
 
 /** An adopted branch no builder has handed back yet. */
@@ -108,18 +109,19 @@ function judged(root: string, plan: number, diff: string, handback: string): boo
 }
 
 /** Only findings on paths the diff touches are the job's: the rest is main's debt. A held step comes round again, so it warns once not held. */
-function ratchetFirst(db: Db, root: string, plan: PlanRow, diff: string, on: Rails, commands: Commands, finishes: Finish, wire?: Wire): Outcome {
+function ratchetFirst(db: Db, root: string, plan: PlanRow, diff: string, on: Rails, commands: Commands, finishes: Finish, waiver: string | undefined, wire?: Wire): Outcome {
   const { mode: set, raises } = ratchetRules(db)
   const touched = new Set(parse(diff).map((f) => f.path))
   const found = ratcheted(srcDir(root, plan.id), raises).filter((f) => touched.has(f.path))
   const message = found.map((f) => f.message).join('; ')
   if (found.length > 0 && set === 'refuse') return { outcome: 'refuse', spans: found.map((f) => `ratchet:${f.path}`), note: 'ratchet: the job grew a file past its budget', message }
-  const outcome = suite(db, root, plan, on, commands, finishes, wire)
+  const outcome = suite(db, root, plan, on, commands, finishes, waiver, wire)
   if (found.length > 0 && outcome.held !== true) logged(db, { plan: plan.id, kind: 'ratchet', actor: 'ratchet', outcome: 'pass', message: `would refuse: ${message}`, pointer: null, run: null })
   return outcome
 }
 
-function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Commands, finishes: Finish, wire?: Wire): Outcome {
+function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Commands, finishes: Finish, waiver: string | undefined, wire?: Wire): Outcome {
+  if (waiver !== undefined) return { outcome: 'pass', spans: [], note: `pre-review: six rails pass; checks ${waiver}` }
   // a stranger's npm scripts never run on this host. A stranger's repo in a language with its own seat runs that
   // language's gates: its builder already ran them at step 2, and a red fork CI after the reviews costs more.
   const local = on?.checks !== undefined
@@ -135,7 +137,7 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
   }
   const heard: string[] = []
   if (local || outside !== null || guide.length > 0) {
-    const files = narrow(db, plan)
+    const files = narrow(db, plan, on?.checks === 'ci')
     const alone = maybe(root, plan.id, 'step-3.capped') !== null
     const holder = alone ? lock(root, plan.id, new Date(), undefined, true) : local && files.length === 0 ? lock(root, plan.id, new Date(), 1) : lock(root, plan.id)
     if (holder !== null) return { outcome: 'pass', held: true, spans: ['checks'], note: `checks wait: plan ${String(holder.plan)} is running its tests` }
@@ -180,13 +182,13 @@ export function offline(failed: Failure): Outcome | null {
 }
 
 /**
- * The first build's lap runs the whole suite, so every job is judged against it once, on the tree it
- * built on. A rebuild only touched the plan's own files, so its lap runs the tests those files reach and
- * the suite is not paid for again.
- * A rebuild with no recorded file list gets the whole suite, which is the safe way to know nothing.
+ * A repo on GitHub CI narrows on every pass: GitHub runs its whole suite. Elsewhere the first build's lap
+ * runs the whole suite, so every job is judged against it once, on the tree it built on. A rebuild only
+ * touched the plan's own files, so its lap runs the tests those files reach and the suite is not paid for again.
+ * A plan with no recorded file list gets the whole suite, which is the safe way to know nothing.
  */
-export function narrow(db: Db, plan: PlanRow): string[] {
-  return rebuilt(db, plan.id) ? filesOf(db, plan.id).map((f) => f.path) : []
+export function narrow(db: Db, plan: PlanRow, ci = false): string[] {
+  return ci || rebuilt(db, plan.id) ? filesOf(db, plan.id).map((f) => f.path) : []
 }
 
 function noted(db: Db, plan: number): Run {

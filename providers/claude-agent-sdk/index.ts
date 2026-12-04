@@ -248,14 +248,15 @@ function ran(packet: Packet, args: unknown): SyncHookJSONOutput {
   const refused = deny(`ruling:seat.tools refuses the command ${JSON.stringify(command)}`)
   if (packet.tools.includes('Bash(git submodule add:*)') && /^git(?:\s|$)/.test(rest)) {
     const reason = unlisted(packet, rest)
-    return reason === undefined ? refused : reason === null ? allow() : deny(reason)
+    if (reason !== undefined) return reason === null ? allow() : deny(reason)
+    if (/^git submodule(?:\s|$)/.test(rest)) return refused
   }
   if (packet.tools.includes('Bash(git clone:*)') && /^git(?:\s|$)/.test(rest)) {
     const dir = (CLONE.exec(rest) ?? MEASURED.exec(rest))?.[1]
     return dir !== undefined && packet.refuse(`.cf/measure/${dir}`) === null ? { continue: true } : refused
   }
   if (packet.tools.includes('Bash(git worktree add:*)') && /^git(?:\s|$)/.test(rest)) return rigged(packet, rest) ? allow() : refused
-  return admitted(packet.tools, rest) && (!/^aws(?:\s|$)/.test(rest) || UNSIGNED.test(rest)) ? { continue: true } : refused
+  return admitted(packet.tools, rest) && !OUTPUT.test(rest.replace(/['"\\]/g, '')) && (!/^aws(?:\s|$)/.test(rest) || UNSIGNED.test(rest)) ? { continue: true } : refused
 }
 
 /** `cd <cwd> && ` moves nowhere, so what follows it is judged alone; a folder bash would expand is never stripped. */
@@ -267,6 +268,9 @@ const MEASURED = /^git -C \.cf\/measure\/([\w-][\w.-]*) checkout [0-9a-f]{7,40}$
 
 /** The only gh a seat holding `Bash(gh workflow run:*)` runs: one workflow on main of one of our repos. */
 const DISPATCH = /^gh workflow run \w[\w-]*(?:\.ya?ml)? --repo caliperforge\/[\w.-]+ --ref main$/
+
+/** The one `git log` option that writes a file, git-log(1) `--output=<file>`, read with the shell's quotes removed. */
+const OUTPUT = /^git log\s(?:.*\s)?--output(?:=|\s|$)/
 
 /** The only aws a seat holding `Bash(aws s3:*)` runs: an unsigned s3 read. */
 const UNSIGNED = /^aws s3 (?:ls|cp|sync)(?: \S+)* --no-sign-request(?: \S+)*$/

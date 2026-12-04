@@ -191,7 +191,7 @@ const SENT = (actors: string): string => `coalesce((SELECT max(julianday(e.at)) 
  * so it is every run since the later of the latest refusal a person cleared and the latest
  * `return` or `retry` by `ceo`, `coo` or `director`. Cache reads are not counted.
  */
-export function overBudget(db: Db, plan: number): { spent: number; ceiling: number } | null {
+export function budget(db: Db, plan: number): { spent: number; ceiling: number } | null {
   const row = db.prepare(`SELECT
       (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'plan.token_ceiling') AS ceiling,
       (SELECT coalesce(sum(r.input_tokens + r.output_tokens), 0) FROM runs r
@@ -199,7 +199,12 @@ export function overBudget(db: Db, plan: number): { spent: number; ceiling: numb
           (SELECT max(julianday(f.at)) FROM refusals f WHERE f.plan = ? AND f.cleared = 1), 0),
           ${SENT("'ceo', 'coo', 'director'")})) AS spent`)
     .get(plan, plan, plan) as { ceiling: number | null; spent: number }
-  return row.ceiling !== null && row.spent >= row.ceiling ? { spent: row.spent, ceiling: row.ceiling } : null
+  return row.ceiling === null ? null : { spent: row.spent, ceiling: row.ceiling }
+}
+
+export function overBudget(db: Db, plan: number): { spent: number; ceiling: number } | null {
+  const got = budget(db, plan)
+  return got !== null && got.spent >= got.ceiling ? got : null
 }
 
 /** The director has sent the plan round since a person last did. */

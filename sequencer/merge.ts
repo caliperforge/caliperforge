@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { recount } from '../checks/ratchet.ts'
 import { fill, SEED } from '../cli/digests.ts'
 import type { Db } from '../store/index.ts'
@@ -12,13 +13,15 @@ import type { Outcome } from './kind.ts'
 import { headOf } from './push.ts'
 import { mapOf } from './steps.ts'
 import { firstLine } from './unpolled.ts'
-import { abortMerge, behindMain, cloned, commitMerge, conflicted, diffOf, diffSince, fetchMain, get, holds, maybe, merging, mergeMain, narrowing,
-  put, recut, restand, srcDir, theirs, unmerged } from './workspace.ts'
+import { abortMerge, cloned, commitMerge, conflicted, diffOf, diffSince, fetchMain, get, holds, MAIN, maybe, mergeBase, merging, mergeMain, narrowing,
+  overtaken, put, recut, reground, restand, srcDir, theirs, unmerged } from './workspace.ts'
 
 const ratchet = (path: string): boolean => path === 'ratchet.json' || path.endsWith('/ratchet.json')
 
 /**
- * Step 3's base, one tick before the ready and batch gates: a merge returns no outcome,
+ * Step 3's base, one tick before the ready and batch gates. It merges main only when a gate already
+ * took it, main changed one of the job's files, or the branch no longer merges clean; otherwise the
+ * head and its `ci` run stay as they are, and the landing step merges. A merge returns no outcome,
  * so the rails judge the merged tree in this same tick, and it spends none of the `base.merged`
  * budget those two count their one miss against. A conflict outside the ratchet files and the seed is the builder's to settle, so the
  * refusal names the unmerged paths and rewinds onto the build. A tick that stopped inside a merge
@@ -32,11 +35,23 @@ export function freshBase(db: Db, root: string, plan: PlanRow): Outcome | null {
   if (conflicted(src)) abortMerge(src)
   restand(root, plan.id)
   const main = fetchMain(src)
-  if (!behindMain(src, main)) return null
+  if (mergeBase(src) === main) {
+    overtaken(root, plan.id, main)
+    return null
+  }
+  if (!needed(root, plan.id, src, main)) return null
   const paths = takeMain(db, root, plan, src, main, mapOf(plan.template).at(plan.step).step)
   if (paths === null) return null
   recut(root, plan.id)
   return { outcome: 'refuse', spans: paths, note: 'main moved and the branch conflicts with it; cut again from main', rewind: 2, moved: true }
+}
+
+function needed(root: string, plan: number, src: string, main: string): boolean {
+  if (maybe(root, plan, 'base.merged') !== null) return true
+  headOf(root, plan)
+  const { incoming, mine } = merging(src, get(root, plan, 'base.sha').trim(), main)
+  return incoming.some((path) => mine.includes(path))
+    || spawnSync('git', ['merge-tree', '--write-tree', '--no-messages', 'HEAD', MAIN], { cwd: src }).status !== 0
 }
 
 /**
@@ -68,7 +83,7 @@ function takeMain(db: Db, root: string, plan: PlanRow, src: string, main: string
     commitMerge(src, [...paths.some(ratchet) ? recount(src, [...incoming, ...mine]) : [], ...filled])
   }
   recordMerge(db, plan.id, step, { main, incoming, mine, overlap, clean: true })
-  put(root, plan.id, 'base.sha', `${main}\n`)
+  reground(root, plan.id)
   return null
 }
 
@@ -117,7 +132,7 @@ export function baseMoved(db: Db, root: string, plan: PlanRow): Outcome | null {
   if (!cloned(src)) return null
   if (conflicted(src)) return toRails(root, plan, 'base:conflict', 'the checkout has unmerged paths from a tick that stopped mid-merge')
   const main = fetchMain(src)
-  if (!behindMain(src, main)) return null
+  if (mergeBase(src) === main) return null
   if (maybe(root, plan.id, 'base.merged') !== null) return toRails(root, plan, 'base:stale', 'main moved again')
   if (takeMain(db, root, plan, src, main, mapOf(plan.template).at(plan.step).step) !== null) return toRails(root, plan, 'base:conflict', 'the branch conflicts with main')
   put(root, plan.id, 'base.merged', `${main}\n`)

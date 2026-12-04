@@ -1,8 +1,10 @@
 import type { Installation } from '../cli/gh.ts'
+import { digestOf } from '../store/approvals.ts'
 import { logged, pointers } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
-import type { Holder } from '../store/plans.ts'
-import { FORK, headSha, maybe, put, srcDir } from './workspace.ts'
+import { advance, planById, type Holder } from '../store/plans.ts'
+import { addRail, verdictRows } from '../store/verdict.ts'
+import { diffOf, FORK, headSha, maybe, put, srcDir } from './workspace.ts'
 
 export const WAIVED = 'greptile.waived'
 
@@ -32,4 +34,36 @@ export function waive(db: Db, root: string, plan: number, by: Holder, why: strin
   put(root, plan, WAIVED, `${maybe(root, plan, WAIVED) ?? ''}${sha} ${by} ${why}\n`)
   logged(db, { plan, kind: WAIVED, actor: by, outcome: 'pass', message: why, pointer: sha, run: null })
   return sha
+}
+
+const RAILS = 'rails.waived'
+
+export const WAIVABLE: readonly string[] = ['completion-audit', 'tight', 'test-weakened', 'identifiers', 'checks']
+
+export function waiveRail(db: Db, root: string, plan: number, rail: string, by: Holder, why: string, evidence: string): string {
+  if (rail === 'secret-scan' || rail === 'authority') throw new Error(`${rail} is never waived`)
+  if (!WAIVABLE.includes(rail)) throw new Error(`<rail> takes ${WAIVABLE.join(', ')}, not ${rail}`)
+  if (why.trim() === '' || why.includes('\n')) throw new Error('--why takes one non-empty line')
+  if (evidence === '' || /\s/.test(evidence)) throw new Error('--evidence takes one pointer without whitespace')
+  if ((verdictRows(db, plan).findLast((v) => v.rail_id === rail)?.outcome ?? 'pass') === 'pass') throw new Error(`plan ${String(plan)} has no ${rail} refusal to waive`)
+  const head = digestOf(diffOf(root, plan))
+  put(root, plan, RAILS, `${maybe(root, plan, RAILS) ?? ''}${head} ${rail} ${by} ${evidence} ${why}\n`)
+  addRail(db, 'pre_review', 3, plan, rail, { outcome: 'pass', subject_digest: head, spans: [], origin_kind: 'ruling', origin_ref: evidence, message: `waived by ${by}: ${why}`, defect_class: null }, 0)
+  logged(db, { plan, kind: 'rail.waived', actor: by, outcome: 'pass', message: `${rail}: ${why}`, pointer: evidence, run: null })
+  advance(db, planById(db, plan), 3)
+  return head
+}
+
+export function waivers(root: string, plan: number, head: string): Map<string, string> {
+  const found = new Map<string, string>()
+  for (const line of (maybe(root, plan, RAILS) ?? '').split('\n')) {
+    const [at, rail = '', by = '', evidence = '', ...why] = line.split(' ')
+    if (at === head && WAIVABLE.includes(rail)) found.set(rail, `waived at ${head.slice(0, 12)} by ${by}: ${why.join(' ')} (evidence ${evidence})`)
+  }
+  return found
+}
+
+export function railWaivers(root: string, plan: number): string[] {
+  const found = [...waivers(root, plan, digestOf(diffOf(root, plan)))].map(([rail, text]) => `${rail} ${text}`)
+  return found.length === 0 ? [] : [`- Waived rails: ${found.join('; ')}`]
 }

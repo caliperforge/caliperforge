@@ -1,14 +1,16 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Read } from '../../cli/gh.ts'
 import type { Packet, Provider } from '../../providers/kind.ts'
 import { posts } from '../../store/desk.ts'
-import { eventsOf, kindsOf, runRows } from '../../store/events.ts'
+import { eventsOf, kindsOf, runAt, runRows } from '../../store/events.ts'
+import { addRule } from '../../store/index.ts'
 import { get, LANE, set } from '../../store/lanes.ts'
 import { returnToLane } from '../../store/holds.ts'
-import { dropPlan, end, held, planRows, putPlan } from '../../store/plans.ts'
+import { reader } from '../../store/metrics.ts'
+import { dropPlan, end, held, planById, planRows, putPlan } from '../../store/plans.ts'
 import { fingerprint, refusalsOf, refused, WHY } from '../../store/refusals.ts'
 import { check, gather, question, record, sourced } from '../../templates/research.ts'
 import { rigged } from '../../templates/rig.ts'
@@ -793,11 +795,54 @@ test('measure D1: a Measure line fires measurer with HEAD', async () => {
   expect(packet?.prompt).toContain(`# HEAD\n\n${head}`)
   expect(packet?.idle).toBeUndefined()
   expect(packet?.cwd).toBe(srcDir(w.root, 1))
-  expect(packet?.env).toBeUndefined()
+  expect(packet?.env).toEqual({ TMPDIR: join(srcDir(w.root, 1), '.cf/measure/1/tmp') })
+  expect(existsSync(join(srcDir(w.root, 1), '.cf/measure/1/tmp'))).toBe(true)
   expect(existsSync(join(dir, 'cf_work/measure/1'))).toBe(false)
   expect(ran(w)).toEqual(['measurer'])
   expect(JSON.parse(maybe(w.root, 1, 'runs.json') ?? '')).toEqual([{ command: RUN, output: 'cold start:\n  41 ms' }])
   expect(existsSync(join(srcDir(w.root, 1), '.cf/measure/suite'))).toBe(false)
+})
+
+test('the measurer is told the tokens left under the ceiling', async () => {
+  home()
+  const w = researching(MEASURE)
+  const head = headed(w)
+  set(w.db, 'plan.token_ceiling', '1000', 'ceo', '2026-12-03')
+  addRule(w.db, { id: 'typescript_specialist', kind: 'card', path: 'rules/roster/typescript_specialist.yaml', content_hash: 'a'.repeat(64), loaded_at: '2026-12-03' })
+  runAt(w.db, 1, 2, 'typescript_specialist', new Date().toISOString())
+  w.db.exec('UPDATE runs SET input_tokens = 300, output_tokens = 100')
+  question(w.root, plan(w.db, 1))
+  const seen: Packet[] = []
+  await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p)))
+  expect(seen[0]?.prompt).toContain('# Ceiling\n\n600')
+  const asked = researching()
+  set(asked.db, 'plan.token_ceiling', '1000', 'ceo', '2026-12-03')
+  const plain: Packet[] = []
+  await gather(asked.db, asked.root, plan(asked.db, 1), mapOf('research').at(1),
+    { name: 'claude-agent-sdk', fire: (p) => { plain.push(p); return seats(FOUND).fire(p) } })
+  expect(plain[0]?.prompt).not.toContain('# Ceiling')
+})
+
+test('a measurer on our checkout gets a read-only copy of cf.db', async () => {
+  home()
+  const w = researching(MEASURE)
+  const head = headed(w)
+  question(w.root, plan(w.db, 1))
+  const seen: Packet[] = []
+  const gathered = () => gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p)))
+  expect(await gathered()).toMatchObject({ outcome: 'pass' })
+  const copy = join(srcDir(w.root, 1), '.cf/measure/1/cf.db')
+  expect(seen[0]?.prompt).toContain('# cf.db\n\n.cf/measure/1/cf.db')
+  expect(planById(reader(copy), 1).template).toBe('research')
+  expect(reader(copy).pragma('journal_mode', { simple: true })).toBe('delete')
+  expect(statSync(copy).mode & 0o222).toBe(0)
+  set(w.db, 'plan.token_ceiling', '1000', 'ceo', '2026-12-03')
+  const left = join(srcDir(w.root, 1), '.cf/measure/1/tmp/left.log')
+  writeFileSync(left, 'x')
+  expect(await gathered()).toMatchObject({ outcome: 'pass' })
+  expect(get(reader(copy), 'plan.token_ceiling')).toBe('1000')
+  expect(existsSync(left)).toBe(false)
+  expect(seen[1]?.refuse('v2/PROPOSAL_2026-12-03_cleanup-scan.md')).toMatchObject({ origin_ref: 'seat.write_paths' })
 })
 
 const RIGGED = `${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`
@@ -827,8 +872,10 @@ test('fuzz-rig: the measurer runs in a fresh clone of main', async () => {
   const [packet] = seen
   expect(packet?.cwd).toBe(clone)
   expect(packet?.offline).toBeUndefined()
+  expect(packet?.env).toBeUndefined()
   expect(headSha(clone)).toBe(sha)
   expect(packet?.prompt).toContain(`# HEAD\n\n${sha}`)
+  expect(packet?.prompt).not.toContain('# cf.db\n\n')
   expect(packet?.refuse('src/x.ts')).toBeNull()
   for (const path of [join(srcDir(w.root, 1), 'x.ts'), join(clone, '../2/x.ts')]) expect(packet?.refuse(path)).toMatchObject({ origin_ref: 'seat.write_paths' })
   expect(await check(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass' })
@@ -1117,7 +1164,8 @@ test('long job D2: a Run reply launches into the ask Output', async () => {
   expect(JSON.parse(maybe(w.root, 1, 'job.json') ?? '')).toMatchObject({ command: 'echo measured', out })
 })
 
-const NEEDS_BUILD = 'This needs the network.\n\n```\n---\noutcome: needs_build\n---\n```\n'
+const REASON = 'needs a script this checkout does not hold'
+const NEEDS_BUILD = `This needs the network.\n\n\`\`\`\n---\noutcome: needs_build\nreason: ${REASON}\n---\n\`\`\`\n`
 
 /** The measurer answers needs_build and the fetcher `reply`. */
 const unbuilt = (reply: string, seen: (packet: Packet) => void): Provider => ({
@@ -1209,10 +1257,23 @@ test('needs_build D1: a measurer needs_build moves to build', async () => {
     .toEqual({ outcome: 'pass', spans: [], note: 'measurer: the measurer needs a build: sent to the machine lane', rewind: 0 })
   expect(plan(w.db, 1)).toMatchObject({ template: 'pr_path', lane: 'machine', step: 0, state: 'queued' })
   expect(eventsOf(w.db, 1, 'return')).toMatchObject([{ actor: 'tick', message: UNBUILT }])
+  expect(maybe(w.root, 1, 'ask.md')).toMatch(new RegExp(`\\n## Why the measurer needs a build\\n\\n${REASON}\\n$`))
   expect(maybe(w.root, 1, 'question.md')).toBeNull()
   expect(maybe(w.root, 1, 'answer.md')).toBeNull()
   expect(maybe(w.root, 1, 'sources.json')).toBeNull()
   expect(maybe(w.root, 1, 'runs.json')).toBeNull()
+})
+
+test.each(['', 'reason:  \n'])('a reasonless measurer needs_build refuses (%j)', async (reason) => {
+  const w = researching(MEASURE, 1, ORIGIN)
+  headed(w)
+  question(w.root, plan(w.db, 1))
+  const ask = maybe(w.root, 1, 'ask.md')
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(`---\noutcome: needs_build\n${reason}---\n`, () => undefined)))
+    .toMatchObject({ outcome: 'refuse', spans: ['measurer.reason'], note: 'measurer: needs_build has no reason: line' })
+  expect(plan(w.db, 1)).toMatchObject({ template: 'research' })
+  expect(eventsOf(w.db, 1, 'return')).toEqual([])
+  expect(maybe(w.root, 1, 'ask.md')).toBe(ask)
 })
 
 test('needs_build D1: a handed measurer needs_build moves to build', async () => {

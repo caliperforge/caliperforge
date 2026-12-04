@@ -1,8 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join } from 'node:path'
-import { alive } from '../store/leases.ts'
 import type { Profile } from '../store/profile.ts'
 import { exitedOutside } from './exited.ts'
 import { checkouts, gates, type Gate, type Outside, type OutsideLanguage, unclone, waived } from './gates.ts'
@@ -79,12 +77,12 @@ function project(src: string): string | null {
 /**
  * `narrow` is the plan's own file list. Given one, the tests run is `vitest related` over those
  * paths -- every test the import graph says they can reach -- instead of the whole suite. The first pass
- * through step 3 passes none, so every job still runs the suite whole once, against the tree it built on.
+ * through step 3 passes none on a repo not on GitHub CI, so every such job still runs the suite whole once, against the tree it built on.
  * `tests`, given, are the only test files a vitest suite runs, and none runs on an empty list.
  */
 export function checks(src: string, given: Commands, run: Run = npm, narrow: string[] = [], outside: Outside | null = null, touched: string[] = [], minutes?: number, said?: (line: string) => void, tests?: string[]): Failure | null {
   fill(src)
-  if (outside !== null) { excluded(src, checkouts(src).map((c) => `${c.path}/`)); unclone(src); try { return gated(src, gates(src, outside, given.excused), run, given.excused ?? [], said) } finally { unclone(src) } }
+  if (outside !== null) { excluded(src, checkouts(src).map((c) => `${c.path}/`)); unclone(src); try { return gated(src, gates(src, outside, given.excused, touched), run, given.excused ?? [], said) } finally { unclone(src) } }
   const parsed = given.node === undefined ? null : gated(src, syntax(src, given.node, touched), run)
   if (parsed !== null) return parsed
   const unparsed = given.json === true ? malformed(src, touched) : null
@@ -165,7 +163,7 @@ function settled(gate: Gate, ran: Ran, excused: string[]): Ran {
   return spans.length > 0 && spans.every((s) => excused.includes(s)) ? { ok: true, output: ran.output } : ran
 }
 
-export const BUILT = [`${DERIVED}/`, '__pycache__/', '.gradle/', 'build/', 'target/', 'uv.lock', 'foundry.lock', '.venv/', 'node_modules/']
+export const BUILT = [`${DERIVED}/`, '__pycache__/', '.gradle/', 'build/', 'target/', 'uv.lock', 'foundry.lock', '.venv/', 'node_modules/', '.cf/']
 
 /** The derived data is build output: never staged, never in the diff the reviewers read; a `listed` lockfile is negated after it, as the last matching line decides. */
 export function excluded(src: string, extra: string[] = [], listed: string[] = []): void {
@@ -328,68 +326,15 @@ function weighed(bin: string, args: string[], note?: Note): boolean {
 export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.includes(bin) ? XCODE_CAP : CAP, note?: Note, env?: NodeJS.ProcessEnv): Ran {
   const command = `${bin} ${args.join(' ')}`
   const weighs = weighed(bin, args, note)
-  const held = slot(undefined, undefined, undefined, () => note?.('waiting for a check slot', command))
   note?.('checks', command)
   try {
     const done = spawnSync(bin, args, { cwd, encoding: 'utf8', timeout: cap, maxBuffer: MAX,
-      env: { ...unslotted(), ...env } })
+      env: { ...process.env, ...env } })
     if (done.error !== undefined && typeof done.stdout !== 'string') return { ok: false, code: '127', output: `${bin}: ${done.error.message}` }
     const output = `${done.stdout}${done.stderr}`
     const capped = (done.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? { capped: true as const } : {}
     return done.status === 0 ? { ok: true, output } : { ok: false, code: String(done.status ?? 1), output, ...capped }
   } finally {
-    if (held !== null) free(held)
     if (weighs) unweigh(process.pid)
   }
-}
-
-/**
- * The run's own tests must not queue for the slots the run holds, or every test that reaches `npm()` waits until
- * the cap kills the suite.
- */
-function unslotted(): NodeJS.ProcessEnv {
-  const env = { ...process.env }
-  delete env.CF_CHECK_SLOTS
-  delete env.CF_CHECK_SLOTS_DIR
-  return env
-}
-
-/**
- * Every lane's suite, Swift build and cargo build can run at once, and that load turns slow tests into false
- * failures. The live tick sets `CF_CHECK_SLOTS`; a check waits for one of that many slot files. Unset (tests, a
- * person's shell) means no limit.
- */
-export const CHECK_SLOTS = 2
-
-const SLOT_DIR = join(homedir(), '.cf-cache', 'check-slots')
-
-export function slot(dir = process.env.CF_CHECK_SLOTS_DIR ?? SLOT_DIR, n = Number(process.env.CF_CHECK_SLOTS ?? 0),
-  wait = 2000, waiting?: () => void): string | null {
-  if (!(n > 0)) return null
-  mkdirSync(dir, { recursive: true })
-  for (let first = true; ; first = false) {
-    for (let i = 0; i < n; i += 1) {
-      const path = join(dir, `slot-${String(i)}`)
-      if (claim(path)) return path
-    }
-    if (first) waiting?.()
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait)
-  }
-}
-
-/** A slot whose holder died is cleared for the next claim. */
-function claim(path: string): boolean {
-  try {
-    writeFileSync(path, String(process.pid), { flag: 'wx' })
-    return true
-  } catch (error) {
-    if ((error as { code?: string }).code !== 'EEXIST') throw error
-    const holder = existsSync(path) ? Number(readFileSync(path, 'utf8')) : 0
-    if (holder > 0 && !alive(holder)) rmSync(path, { force: true })
-    return false
-  }
-}
-
-export function free(path: string): void {
-  if (existsSync(path) && readFileSync(path, 'utf8') === String(process.pid)) rmSync(path, { force: true })
 }

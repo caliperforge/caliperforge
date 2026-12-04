@@ -1,3 +1,4 @@
+import { carried } from '../rails/completion-audit/index.ts'
 import { eventsOf, logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { LANE } from '../store/lanes.ts'
@@ -19,6 +20,9 @@ import { diffOf, maybe, move, put } from './workspace.ts'
 const OUTPUT = '**Output:**'
 export const MEASURE = '**Measure:**'
 export const UNBUILT = 'the measurer needs a build'
+export const WHY = '## Why the measurer needs a build'
+
+const reasoned = (ask: string): boolean => ask.split(`\n${WHY}\n`).slice(1).some((s) => (s.split('\n## ')[0] ?? '').trim() !== '')
 
 // A part's own lines end at its first blank line; the parent's ask and comments follow, and may carry their own `**Measure:**`.
 export const own = (body: string): boolean => (body.split('\n\n')[0] ?? '').includes(`\n${MEASURE}`)
@@ -28,12 +32,20 @@ function asked(text: string): boolean {
   return unasked(text).length === 0 && (out === undefined ? measured(text) : work(out) !== null)
 }
 
+function unbuildable(root: string, id: number): boolean {
+  const rows = carried(maybe(root, id, 'step-2.handback.md') ?? '')
+  const cases = typeof rows === 'string' ? [] : [...rows.values()].filter((row) => /^D\d+$/.test(row.id))
+  return cases.some((row) => row.status === 'cannot-be-done')
+    && cases.every((row) => row.status === 'cannot-be-done' || (row.status === 'done' && (row.pointer ?? '').split(':')[0]?.trim() === '.gitignore'))
+}
+
 export function unresearchable(db: Db, root: string, plan: PlanRow, ask = maybe(root, plan.id, 'ask.md') ?? ''): string | null {
   if ((plan.template !== 'pr_path' && plan.template !== 'research') || !internal(plan) || plan.target_id !== null) return 'it is not a pr_path or research job of ours'
+  if (unbuildable(root, plan.id)) return null
   if (builderRan(db, plan.id) && diffOf(root, plan.id).trim() !== '') return 'its builder already changed files'
   const clone = rig(ask, plan)
   const unbuilt = clone === null ? UNBUILT : `${UNBUILT} in ${clone}`
-  return eventsOf(db, plan.id, 'return').some((e) => e.actor === 'tick' && e.message.endsWith(unbuilt)) ? 'the measurer sent it back for a build' : null
+  return reasoned(ask) && eventsOf(db, plan.id, 'return').some((e) => e.actor === 'tick' && e.message.endsWith(unbuilt)) ? 'the measurer sent it back for a build' : null
 }
 
 function researchable(db: Db, root: string, plan: PlanRow, text: string): boolean {

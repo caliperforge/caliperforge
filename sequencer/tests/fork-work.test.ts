@@ -3,7 +3,7 @@ import { cpSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { expect, test } from 'vitest'
 import { eventsOf } from '../../store/events.ts'
-import { dropPlan } from '../../store/plans.ts'
+import { dropPlan, relane } from '../../store/plans.ts'
 import { lastCi } from '../../store/ready.ts'
 import { forkOf, upstreamOf } from '../home.ts'
 import { tick } from '../index.ts'
@@ -167,6 +167,37 @@ test('a from tail on a fork not ours leaves the tree on ours', async () => {
   expect(forkOf(w.root, plan(w.db, ID))).toBeNull()
   expect(upstreamOf(w.root, plan(w.db, ID))).toBeNull()
   expect(origin(w)).toBe(join(w.root, 'remotes', SELF))
+})
+
+test('a What line naming another home of its lane clones that home', { timeout: 90_000 }, async () => {
+  const { w } = forked(['**What:** In caliperforge/ledger-rig src/hello.ts, add hello().'])
+  const ledger = join(w.root, 'remotes', 'caliperforge/ledger-rig')
+  cpSync(join(w.root, 'remotes', SELF), ledger, { recursive: true })
+  commit(ledger, 'ledger.ts')
+
+  await laps(w, 3, watched([], w.root, ID))
+  expect(origin(w)).toBe(ledger)
+  expect(get(w.root, ID, 'base.sha').trim()).toBe(git(ledger, ['rev-parse', 'main']))
+  expect(forkOf(w.root, plan(w.db, ID))).toBe('caliperforge/ledger-rig')
+})
+
+test('forkOf takes a lane\'s home from the What line, not a path', () => {
+  const { w } = forked([])
+  const fork = (lane: 'machine' | 'rubin', body: string): string | null => {
+    relane(w.db, ID, lane)
+    put(w.root, ID, 'ask.md', `# ask\n\n${body}\n`)
+    return forkOf(w.root, plan(w.db, ID))
+  }
+  const SKY = '**What:** In caliperforge/sky-schema schema/object.json, add "antares" to the enums.'
+
+  expect(fork('rubin', SKY)).toBe('caliperforge/sky-schema')
+  expect(fork('rubin', '**What:** In tests/fixtures/sky-schema/object.json, add "antares".')).toBeNull()
+  expect(fork('rubin', '**What:** In caliperforge/sky-schema-x, add "antares".')).toBeNull()
+  expect(fork('rubin', `**What:** In ${PAY} src/pay.ts, add pay().`)).toBeNull()
+  expect(fork('machine', SKY)).toBeNull()
+  expect(fork('machine', `**What:** In ${SELF} src/hello.ts, add hello().`)).toBeNull()
+  expect(fork('rubin', `**What:** Add "antares" to the enums.\n\n## Parent ticket\n\n${SKY}`)).toBeNull()
+  expect(fork('rubin', `Fork: ${PAY}\n\n${SKY}`)).toBe(PAY)
 })
 
 test('D6 a plan with no Fork: line is never cloned again', async () => {

@@ -180,15 +180,29 @@ test('2022 D6 a live run of another diff adds no row', () => {
 
 const MAIN = '--- a/harness/keychain/src/main.rs\n+++ b/harness/keychain/src/main.rs\n@@ -1,1 +1,1 @@\n+x\n'
 
-test('a green ledger-rig plan lists its rust rows, none ungated', () => {
-  const { db, plan } = target(['ledger/rig.py', 'harness/keychain/src/main.rs'], 'pass', MAIN)
+const RIG = '--- a/ledger/rig.py\n+++ b/ledger/rig.py\n@@ -1,1 +1,1 @@\n+x\n'
+
+/** A green ledger-rig plan on `diff`, and its checkout. */
+function rig(diff: string): { db: Db; plan: PlanRow; src: string } {
+  const { db, plan } = target(['ledger/rig.py', 'harness/keychain/src/main.rs'], 'pass', diff)
   const src = mkdtempSync(join(tmpdir(), 'cf-note-'))
   mkdirSync(join(src, 'harness', 'keychain'), { recursive: true })
   writeFileSync(join(src, 'pyproject.toml'), '')
   writeFileSync(join(src, 'harness', 'keychain', 'Cargo.toml'), '')
-  const python = ['uv sync --all-extras', 'uv tool run ruff check', 'uv run --no-sync pytest'].map((c) => `- python | . | ${c} | pass`)
+  return { db, plan, src }
+}
+
+const PYTHON = ['uv sync --all-extras', 'uv tool run ruff check', 'uv run --no-sync pytest'].map((c) => `- python | . | ${c} | pass`)
+
+test('a green ledger-rig plan lists its rust rows, none ungated', () => {
+  const { db, plan, src } = rig(MAIN)
   const rust = ['cargo fmt --all -- --check', 'cargo clippy --all-targets -- -D warnings', 'cargo build'].map((c) => `- rust | harness/keychain | ${c} | pass`)
-  expect(checked(db, REPO, plan, src, MAIN)).toEqual({ checks: [...python, ...rust].join('\n') })
+  expect(checked(db, REPO, plan, src, MAIN)).toEqual({ checks: [...PYTHON, ...rust].join('\n') })
+})
+
+test('a ledger-rig diff touching only rig.py lists no rust row', () => {
+  const { db, plan, src } = rig(RIG)
+  expect(checked(db, REPO, plan, src, RIG)).toEqual({ checks: PYTHON.join('\n') })
 })
 
 test('D6 no seat language and no gate, no section', () => {

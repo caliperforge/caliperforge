@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import { approve as approveBatch } from '../../cli/batch.ts'
 import { desk as ghDesk, type Answer, type Desk, type Issue, type Pr, type Seen } from '../../cli/gh.ts'
 import { unread } from '../../cli/inbox.ts'
-import { approvalsOf, signersOf } from '../../store/approvals.ts'
+import { approvalsOf, digestOf, signersOf } from '../../store/approvals.ts'
 import { eventsOf, logged, ofKind, pointers, type Event } from '../../store/events.ts'
 import { keepEscapes } from '../../store/escapes.ts'
 import { amend, width } from '../../store/lanes.ts'
@@ -21,7 +21,7 @@ import { ruled, signoffs, verdict } from '../signoff.ts'
 import { unread as unreadCards } from '../unread.ts'
 import { UNRUN } from '../triggers.ts'
 import { WAIVED } from '../waived.ts'
-import { drop, git, headSha, OPERATOR, put, SELF, SIGNOFF, srcDir } from '../workspace.ts'
+import { diffOf, drop, git, headSha, OPERATOR, put, SELF, SIGNOFF, srcDir } from '../workspace.ts'
 import { TEX } from './bases.ts'
 import { approve, CARRIED, internalPlan, once, plan, scored, stub, TYPESCRIPT, watched, world, type World } from './world.ts'
 
@@ -473,7 +473,22 @@ test('the card names each rework round\'s review mode, else none', async () => {
     + '- Review mode: review full: src/parse.ts is not in the passed diff; senior_review skipped: 1 delta lines, comments and docs only\n')
 })
 
-const [KEPT, CHANGED] = ['https://github.com/acme/widget/pull/3', 'https://github.com/acme/widget/issues/9']
+test('the card lists a waived rail after Gates, else no line', async () => {
+  const w = await AT_BATCH()
+  const plain = fake()
+  signoffs(w.db, w.root, plain, none)
+  expect(plain.cards.get(100)?.body).not.toContain('Waived rails:')
+
+  const head = digestOf(diffOf(w.root, 1))
+  put(w.root, 1, 'rails.waived', `${head} checks coo https://x/run/1 clippy on untouched upstream code\n`)
+  drop(w.root, 1, 'signoff')
+  const desk = fake()
+  signoffs(w.db, w.root, desk, none)
+  expect(desk.cards.get(100)?.body).toContain('- Gates: pre_review pass, review pass, senior_review pass, ready pass\n'
+    + `- Waived rails: checks waived at ${head.slice(0, 12)} by coo: clippy on untouched upstream code (evidence https://x/run/1)\n`)
+})
+
+const [KEPT, CHANGED] =['https://github.com/acme/widget/pull/3', 'https://github.com/acme/widget/issues/9']
 
 function senior(w: World, id: number): void {
   addReview(w.db, 'senior_review', 5, id, { outcome: 'pass', subject_digest: 'd'.repeat(64), spans: [], origin_kind: null, origin_ref: null,

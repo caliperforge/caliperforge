@@ -19,7 +19,7 @@ import { counted } from '../verbatim.ts'
 import { tick } from '../index.ts'
 import { unhold } from '../hold.ts'
 import { blocked } from '../steps.ts'
-import { UNBUILT } from '../reroute.ts'
+import { UNBUILT, WHY as UNBUILT_WHY } from '../reroute.ts'
 import { WHOLE } from '../handout.ts'
 import { afresh, drop, maybe, move, put, SELF, srcDir, titleOf } from '../workspace.ts'
 import { git, HANDOUT } from './bases.ts'
@@ -853,7 +853,7 @@ test('a standing 0-line brief the measurer sent to build stays', async () => {
   const w = mine()
   await tick(w.db, w.root, stub(CARRIED))
   logged(w.db, { plan: ID, kind: 'return', actor: 'tick', outcome: 'pass', message: `research → machine: ${UNBUILT}`, pointer: null, run: null })
-  put(w.root, ID, 'ask.md', `${askOf(w)}\n${RESEARCH}`)
+  put(w.root, ID, 'ask.md', `${askOf(w)}\n${RESEARCH}\n${UNBUILT_WHY}\n\nit reads the built binary\n`)
   put(w.root, ID, 'issue.md', estimated(plain(w), 0))
 
   expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'needs_ceo', note: HAND_RUN })

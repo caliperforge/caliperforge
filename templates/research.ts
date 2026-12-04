@@ -23,6 +23,7 @@ import { budget, refusalRows } from '../store/refusals.ts'
 import { transcripts } from '../store/runs.ts'
 import { byRun, outputs, pending } from '../store/transcript.ts'
 import { labelled, measured as ownMeasure, said, unasked } from './asked.ts'
+import { copied, scratched } from './copied.ts'
 import { DEFAULT_BUILDER, type Step } from './pr-path.ts'
 import { rig, rigged } from './rig.ts'
 import { planted } from './rooted.ts'
@@ -220,8 +221,9 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const input = `# Ask\n\n${askOf(root, plan)}\n\n# question.json\n\n${get(root, plan.id, 'question.json')}${
     maybe(root, plan.id, 'refusal.md')?.replace(/^/, '\n\n# Refused — fix what this names\n\n') ?? ''}${last === null ? '' : `${ruling(root, plan)}\n\n# Your last answer — repair what the ask and the refusal name, keep the rest\n\n${
     last}\n\n# Its sources, [source:n] counting from 1\n\n${get(root, plan.id, 'sources.json')}`}${runs === null ? '' : `\n\n# HEAD\n\n${headSha(clone ?? srcDir(root, plan.id))}`}${
-    out === undefined ? '' : `\n\n# Output\n\n${out}`}${job ?? ''}${runs === 'measurer' ? ceiling(budget(db, plan.id)) : ''}${runs === null ? BEFORE : ''}`
-  const fires: Provider = runs === null ? { ...provider, fire: (packet) => provider.fire({ ...packet, idle: Number.POSITIVE_INFINITY }) } : provider
+    out === undefined ? '' : `\n\n# Output\n\n${out}`}${job ?? ''}${runs === 'measurer' ? ceiling(budget(db, plan.id)) : ''}${
+    runs === 'measurer' && clone === null ? copied(db, root, plan) : ''}${runs === null ? BEFORE : ''}`
+  const fires: Provider = runs === null ? { ...provider, fire: (packet) => provider.fire({ ...packet, idle: Number.POSITIVE_INFINITY }) } : runs === 'measurer' && clone === null ? scratched(root, plan, provider) : provider
   const draft = join(srcDir(root, plan.id), '.cf/draft.md')
   rmSync(draft, { force: true })
   const fired = await ran(db, root, plan, seat, fires, input, false, true, out, clone ?? undefined)

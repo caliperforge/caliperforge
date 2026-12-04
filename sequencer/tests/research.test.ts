@@ -795,7 +795,8 @@ test('measure D1: a Measure line fires measurer with HEAD', async () => {
   expect(packet?.prompt).toContain(`# HEAD\n\n${head}`)
   expect(packet?.idle).toBeUndefined()
   expect(packet?.cwd).toBe(srcDir(w.root, 1))
-  expect(packet?.env).toBeUndefined()
+  expect(packet?.env).toEqual({ TMPDIR: join(srcDir(w.root, 1), '.cf/measure/1/tmp') })
+  expect(existsSync(join(srcDir(w.root, 1), '.cf/measure/1/tmp'))).toBe(true)
   expect(existsSync(join(dir, 'cf_work/measure/1'))).toBe(false)
   expect(ran(w)).toEqual(['measurer'])
   expect(JSON.parse(maybe(w.root, 1, 'runs.json') ?? '')).toEqual([{ command: RUN, output: 'cold start:\n  41 ms' }])
@@ -836,8 +837,12 @@ test('a measurer on our checkout gets a read-only copy of cf.db', async () => {
   expect(reader(copy).pragma('journal_mode', { simple: true })).toBe('delete')
   expect(statSync(copy).mode & 0o222).toBe(0)
   set(w.db, 'plan.token_ceiling', '1000', 'ceo', '2026-12-03')
+  const left = join(srcDir(w.root, 1), '.cf/measure/1/tmp/left.log')
+  writeFileSync(left, 'x')
   expect(await gathered()).toMatchObject({ outcome: 'pass' })
   expect(get(reader(copy), 'plan.token_ceiling')).toBe('1000')
+  expect(existsSync(left)).toBe(false)
+  expect(seen[1]?.refuse('v2/PROPOSAL_2026-12-03_cleanup-scan.md')).toMatchObject({ origin_ref: 'seat.write_paths' })
 })
 
 const RIGGED = `${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`
@@ -867,6 +872,7 @@ test('fuzz-rig: the measurer runs in a fresh clone of main', async () => {
   const [packet] = seen
   expect(packet?.cwd).toBe(clone)
   expect(packet?.offline).toBeUndefined()
+  expect(packet?.env).toBeUndefined()
   expect(headSha(clone)).toBe(sha)
   expect(packet?.prompt).toContain(`# HEAD\n\n${sha}`)
   expect(packet?.prompt).not.toContain('# cf.db\n\n')

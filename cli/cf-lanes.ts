@@ -18,11 +18,12 @@ import { overdue, week } from '../store/drift.ts'
 import { fixes, handUps, logged, repriced } from '../store/events.ts'
 import { escapesWeek } from '../store/escapes.ts'
 import { holderOf, HOLDERS, overlapWaits, parked, pipeNamed } from '../store/plans.ts'
+import { biggest, hourly } from '../store/readings.ts'
 import { tally } from '../store/record.ts'
 import { backfillTickets } from '../store/tickets.ts'
 import { backfill } from '../store/transcript.ts'
-import { actors, actorSection, byType, type ByType, caught, caughtSection, costs, costSection, day, fileWaits, halted, hands, heavySection, heldBy, laneLine, misses, missSection, open as openPlans,
-  rulings, section, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
+import { actors, actorSection, byType, type ByType, caught, caughtSection, costs, costSection, crashes, day, fileWaits, halted, hands, healthSection, heavySection, heldBy, laneLine,
+  misses, missSection, open as openPlans, rulings, section, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
 import { check, fill } from './digests.ts'
 import { directorSection, fixerLine, handUpLine } from './director.ts'
 import { decisionSection, driftSection } from './drift.ts'
@@ -221,6 +222,9 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     out(laneLine(lanes(handle, hhmm(handle))))
     out(waitLine(waits(handle)) + fileWaits(overlapWaits(handle)))
     out(heavySection(holder(), queued(handle), new Date()))
+    const since = new Date(Date.now() - 86_400_000).toISOString()
+    const bytes = Number(handle.pragma('page_count', { simple: true })) * Number(handle.pragma('page_size', { simple: true }))
+    out(healthSection(hourly(handle, since), crashes(handle, since), bytes, biggest(handle)))
     out(greptileLine(root, new Date()))
     out(missSection(misses(handle, root, new Date())))
     out(caughtSection(caught(handle, root, new Date())))

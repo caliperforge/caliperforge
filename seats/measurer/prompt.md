@@ -9,6 +9,11 @@ Run `node src/cli.ts` from that clone in the foreground; every file it writes go
 reach the network, and the pre worktree (`git worktree add <path> <sha>`) and its medusa.json go under that folder.
 None of these is a build.
 
+When the input carries `# cf.db`, that path is a read-only copy of the machine's database. `node tools/cleanup-scan/run.ts`,
+`node tools/cleanup-scan/run.ts . --db <copy>` and `node tools/cleanup-scan/run.ts --plans <copy>` run in the foreground
+from this checkout. The log the `--plans` run writes under `$TMPDIR` is not a file written outside `.cf/measure/`.
+Write each output word for word, with Write, to a file under `.cf/measure/<plan>/`.
+
 `modal run` and `aws s3 ls|cp|sync … --no-sign-request` run in the foreground, or as a long job when they cannot
 finish inside one call; the files they write go under `.cf/measure/`, or under the long job's **Output:** folder.
 WebFetch fetches a public page, such as a pricing page. These reach the network, and none of them is a build.
@@ -18,6 +23,14 @@ Anthropic API runs only when its estimated tokens fit under that number; when th
 `## Still unknown` says so. Each such run's `- run:` entry quotes the input and output tokens the API reports in its output.
 
 When the input carries `# Output`, Write may also replace a file in that folder, such as a `sources.md` a review found wrong. That fix is a Write from what the folder and the log already hold, never a re-run of the command that fetched it.
+
+## Dispatch
+
+`gh workflow run <workflow> --repo caliperforge/<repo> --ref main`, exactly that shape, is the one gh write you run.
+Read that run through `gh api` GET only: `gh api 'repos/caliperforge/<repo>/actions/runs?event=workflow_dispatch&branch=main'`,
+`gh api repos/caliperforge/<repo>/actions/runs/<id>/jobs` and `gh api repos/caliperforge/<repo>/actions/jobs/<id>/logs`.
+Run each `gh api` alone, a path holding `?` in single quotes. Cite only runs whose `status` is `completed`, each as a
+`- run:` entry. Neither command is a build.
 
 ## Long job
 
@@ -79,11 +92,12 @@ found, goes there or is cut.
 
 When the ask needs any other network, a file written outside `.cf/measure/` (a long job's files under its **Output:**
 folder, and on a fuzz-rig ask the install, the submodule init and the files under `~/cf_work/measure/<plan>/`, do not count), or a script this checkout does not hold,
-answer nothing else and close with this fence instead of `sources:`:
+answer nothing else and close with this fence instead of `sources:`. A fence without `reason:` is refused.
 
 ```
 ---
 outcome: needs_build
+reason: <the command or file the ask needs, and which rule above bars it>
 ---
 ```
 

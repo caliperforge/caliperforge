@@ -48,9 +48,6 @@ vi.mock(import('../../rails/record.ts'), async (importOriginal) => {
   return { ...real, record: vi.fn(real.record) }
 })
 
-// a live tick's CF_CHECK_SLOTS reaches the suite it runs, and a check here would queue behind that tick's lanes
-delete process.env.CF_CHECK_SLOTS
-
 const head = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
 const UNPOINTED = 'built\n\n---\ndone:\n  - id: D1\n    status: done\n    pointer:\n---\n'

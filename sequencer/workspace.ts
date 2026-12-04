@@ -174,9 +174,20 @@ export function assembled(dir: string): string | null {
   return tried(dir, ['config', 'cf.base'])?.trim() ?? null
 }
 
-/** Whether the branch was cut from a `main` that has since moved on without it. */
-export function behindMain(dir: string, main: string): boolean {
-  return git(dir, ['merge-base', 'HEAD', MAIN]).trim() !== main
+/** The newest main the branch holds: `main` itself unless main has moved on without it. */
+export function mergeBase(dir: string): string {
+  return git(dir, ['merge-base', 'HEAD', MAIN]).trim()
+}
+
+export function reground(root: string, plan: number): void {
+  put(root, plan, 'base.sha', `${mergeBase(srcDir(root, plan))}\n`)
+}
+
+/** A recorded base that `base` has passed moves up to it; one `base` does not hold stands. */
+export function overtaken(root: string, plan: number, base: string): void {
+  const was = maybe(root, plan, 'base.sha')?.trim()
+  if (was === undefined || was === base) return
+  if (tried(srcDir(root, plan), ['merge-base', '--is-ancestor', was, base]) !== null) put(root, plan, 'base.sha', `${base}\n`)
 }
 
 const COMMITTER = ['-c', 'user.email=cf@caliperforge.dev', '-c', 'user.name=caliperforge']

@@ -20,6 +20,9 @@ import { diffOf, maybe, move, put } from './workspace.ts'
 const OUTPUT = '**Output:**'
 export const MEASURE = '**Measure:**'
 export const UNBUILT = 'the measurer needs a build'
+export const WHY = '## Why the measurer needs a build'
+
+const reasoned = (ask: string): boolean => ask.split(`\n${WHY}\n`).slice(1).some((s) => (s.split('\n## ')[0] ?? '').trim() !== '')
 
 // A part's own lines end at its first blank line; the parent's ask and comments follow, and may carry their own `**Measure:**`.
 export const own = (body: string): boolean => (body.split('\n\n')[0] ?? '').includes(`\n${MEASURE}`)
@@ -42,7 +45,7 @@ export function unresearchable(db: Db, root: string, plan: PlanRow, ask = maybe(
   if (builderRan(db, plan.id) && diffOf(root, plan.id).trim() !== '') return 'its builder already changed files'
   const clone = rig(ask, plan)
   const unbuilt = clone === null ? UNBUILT : `${UNBUILT} in ${clone}`
-  return eventsOf(db, plan.id, 'return').some((e) => e.actor === 'tick' && e.message.endsWith(unbuilt)) ? 'the measurer sent it back for a build' : null
+  return reasoned(ask) && eventsOf(db, plan.id, 'return').some((e) => e.actor === 'tick' && e.message.endsWith(unbuilt)) ? 'the measurer sent it back for a build' : null
 }
 
 function researchable(db: Db, root: string, plan: PlanRow, text: string): boolean {

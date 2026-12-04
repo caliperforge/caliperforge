@@ -22,7 +22,7 @@ import { held as holding, take } from '../../store/leases.ts'
 import { busy } from '../../store/now.ts'
 import { addPart } from '../../store/parts.ts'
 import { allPlans, held, needsCeo, pipeNamed, pipeOf, planById, planRows, putPlan, requeue, retry } from '../../store/plans.ts'
-import { alike, clear, fingerprint, overBudget, refusalAt } from '../../store/refusals.ts'
+import { alike, clear, clearedOf, fingerprint, overBudget, refusalAt, refused } from '../../store/refusals.ts'
 import { runTokens } from '../../store/runs.ts'
 import { gather, question } from '../../templates/research.ts'
 import { split } from '../brief.ts'
@@ -35,6 +35,7 @@ import { hold, unhold } from '../hold.ts'
 import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
 import { capped } from '../refusal.ts'
+import { WHY as UNBUILT_WHY } from '../reroute.ts'
 import { parted } from '../split.ts'
 import { mapOf } from '../steps.ts'
 import { unruled } from '../unruled.ts'
@@ -597,8 +598,25 @@ async function rewound() {
   }
 }
 
+async function unbuiltStop() {
+  for (const [at, step] of [['1', 1], ['step 3', 2]] as const) {
+    const { db, home } = seeded('1')
+    db.exec("DELETE FROM runs; UPDATE plans SET template = 'research', step = 2 WHERE id = 7")
+    for (let i = 0; i < 6; i++) refused(db, { plan: 7, step: 2, fingerprint: fingerprint(2, [String(i)]), diff: null, own: true })
+    held(db, 7, 'coo', 'the plan has had 6 refusals')
+    put(home, 7, 'refusal.md', 'step 2 check refused by check\n')
+    await run(db, home, (REPLY.rule ?? '').replace('resume at: step 2', `resume at: ${at}`))
+    expect(clearedOf(db, 7).every((c) => c === 1)).toBe(true)
+    expect(plan7(db)).toMatchObject({ step, held_by: null })
+    expect(row(db).state).not.toBe('blocked_on_ceo')
+    if (step === 1) expect(eventsOf(db, 7, 'return').at(-1)).toMatchObject({ actor: 'director', message: 'step 2 → 1' })
+    expect(refused(db, { plan: 7, step: 2, fingerprint: fingerprint(2, ['6']), diff: null, own: true })).toBe('again')
+  }
+}
+
 describe('rule', () => {
   test('a rule goes in issue.md when built, in ask.md when not', landed)
+  test('an unbuilt rule clears refusals and resumes below its step', unbuiltStop)
   test('a rule carries its fields into issue.md', carries)
   test('a rule or waive with no instruction or resume at is fenced', LONG, unfielded)
   test('a rule on a Greptile stop accepts its open ids', accepts)
@@ -1500,12 +1518,14 @@ async function emptyBuild() {
 
 const SENT_BACK = (db: Db) => logged(db, { plan: 7, kind: 'return', actor: 'tick', outcome: 'pass',
   message: 'research → machine: the measurer needs a build', pointer: null, run: null })
+const REASONED = `the ask\n\n${UNBUILT_WHY}\n\nit reads the built binary\n`
 
 const FENCED = [
   { seed: (db: Db, home: string) => { db.exec('UPDATE plans SET step = 1 WHERE id = 7'); writeFileSync(join(srcDir(home, 7), 'a.ts'), 'export const a = 1\n') },
     why: 'its builder already changed files' },
   { seed: (db: Db) => db.exec(`${UNBUILT}; ${TARGETED}`), why: 'it is not a pr_path or research job of ours' },
-  { seed: (db: Db) => { db.exec(UNBUILT); SENT_BACK(db) }, why: 'the measurer sent it back for a build' },
+  { seed: (db: Db, home: string) => { db.exec(UNBUILT); SENT_BACK(db); put(home, 7, 'ask.md', REASONED) },
+    why: 'the measurer sent it back for a build', ask: REASONED },
 ]
 
 const UNRESEARCHED = [
@@ -1517,7 +1537,7 @@ const UNRESEARCHED = [
 
 async function unresearched() {
   expect(read('---\nmove: research\nwhy: the ask only measures\n---\n')).toBeNull()
-  for (const { seed, why } of FENCED) {
+  for (const { seed, why, ask = 'the ask\n' } of FENCED) {
     const { db, home } = seeded('1')
     seed(db, home)
     const { template, lane, step } = row(db)
@@ -1526,7 +1546,7 @@ async function unresearched() {
     expect(prompts.slice(0, 2).map((p) => p.includes(`# Fence\n\nresearch is refused: ${why}. Choose another move.`))).toEqual([false, true])
     expect(told(db).map((t) => t.message)).toEqual([`research: refused by the fence, ${why}`])
     expect(plan7(db)).toMatchObject({ template, lane, step })
-    expect(maybe(home, 7, 'ask.md')).toBe('the ask\n')
+    expect(maybe(home, 7, 'ask.md')).toBe(ask)
   }
   for (const { lines, ask = 'the ask\n' } of UNRESEARCHED) {
     const { db, home } = seeded('1')

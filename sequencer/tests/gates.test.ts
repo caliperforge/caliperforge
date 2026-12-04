@@ -292,15 +292,23 @@ const checkout = (ref = ''): Record<string, string> => ({
 const clone = (args: string[]): ReturnType<typeof gates>[number] => ({ script: 'clone', bin: 'git', args, dir: '', language: 'rust' })
 
 test('a .rs file on a python plan gets cargo gates in its crate', () => {
-  expect(gates(nested(HARNESS), RS)).toEqual([...UV, ...CARGO])
+  expect(gates(nested(HARNESS), RS, [], RS.files)).toEqual([...UV, ...CARGO])
   expect(gates(nested({ ...HARNESS, ...checkout() }), { language: 'python', files: ['ledger/rig.py'] })).toEqual(UV)
 })
 
+test('a listed .rs the diff leaves alone gets no cargo or clone', () => {
+  const runner = 'kotlin/src/main/kotlin/Runner.kt'
+  const kotlin = gates(nested({ ...HARNESS, ...checkout(), 'kotlin/build.gradle.kts': '', [runner]: '', 'rust/Cargo.toml': '[package]\nname = "x"\n', 'rust/src/transaction_util.rs': '' }),
+    { language: 'kotlin', files: [runner, 'rust/src/transaction_util.rs'] }, [], [runner])
+  expect(kotlin).toEqual([{ script: 'test', bin: 'gradle', args: ['installDist', 'test'], dir: 'kotlin' }])
+  expect(gates(nested({ ...HARNESS, ...checkout() }), { language: 'python', files: ['ledger/rig.py', ...RS.files] }, [], ['ledger/rig.py'])).toEqual(UV)
+})
+
 test('a workflow checkout is cloned first, at its ref, once', () => {
-  expect(gates(nested({ ...HARNESS, ...checkout('          ref: v1\n') }), RS).slice(3))
+  expect(gates(nested({ ...HARNESS, ...checkout('          ref: v1\n') }), RS, [], RS.files).slice(3))
     .toEqual([clone(['clone', 'https://github.com/o/k', 'keychain']), clone(['-C', 'keychain', 'checkout', 'v1']), ...CARGO])
-  expect(gates(nested({ ...HARNESS, ...checkout() }), RS).slice(3)).toEqual([clone(['clone', 'https://github.com/o/k', 'keychain']), ...CARGO])
-  expect(gates(nested({ ...HARNESS, ...checkout('          ref: v1\n'), 'keychain/rust/Cargo.toml': '' }), RS).slice(3)).toEqual(CARGO)
+  expect(gates(nested({ ...HARNESS, ...checkout() }), RS, [], RS.files).slice(3)).toEqual([clone(['clone', 'https://github.com/o/k', 'keychain']), ...CARGO])
+  expect(gates(nested({ ...HARNESS, ...checkout('          ref: v1\n'), 'keychain/rust/Cargo.toml': '' }), RS, [], RS.files).slice(3)).toEqual(CARGO)
 })
 
 test('unclone removes a checkout path only when git cloned it', () => {
@@ -310,7 +318,7 @@ test('unclone removes a checkout path only when git cloned it', () => {
   unclone(committed)
   expect(existsSync(join(cloned, 'keychain'))).toBe(false)
   expect(existsSync(join(committed, 'keychain/rust/Cargo.toml'))).toBe(true)
-  expect(gates(committed, RS).slice(3)).toEqual(CARGO)
+  expect(gates(committed, RS, [], RS.files).slice(3)).toEqual(CARGO)
 })
 
 test('unclone leaves a checkout path at or above the checkout', () => {
@@ -327,7 +335,7 @@ test('unclone leaves a checkout path at or above the checkout', () => {
 test('a red clippy on a harness crate refuses as lint', () => {
   const src = nested(HARNESS)
   const run: Run = (...[args, , bin]) => (bin === 'cargo' && args[0] === 'clippy' ? { ok: false, code: '101', output: 'error: unused' } : { ok: true, output: '' })
-  expect(gated(src, gates(src, RS), run)).toMatchObject({ script: 'lint', command: 'cargo clippy --all-targets -- -D warnings (in harness/keychain/)', code: '101' })
+  expect(gated(src, gates(src, RS, [], RS.files), run)).toMatchObject({ script: 'lint', command: 'cargo clippy --all-targets -- -D warnings (in harness/keychain/)', code: '101' })
 })
 
 test('D6 no lockfile: no install gate, npm runs the scripts', () => {

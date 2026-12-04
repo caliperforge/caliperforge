@@ -137,7 +137,7 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
   }
   const heard: string[] = []
   if (local || outside !== null || guide.length > 0) {
-    const files = narrow(db, plan)
+    const files = narrow(db, plan, on?.checks === 'ci')
     const alone = maybe(root, plan.id, 'step-3.capped') !== null
     const holder = alone ? lock(root, plan.id, new Date(), undefined, true) : local && files.length === 0 ? lock(root, plan.id, new Date(), 1) : lock(root, plan.id)
     if (holder !== null) return { outcome: 'pass', held: true, spans: ['checks'], note: `checks wait: plan ${String(holder.plan)} is running its tests` }
@@ -182,13 +182,13 @@ export function offline(failed: Failure): Outcome | null {
 }
 
 /**
- * The first build's lap runs the whole suite, so every job is judged against it once, on the tree it
- * built on. A rebuild only touched the plan's own files, so its lap runs the tests those files reach and
- * the suite is not paid for again.
- * A rebuild with no recorded file list gets the whole suite, which is the safe way to know nothing.
+ * A repo on GitHub CI narrows on every pass: GitHub runs its whole suite. Elsewhere the first build's lap
+ * runs the whole suite, so every job is judged against it once, on the tree it built on. A rebuild only
+ * touched the plan's own files, so its lap runs the tests those files reach and the suite is not paid for again.
+ * A plan with no recorded file list gets the whole suite, which is the safe way to know nothing.
  */
-export function narrow(db: Db, plan: PlanRow): string[] {
-  return rebuilt(db, plan.id) ? filesOf(db, plan.id).map((f) => f.path) : []
+export function narrow(db: Db, plan: PlanRow, ci = false): string[] {
+  return ci || rebuilt(db, plan.id) ? filesOf(db, plan.id).map((f) => f.path) : []
 }
 
 function noted(db: Db, plan: number): Run {

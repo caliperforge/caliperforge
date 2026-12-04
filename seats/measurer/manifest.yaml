@@ -13,7 +13,10 @@ tools:
   - Bash(modal run:*)
   - Bash(aws s3:*)
   - Bash(node src/cli.ts:*)
+  - Bash(node tools/cleanup-scan/run.ts:*)
   - Bash(git worktree add:*)
   - Bash(git submodule update --init:*)
+  - Bash(gh api:*)
+  - Bash(gh workflow run:*)
 write_paths:
   - .cf/measure

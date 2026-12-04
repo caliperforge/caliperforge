@@ -1,7 +1,6 @@
-import { mkdtempSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { refusalRows } from '../../store/refusals.ts'
 import type { Ran } from '../checks.ts'
 import { tick } from '../index.ts'
@@ -19,14 +18,8 @@ vi.mock('../checks.ts', async (importOriginal) => {
   return { ...real, npm: (...args: unknown[]): Ran => CAP.on ? { ok: false, code: '143', output: '', capped: true } : real.npm(...args) }
 })
 
-beforeEach(() => {
-  vi.stubEnv('CF_CHECK_SLOTS', '2')
-  vi.stubEnv('CF_CHECK_SLOTS_DIR', mkdtempSync(join(tmpdir(), 'cf-slots-')))
-})
-
 afterEach(() => {
   CAP.on = false
-  vi.unstubAllEnvs()
 })
 
 function kernel(): World {

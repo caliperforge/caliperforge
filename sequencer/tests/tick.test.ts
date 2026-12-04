@@ -1224,7 +1224,7 @@ test("no ci-owed dispatch before the push's runs show", async () => {
   expect(sent).toEqual([])
 })
 
-const overruled =(head: string): string => `overruled:\n  head: ${head.slice(0, 12)}\n  spans: ci.red keychain-307\n  reason: the runner lost its keychain\n`
+const overruled = (head: string): string => `overruled:\n  head: ${head.slice(0, 12)}\n  spans: ci.red keychain-307\n  reason: the runner lost its keychain\n`
 
 test('a red ci-owed run overruled at its head passes ci-green', async () => {
   const [w, ci] = await owing({ status: 'completed', conclusion: 'failure' })

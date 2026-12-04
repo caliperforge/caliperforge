@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Read } from '../../cli/gh.ts'
+import { readOutside } from '../../providers/claude-agent-sdk/index.ts'
 import type { Packet, Provider } from '../../providers/kind.ts'
 import { posts } from '../../store/desk.ts'
 import { eventsOf, kindsOf, runAt, runRows } from '../../store/events.ts'
@@ -530,6 +531,21 @@ test('review: Output is the one read path, never written', async () => {
   expect(packet?.tools).toEqual(expect.arrayContaining(['Glob', 'Grep']))
   expect(packet?.prompt).toContain(`# Output\n\n${out}`)
   expect(packet?.refuse(join(out, 'a.md'))).not.toBeNull()
+})
+
+test("review: reads the plan's own measure folder", async () => {
+  const measure = join(home(), 'cf_work/measure/1')
+  mkdirSync(join(measure, 'job5'), { recursive: true })
+  writeFileSync(join(measure, 'job5/job.log'), 'ok\n')
+  const w = researching()
+  const packets: Packet[] = []
+  const provider = seats(FOUND)
+  const seen: Provider = { ...provider, fire: (packet) => { packets.push(packet); return provider.fire(packet) } }
+  for (let n = 0; n < 6 && plan(w.db, 1).state !== 'done'; n += 1) await tick(w.db, w.root, seen)
+  const packet = packets.find((p) => p.prompt.includes('You judge a research answer'))
+  expect(packet?.reads).toContain(measure)
+  expect(packet?.tools).toEqual(expect.arrayContaining(['Glob', 'Grep']))
+  expect(readOutside(packet?.cwd ?? '', 'Read', { file_path: join(measure, 'job5/job.log') }, packet?.reads)).toBeNull()
 })
 
 const ANSWER = `The cap is 3 [source:1].${SECTIONS}`

@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -12,11 +12,13 @@ import { filesOf, listed, record } from '../../store/files.ts'
 import { addRule, type Db } from '../../store/index.ts'
 import { dropPlan, pipeOf } from '../../store/plans.ts'
 import { profile } from '../../store/profile.ts'
+import { readingsSince } from '../../store/readings.ts'
 import { refusalRows, WHY } from '../../store/refusals.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { based, checks, excluded, finish, gated, mode, network, npm, own, type Ran, type Run } from '../checks.ts'
 import { ruled, ruledTest } from '../cited.ts'
 import { ciFeatures, formatLine, type Outside } from '../gates.ts'
+import { take } from '../heavy.ts'
 import { tick } from '../index.ts'
 import { capped, faulted, narrow, offline } from '../rails.ts'
 import { recipes } from '../recipes.ts'
@@ -1169,14 +1171,25 @@ function locked(w: World, pid: number, place = 'checks.lock'): string {
 
 test('a live tick\'s checks lock holds step 3, running nothing', async () => {
   const w = mine(GREEN)
-  locked(w, process.ppid)
-  locked(w, process.ppid, 'checks.lock.1')
+  const locks = [locked(w, process.ppid), locked(w, process.ppid, 'checks.lock.1')]
   for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED))
 
   const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
   expect(fired).toMatchObject({ plan: ID, step: 3, name: 'rails', note: 'checks wait: plan 9 is running its tests' })
   expect(plan(w.db, ID).step).toBe(3)
   expect(verdictRows(w.db, ID).filter((v) => v.rail_id === 'checks')).toEqual([])
+  expect(readingsSince(w.db, 'slot_wait', '')).toEqual([])
+
+  const freed = Date.now()
+  for (const path of locks) rmSync(path)
+  await tick(w.db, w.root, stub(CARRIED))
+  await tick(w.db, w.root, stub(CARRIED))
+  const [wait, ...more] = readingsSince(w.db, 'slot_wait', '')
+  expect(more).toEqual([])
+  expect(wait).toMatchObject({ cause: 'check_slot', detail: `plan ${String(ID)}` })
+  const since = Date.parse(wait?.at ?? '')
+  expect(wait?.value).toBeGreaterThanOrEqual((freed - since) / 1000)
+  expect(wait?.value).toBeLessThanOrEqual((Date.now() - since) / 1000)
 }, SLOW)
 
 test('a dead holder\'s checks lock is taken, then released', async () => {
@@ -1783,15 +1796,35 @@ async function weighing(scripts: Record<string, string>): Promise<{ lock: string
 test('a heavy check waits for the heavy slot, a light one does not', async () => {
   const { lock, bin, began, holder } = await weighing({ npm: 'exit 0', cargo: 'cat "$HOME/cf_v2/.cf/heavy.lock/pid"' })
   try {
-    expect(npm(['test'], tmpdir(), join(bin, 'npm'))).toEqual({ ok: true, output: '' })
+    const waited: [string, number][] = []
+    const heard = (since: string, seconds: number): void => void waited.push([since, seconds])
+    expect(npm(['test'], tmpdir(), join(bin, 'npm'), undefined, undefined, undefined, heard)).toEqual({ ok: true, output: '' })
     expect(readFileSync(join(lock, 'pid'), 'utf8')).toBe(String(holder.pid))
     const seen: string[][] = []
     const cargo = `${join(bin, 'cargo')} build-sbf`
-    expect(npm(['build-sbf'], tmpdir(), join(bin, 'cargo'), undefined, (doing, detail) => void seen.push([doing, detail])))
+    expect(npm(['build-sbf'], tmpdir(), join(bin, 'cargo'), undefined, (doing, detail) => void seen.push([doing, detail]), undefined, heard))
       .toEqual({ ok: true, output: `${String(process.pid)}\n` })
     expect(Date.now() - began).toBeGreaterThanOrEqual(1500)
     expect(seen).toEqual([['waiting for the heavy slot', cargo], ['checks', cargo]])
+    expect(waited).toHaveLength(1)
+    expect(waited[0]?.[1]).toBeGreaterThanOrEqual(1.5)
     expect(existsSync(lock)).toBe(false)
+  } finally {
+    holder.kill()
+  }
+})
+
+test('a heavy check hears its own wait, not another caller\'s', async () => {
+  const { bin, began, holder } = await weighing({ cargo: 'exit 0' })
+  try {
+    expect(take(`check: ${join(bin, 'cargo')} build-sbf`, process.pid, new Date(0), () => undefined)).toBe(false)
+    const waited: [string, number][] = []
+    const start = Date.now()
+    npm(['build-sbf'], tmpdir(), join(bin, 'cargo'), undefined, undefined, undefined, (since, seconds) => void waited.push([since, seconds]))
+    const [since, seconds] = waited[0] ?? ['', 0]
+    expect(waited).toHaveLength(1)
+    expect(Date.parse(since)).toBeGreaterThanOrEqual(start)
+    expect(seconds).toBeGreaterThanOrEqual((began + 1500 - Date.parse(since)) / 1000)
   } finally {
     holder.kill()
   }

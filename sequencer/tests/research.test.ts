@@ -1204,6 +1204,26 @@ test.each(['/tmp/x', '~/cf_work/../x', '~/cf_work', '~/.ssh/config'])('fetch D2:
   expect(readdirSync(dir)).toEqual([])
 })
 
+test('a prose Output fires measurer into the plan folder', async () => {
+  const out = join(home(), 'cf_work/1')
+  const w = researching(`${MEASURE}**Output:** the counts and the matched-object table on this issue.\n`, null)
+  const head = headed(w)
+  question(w.root, plan(w.db, 1))
+  const seen: Packet[] = []
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p))))
+    .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
+  expect(seen[0]?.prompt).toContain(`# Output\n\n${out}`)
+  expect(seen[0]?.reads).toEqual([out])
+  expect(existsSync(out)).toBe(true)
+  expect(ran(w)).toEqual(['measurer'])
+})
+
+test('a prose Output names the plan folder', () => {
+  const dir = home()
+  const w = researching(`${ASK}**Output:** the table on this issue.\n`)
+  expect(output(w.root, plan(w.db, 1))).toBe(join(dir, 'cf_work/1'))
+})
+
 test('long job D2: a Run reply launches into the ask Output', async () => {
   const out = join(home(), 'cf_work/timed')
   const w = researching(`${MEASURE}**Output:** ~/cf_work/timed/\n`)

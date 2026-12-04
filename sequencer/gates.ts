@@ -116,9 +116,9 @@ const PREFIX: Record<OutsideLanguage, string> = { rust: 'rs-', python: 'py-', ru
 
 const JUSTFILE = 'Justfile'
 
-/** What step 3 runs on an outside plan: install, then the gates upstream runs, in the language's own folder, then cargo's on a crate the brief touches, then SUSHI and its workflows' regenerate-and-diff steps at the root. */
-export function gates(src: string, outside: Outside, excused: string[] = []): Gate[] {
-  return [...own(src, outside, excused), ...harnessed(src, outside), ...sushi(src, outside.base), ...regenerated(src)]
+/** What step 3 runs on an outside plan: install, then the gates upstream runs, in the language's own folder, then cargo's on a crate the diff touches, then SUSHI and its workflows' regenerate-and-diff steps at the root. */
+export function gates(src: string, outside: Outside, excused: string[] = [], touched: string[] = []): Gate[] {
+  return [...own(src, outside, excused), ...harnessed(src, outside, touched), ...sushi(src, outside.base), ...regenerated(src)]
 }
 
 const SUSHI = 'fsh-sushi@3.12.0'
@@ -212,9 +212,9 @@ function unique(crates: Crate[]): Crate[] {
   return crates.filter((c, at) => crates.findIndex((d) => d.name === c.name) === at)
 }
 
-/** A `.rs` file on another language's plan: cargo's gates in its workspace, after the repos its workflows check out beside it. */
-function harnessed(src: string, outside: Outside): Gate[] {
-  const rs = outside.files.find((f) => f.endsWith('.rs'))
+/** A `.rs` file the diff touches on another language's plan: cargo's gates in its workspace, after the repos its workflows check out beside it. */
+function harnessed(src: string, outside: Outside, touched: string[]): Gate[] {
+  const rs = touched.find((f) => f.endsWith('.rs'))
   if (outside.language === 'rust' || rs === undefined) return []
   const clones = checkouts(src).filter((c) => !existsSync(join(src, c.path))).flatMap((c): Gate[] => [
     { script: 'clone', bin: 'git', args: ['clone', `https://github.com/${c.repository}`, c.path], dir: '', language: 'rust' },

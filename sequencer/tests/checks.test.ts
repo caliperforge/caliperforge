@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -18,10 +18,12 @@ import { verdictRows } from '../../store/verdict.ts'
 import { based, checks, excluded, finish, gated, mode, network, npm, own, type Ran, type Run } from '../checks.ts'
 import { ruled, ruledTest } from '../cited.ts'
 import { ciFeatures, formatLine, type Outside } from '../gates.ts'
+import { take } from '../heavy.ts'
 import { tick } from '../index.ts'
 import { capped, faulted, narrow, offline } from '../rails.ts'
 import { recipes } from '../recipes.ts'
 import { streak } from '../refusal.ts'
+import { waiveRail } from '../waived.ts'
 import { get, put, srcDir } from '../workspace.ts'
 import { ATELIER, BROKEN, git, GREEN, GREETED, NAPPING, ORPHANED, pkg, RED, TIMEOUT } from './bases.ts'
 import { approve, built as edited, CARRIED, internalPlan, moveMain, ours, plan, stub, watched, world, type World } from './world.ts'
@@ -119,6 +121,29 @@ test('a red lint goes back to step 2 with its output, no reviewer', async () => 
     gate: 'pre_review', kind: 'rail', step: 3, outcome: 'refuse', rail_id: 'checks',
     origin_kind: 'rail', origin_ref: 'checks', tokens: 0, seconds: 0,
   })
+}, SLOW)
+
+async function waivedLint(): Promise<World> {
+  const w = mine(RED)
+  for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  expect(plan(w.db, ID).step).toBe(2)
+  waiveRail(w.db, w.root, ID, 'checks', 'coo', 'lint is red on main', 'https://x/run/1')
+  return w
+}
+
+test('a red lint waived reaches step 4 on the next tick', async () => {
+  const w = await waivedLint()
+  const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
+  expect(fired).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'pass' })
+  expect(fired?.note).toMatch(/^pre-review: six rails pass; checks waived at [0-9a-f]{12} by coo: lint is red on main \(evidence https:\/\/x\/run\/1\)$/)
+  expect(plan(w.db, ID).step).toBe(4)
+}, SLOW)
+
+test('new bytes after a waiver refuse checks:lint again', async () => {
+  const w = await waivedLint()
+  edited(w.root, ID, 'export const two = (): number => 2')
+  const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
+  expect(fired).toMatchObject({ plan: ID, step: 3, outcome: 'refuse', spans: ['checks:lint'] })
 }, SLOW)
 
 test('green scripts move to step 4 with a pass row for `proof()`', async () => {
@@ -807,13 +832,21 @@ test.each([null, '101'])('a harness clone is gone after clippy exits %s, each la
     return code !== null && args[0] === 'clippy' ? { ok: false, code, output: 'error: unused' } : { ok: true, output: '' }
   }
   const outside: Outside = { language: 'python', files: ['harness/keychain/src/main.rs'] }
-  const first = checks(src, OWN, run, [], outside)
+  const first = checks(src, OWN, run, [], outside, outside.files)
   expect(existsSync(join(src, 'keychain'))).toBe(false)
-  expect(checks(src, OWN, run, [], outside)).toEqual(first)
+  expect(checks(src, OWN, run, [], outside, outside.files)).toEqual(first)
   expect(existsSync(join(src, 'keychain'))).toBe(false)
   expect(first?.code ?? null).toBe(code)
   expect(held).toEqual([false, false, false, false, false, false])
   expect(seen.filter((c) => c === 'clone https://github.com/o/k keychain')).toHaveLength(2)
+})
+
+test('a kotlin plan whose listed .rs is untouched runs no cargo', () => {
+  const src = nested({ ...KEYCHAIN, '.git/info/exclude': '', 'kotlin/build.gradle.kts': '', 'kotlin/src/Runner.kt': '' })
+  const bins: string[] = []
+  const run: Run = (...[, , bin]) => { bins.push(bin ?? 'npm'); return { ok: true, output: '' } }
+  expect(checks(src, OWN, run, [], { language: 'kotlin', files: ['kotlin/src/Runner.kt', 'harness/keychain/src/main.rs'] }, ['kotlin/src/Runner.kt'])).toBeNull()
+  expect(bins).toEqual(['gradle'])
 })
 
 test('the caliperforge and atelier profiles run the same commands', () => {
@@ -1147,14 +1180,25 @@ function locked(w: World, pid: number, place = 'checks.lock'): string {
 
 test('a live tick\'s checks lock holds step 3, running nothing', async () => {
   const w = mine(GREEN)
-  locked(w, process.ppid)
-  locked(w, process.ppid, 'checks.lock.1')
+  const locks = [locked(w, process.ppid), locked(w, process.ppid, 'checks.lock.1')]
   for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED))
 
   const fired = (await tick(w.db, w.root, stub(CARRIED)))[0]
   expect(fired).toMatchObject({ plan: ID, step: 3, name: 'rails', note: 'checks wait: plan 9 is running its tests' })
   expect(plan(w.db, ID).step).toBe(3)
   expect(verdictRows(w.db, ID).filter((v) => v.rail_id === 'checks')).toEqual([])
+  expect(readingsSince(w.db, 'slot_wait', '')).toEqual([])
+
+  const freed = Date.now()
+  for (const path of locks) rmSync(path)
+  await tick(w.db, w.root, stub(CARRIED))
+  await tick(w.db, w.root, stub(CARRIED))
+  const [wait, ...more] = readingsSince(w.db, 'slot_wait', '')
+  expect(more).toEqual([])
+  expect(wait).toMatchObject({ cause: 'check_slot', detail: `plan ${String(ID)}` })
+  const since = Date.parse(wait?.at ?? '')
+  expect(wait?.value).toBeGreaterThanOrEqual((freed - since) / 1000)
+  expect(wait?.value).toBeLessThanOrEqual((Date.now() - since) / 1000)
 }, SLOW)
 
 test('a lap waiting on the checks lock writes no reading', async () => {
@@ -1770,15 +1814,35 @@ async function weighing(scripts: Record<string, string>): Promise<{ lock: string
 test('a heavy check waits for the heavy slot, a light one does not', async () => {
   const { lock, bin, began, holder } = await weighing({ npm: 'exit 0', cargo: 'cat "$HOME/cf_v2/.cf/heavy.lock/pid"' })
   try {
-    expect(npm(['test'], tmpdir(), join(bin, 'npm'))).toEqual({ ok: true, output: '' })
+    const waited: [string, number][] = []
+    const heard = (since: string, seconds: number): void => void waited.push([since, seconds])
+    expect(npm(['test'], tmpdir(), join(bin, 'npm'), undefined, undefined, undefined, heard)).toEqual({ ok: true, output: '' })
     expect(readFileSync(join(lock, 'pid'), 'utf8')).toBe(String(holder.pid))
     const seen: string[][] = []
     const cargo = `${join(bin, 'cargo')} build-sbf`
-    expect(npm(['build-sbf'], tmpdir(), join(bin, 'cargo'), undefined, (doing, detail) => void seen.push([doing, detail])))
+    expect(npm(['build-sbf'], tmpdir(), join(bin, 'cargo'), undefined, (doing, detail) => void seen.push([doing, detail]), undefined, heard))
       .toEqual({ ok: true, output: `${String(process.pid)}\n` })
     expect(Date.now() - began).toBeGreaterThanOrEqual(1500)
     expect(seen).toEqual([['waiting for the heavy slot', cargo], ['checks', cargo]])
+    expect(waited).toHaveLength(1)
+    expect(waited[0]?.[1]).toBeGreaterThanOrEqual(1.5)
     expect(existsSync(lock)).toBe(false)
+  } finally {
+    holder.kill()
+  }
+})
+
+test('a heavy check hears its own wait, not another caller\'s', async () => {
+  const { bin, began, holder } = await weighing({ cargo: 'exit 0' })
+  try {
+    expect(take(`check: ${join(bin, 'cargo')} build-sbf`, process.pid, new Date(0), () => undefined)).toBe(false)
+    const waited: [string, number][] = []
+    const start = Date.now()
+    npm(['build-sbf'], tmpdir(), join(bin, 'cargo'), undefined, undefined, undefined, (since, seconds) => void waited.push([since, seconds]))
+    const [since, seconds] = waited[0] ?? ['', 0]
+    expect(waited).toHaveLength(1)
+    expect(Date.parse(since)).toBeGreaterThanOrEqual(start)
+    expect(seconds).toBeGreaterThanOrEqual((began + 1500 - Date.parse(since)) / 1000)
   } finally {
     holder.kill()
   }

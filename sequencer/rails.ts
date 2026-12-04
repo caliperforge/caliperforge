@@ -22,22 +22,24 @@ import { ratchetRules } from '../store/lanes.ts'
 import { busy } from '../store/now.ts'
 import { laneOff, type PlanRow } from '../store/plans.ts'
 import { profile, type Profile } from '../store/profile.ts'
+import { slotWait } from '../store/readings.ts'
 import { rebuilt } from '../store/runs.ts'
 import { builder } from '../templates/pr-path.ts'
-import { based, checks, finish, gated, mode, network, npm, own, type Commands, type Failure, type Run } from './checks.ts'
+import { based, checks, finish, gated, mode, network, npm, own, slot, type Commands, type Failure, type Run } from './checks.ts'
 import { ciChecks } from './ci.ts'
 import { clocked } from './clocked.ts'
 import { newest, ruled } from './cited.ts'
 import { outsideLanguage, sushi } from './gates.ts'
 import { forkOf } from './home.ts'
 import type { Outcome } from './kind.ts'
-import { lock, unlock } from './lock.ts'
+import { unlock } from './lock.ts'
 import { seat } from '../runner/rules.ts'
 import { broken, renumbered, strays } from './fence.ts'
 import { fenceFor, languageFor } from './route.ts'
-import { diffOf, doneIds, drop, get, handedBack as handbackOf, maybe, PR_BRANCH, put, srcDir } from './workspace.ts'
+import { diffOf, doneIds, drop, get, handedBack as handbackOf, maybe, planDir, PR_BRANCH, put, srcDir } from './workspace.ts'
 import type { Wire } from './push.ts'
 import { repoOf } from './ready.ts'
+import { waivers } from './waived.ts'
 
 type Rails = Profile['rails']
 
@@ -59,16 +61,16 @@ export function preReview(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   if (refusal !== null) return refusal
   const bare = unbuilt(root, plan.id)
   const handback = bare ? '' : handbackOf(root, plan.id)
-  const diff = diffOf(root, plan.id)
+  const diff = diffOf(root, plan.id), waived = waivers(root, plan.id, digestOf(diff))
   if (bare && filesOf(db, plan.id).length === 0) recordFiles(db, plan.id, parse(diff).map((f) => ({ path: f.path, is_new: false })))
-  const unaudited = bare ? null : completed(db, root, plan.id, handback, diff)
+  const unaudited = bare || waived.has('completion-audit') ? null : completed(db, root, plan.id, handback, diff)
   if (unaudited !== null) return unaudited
-  for (const [rail, run] of rest(db, root, plan, handback, diff, on)) {
+  for (const [rail, run] of rest(db, root, plan, handback, diff, on).filter(([rail]) => !waived.has(rail))) {
     const verdict = run()
     recordRail(db, join(root, 'rails', rail), plan.id, verdict, 0)
     if (verdict.outcome !== 'pass') return named(rail, verdict)
   }
-  return on?.ratchet === true ? ratchetFirst(db, root, plan, diff, on, commands, finishes, wire) : suite(db, root, plan, on, commands, finishes, wire)
+  return on?.ratchet === true ? ratchetFirst(db, root, plan, diff, on, commands, finishes, waived.get('checks'), wire) : suite(db, root, plan, on, commands, finishes, waived.get('checks'), wire)
 }
 
 /** An adopted branch no builder has handed back yet. */
@@ -109,18 +111,19 @@ function judged(root: string, plan: number, diff: string, handback: string): boo
 }
 
 /** Only findings on paths the diff touches are the job's: the rest is main's debt. A held step comes round again, so it warns once not held. */
-function ratchetFirst(db: Db, root: string, plan: PlanRow, diff: string, on: Rails, commands: Commands, finishes: Finish, wire?: Wire): Outcome {
+function ratchetFirst(db: Db, root: string, plan: PlanRow, diff: string, on: Rails, commands: Commands, finishes: Finish, waiver: string | undefined, wire?: Wire): Outcome {
   const { mode: set, raises } = ratchetRules(db)
   const touched = new Set(parse(diff).map((f) => f.path))
   const found = ratcheted(srcDir(root, plan.id), raises).filter((f) => touched.has(f.path))
   const message = found.map((f) => f.message).join('; ')
   if (found.length > 0 && set === 'refuse') return { outcome: 'refuse', spans: found.map((f) => `ratchet:${f.path}`), note: 'ratchet: the job grew a file past its budget', message }
-  const outcome = suite(db, root, plan, on, commands, finishes, wire)
+  const outcome = suite(db, root, plan, on, commands, finishes, waiver, wire)
   if (found.length > 0 && outcome.held !== true) logged(db, { plan: plan.id, kind: 'ratchet', actor: 'ratchet', outcome: 'pass', message: `would refuse: ${message}`, pointer: null, run: null })
   return outcome
 }
 
-function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Commands, finishes: Finish, wire?: Wire): Outcome {
+function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Commands, finishes: Finish, waiver: string | undefined, wire?: Wire): Outcome {
+  if (waiver !== undefined) return { outcome: 'pass', spans: [], note: `pre-review: six rails pass; checks ${waiver}` }
   // a stranger's npm scripts never run on this host. A stranger's repo in a language with its own seat runs that
   // language's gates: its builder already ran them at step 2, and a red fork CI after the reviews costs more.
   const local = on?.checks !== undefined
@@ -139,7 +142,7 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
   if (local || outside !== null || guide.length > 0) {
     const files = narrow(db, plan, on?.checks === 'ci')
     const alone = maybe(root, plan.id, 'step-3.capped') !== null
-    const holder = alone ? lock(root, plan.id, new Date(), undefined, true) : local && files.length === 0 ? lock(root, plan.id, new Date(), 1) : lock(root, plan.id)
+    const holder = slot(db, root, plan.id, join(planDir(root, plan.id), 'step-3.slot'), alone, local && files.length === 0)
     if (holder !== null) return { outcome: 'pass', held: true, spans: ['checks'], note: `checks wait: plan ${String(holder.plan)} is running its tests` }
     try {
       const diff = diffOf(root, plan.id)
@@ -190,9 +193,7 @@ export function narrow(db: Db, plan: PlanRow, ci = false): string[] {
   return ci || rebuilt(db, plan.id) ? filesOf(db, plan.id).map((f) => f.path) : []
 }
 
-function noted(db: Db, plan: number): Run {
-  return (args, cwd, bin, cap) => npm(args, cwd, bin, cap, (doing, detail) => { busy(db, plan, doing, detail) })
-}
+const noted = (db: Db, plan: number): Run => (args, cwd, bin, cap) => npm(args, cwd, bin, cap, (doing, detail) => { busy(db, plan, doing, detail) }, undefined, slotWait(db, 'heavy_slot', `plan ${String(plan)}`))
 
 /** The roster and seat files a fill reads are the builder's, so their typo refuses this plan where a throw takes the lap. */
 function unfilled(db: Db, plan: number, src: string): Outcome | null {

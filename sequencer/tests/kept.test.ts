@@ -10,7 +10,7 @@ import { passed } from '../../store/ready.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { tick } from '../index.ts'
 import type { Wire } from '../push.ts'
-import { srcDir } from '../workspace.ts'
+import { put, srcDir } from '../workspace.ts'
 import { built, CARRIED, internalPlan, moveMain, ours, plan, stub, watched, world, type World } from './world.ts'
 
 const ID = 2
@@ -96,6 +96,7 @@ test('a merge before any review keeps nothing', async () => {
   const wire = watched([], w.root, ID)
   await ticks(w, wire, 3)
   built(w.root, ID, 'export const landed = true')
+  put(w.root, ID, 'base.merged', 'x\n')
   moveMain(w.root, 'ahead.ts')
 
   await ticks(w, wire, 3)

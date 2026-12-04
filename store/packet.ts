@@ -12,9 +12,17 @@ export function packetOf(db: Db, plan: number) {
   return { day, learned: JSON.parse(learned?.items ?? '[]') as unknown[], ...between(db, day, day) }
 }
 
-/** What was learned, drifted, decided, landed and refused on the local dates from `from` to `to`. */
+/** What was learned, drifted, decided, landed and refused on the local dates from `from` to `to`, the newest 60 decisions and refusals kept. */
 export function spanOf(db: Db, from: string, to: string) {
-  return { from, to, learnings: learningsIn(db, from, to), ...between(db, from, to) }
+  const { drift, decisions, landed, refusals } = between(db, from, to)
+  const learnings = learningsIn(db, from, to).map(({ date, items }) => ({ date, items: items.map((item) =>
+    Object.fromEntries(Object.entries(item as Record<string, unknown>).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 600) : v]))) }))
+  return {
+    from, to, learnings, drift,
+    decisions: (decisions as { why: string }[]).slice(-60).map((d) => ({ ...d, why: d.why.slice(0, 400) })), decisions_total: decisions.length,
+    landed,
+    refusals: refusals.slice(-60).map((r) => ({ ...r, title: r.title?.slice(0, 400) ?? null })), refusals_total: refusals.length,
+  }
 }
 
 function between(db: Db, from: string, to: string) {

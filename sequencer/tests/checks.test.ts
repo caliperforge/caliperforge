@@ -160,6 +160,15 @@ test('green scripts move to step 4 with a pass row for `proof()`', async () => {
   expect(fired?.note).toBe('pre-review: six rails pass; checks ran npm')
 }, SLOW)
 
+test('a local run writes one suite_local reading of its seconds', async () => {
+  const w = mine(GREEN)
+  for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  const [row, ...more] = readingsSince(w.db, 'suite_local', '')
+  expect(more).toEqual([])
+  expect(row).toMatchObject({ reading: 'suite_local', cause: 'npm', detail: `plan ${String(ID)}` })
+  expect(row?.value).toBeGreaterThan(0)
+}, SLOW)
+
 const CALLS = { ...ONE, 'a.test.ts': "import { test } from 'vitest'\n\ntest('a call', () => {})\n", 'b.test.ts': "\ntest('a lap', () => {})\n" }
 const CALL = ' FAIL a.test.ts > a call\nAssertionError: expected "hi" to be "ho"\n'
 const LAP = ' FAIL b.test.ts > a lap\nError: Test timed out in 5000ms.\n'
@@ -1190,6 +1199,15 @@ test('a live tick\'s checks lock holds step 3, running nothing', async () => {
   const since = Date.parse(wait?.at ?? '')
   expect(wait?.value).toBeGreaterThanOrEqual((freed - since) / 1000)
   expect(wait?.value).toBeLessThanOrEqual((Date.now() - since) / 1000)
+}, SLOW)
+
+test('a lap waiting on the checks lock writes no reading', async () => {
+  const w = mine(GREEN)
+  locked(w, process.ppid)
+  locked(w, process.ppid, 'checks.lock.1')
+  for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  expect(plan(w.db, ID).step).toBe(3)
+  expect(readingsSince(w.db, 'suite_local', '')).toEqual([])
 }, SLOW)
 
 test('a dead holder\'s checks lock is taken, then released', async () => {

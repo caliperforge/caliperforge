@@ -11,5 +11,6 @@ tools:
   - Bash(node --test:*)
   - Bash(git log:*)
   - Bash(git submodule add:*)
+  - Bash(gh api:*)
 write_paths:
   - brief:files

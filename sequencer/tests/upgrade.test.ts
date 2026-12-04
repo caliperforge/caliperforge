@@ -34,10 +34,10 @@ async function lands(sql: string, detached = false): Promise<{ w: World; live: s
   const live = mkdtempSync(join(tmpdir(), 'cf-live-'))
   git(live, ['clone', '-q', '--no-local', join(w.root, 'remotes', SELF), live])
   if (detached) git(live, ['checkout', '-q', '--detach'])
+  moveMain(w.root, 'schema/0018_live.sql', sql)
   const wire = landing(watched([], w.root, ID))
   for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
   built(w.root, ID, 'export const landed = true')
-  moveMain(w.root, 'schema/0018_live.sql', sql)
   for (let at = 0; at < 5; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
   return { w, live, sha: git(srcDir(w.root, ID), ['rev-parse', 'main']) }
 }

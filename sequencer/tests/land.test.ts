@@ -318,26 +318,21 @@ test('behind main past the lap cap: refused', async () => {
   expect(refused?.note).toContain('have not caught main up')
 })
 
-test('a stale tree merges main and records its base in one tick',async () => {
+test('a disjoint main move at step 3 keeps head and base.sha',async () => {
   const w = await AT_RAILS()
   const wire = watched([], w.root, ID)
   expect(plan(w.db, ID).step).toBe(3)
+  const src = srcDir(w.root, ID)
+  const head = headOf(w.root, ID).sha
+  const base = get(w.root, ID, 'base.sha')
   moveMain(w.root, 'ahead.ts')
 
   const fired = (await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire))[0]
-  const src = srcDir(w.root, ID)
   expect(fired).toMatchObject({ step: 3, name: 'rails', outcome: 'pass' })
   expect(plan(w.db, ID).step).toBe(4)
-  expect(git(src, ['log', '--oneline', 'HEAD'])).toContain('main moves on ahead.ts')
-  expect(get(w.root, ID, 'base.sha').trim()).toBe(git(src, ['rev-parse', MAIN]))
-  expect(diffOf(w.root, ID)).toContain('export const landed = true')
-  expect(git(srcDir(w.root, ID), ['log', '-1', '--format=%ae %ce', 'HEAD']))
-    .toBe('cf@caliperforge.dev cf@caliperforge.dev')
-  const row = lastMerge(w.db, ID)
-  expect(row?.incoming).toEqual(['ahead.ts'])
-  expect(row?.mine).toEqual(['src/hello.ts'])
-  expect(row?.overlap).toBe(false)
-  expect(row?.main).toBe(git(srcDir(w.root, ID), ['rev-parse', MAIN]))
+  expect(git(src, ['rev-parse', 'HEAD'])).toBe(head)
+  expect(get(w.root, ID, 'base.sha')).toBe(base)
+  expect(lastMerge(w.db, ID)).toBeNull()
 })
 
 test('a tree at main\'s head keeps its head and base.sha',async () => {

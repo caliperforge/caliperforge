@@ -25,9 +25,9 @@ export function assembly(db: Db, plan: PlanRow): { branch: string; fork: string 
   return part === undefined || target === null ? null : internal(planById(db, part.parent)) ? assembly(db, planById(db, part.parent)) : { branch: `asm/${String(part.parent)}`, fork: `${FORK}/${repoName(target.repo)}` }
 }
 
-/** The branch an internal plan is cut from and lands on: a part's nearest outside plan's `asm/<id>`, else the one its ask's `Base:` or `**Base:**` line names, else `main`. */
+/** The branch an internal plan is cut from and lands on: the one its ask's `Base:` or `**Base:**` line names, else a part's nearest outside plan's `asm/<id>`, else `main`. */
 export function onto(db: Db, root: string, plan: PlanRow): string {
-  return assembly(db, plan)?.branch ?? /^(?:Base:|\*\*Base:\*\*) ([\w./-]+)$/m.exec(maybe(root, plan.id, 'ask.md') ?? '')?.[1] ?? 'main'
+  return /^(?:Base:|\*\*Base:\*\*) (?![0-9a-f]{7,40}(?: |$))([\w./-]+)(?: at [0-9a-f]{7,40})?$/m.exec(maybe(root, plan.id, 'ask.md') ?? '')?.[1] ?? assembly(db, plan)?.branch ?? 'main'
 }
 
 const FORKED = new RegExp(`^Fork: (${FORK}/[\\w.-]+)(?: from ([\\w.-]+/[\\w.-]+))?$`, 'm')

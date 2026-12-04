@@ -9,7 +9,8 @@ import { builderRan, internal, pipeNamed, planById, type PlanRow } from '../stor
 import { clear } from '../store/refusals.ts'
 import { researchParts, toBuild, toResearch } from '../store/reroute.ts'
 import { labelled, measured } from '../templates/asked.ts'
-import { unasked, work } from '../templates/research.ts'
+import { folderOf } from '../templates/folder.ts'
+import { unasked } from '../templates/research.ts'
 import { rig } from '../templates/rig.ts'
 import { estimate, files, TEST } from './brief.ts'
 import { unhold } from './hold.ts'
@@ -27,9 +28,9 @@ const reasoned = (ask: string): boolean => ask.split(`\n${WHY}\n`).slice(1).some
 // A part's own lines end at its first blank line; the parent's ask and comments follow, and may carry their own `**Measure:**`.
 export const own = (body: string): boolean => (body.split('\n\n')[0] ?? '').includes(`\n${MEASURE}`)
 
-function asked(text: string): boolean {
+function asked(text: string, id: number): boolean {
   const out = labelled(text, OUTPUT)
-  return unasked(text).length === 0 && (out === undefined ? measured(text) : work(out) !== null)
+  return unasked(text).length === 0 && (out === undefined ? measured(text) : folderOf(out, id) !== null)
 }
 
 function unbuildable(root: string, id: number): boolean {
@@ -49,7 +50,7 @@ export function unresearchable(db: Db, root: string, plan: PlanRow, ask = maybe(
 }
 
 function researchable(db: Db, root: string, plan: PlanRow, text: string): boolean {
-  return unresearchable(db, root, plan, text) === null && asked(text)
+  return unresearchable(db, root, plan, text) === null && asked(text, plan.id)
 }
 
 export function moved(db: Db, root: string, id: number): void {

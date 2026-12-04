@@ -39,6 +39,11 @@ export function unhalted(db: Db): Receipt | undefined {
   return row === undefined ? undefined : { ...row, dry: false }
 }
 
+export function realSince(db: Db, since: string): Receipt[] {
+  return db.prepare('SELECT at, hhmm, dry, pipes, fired, exit, note FROM ticks WHERE dry = 0 AND at >= ? ORDER BY at')
+    .all(since).map((r) => ({ ...(r as Receipt), dry: false }))
+}
+
 export function real(db: Db, limit: number): Receipt[] {
   return db.prepare('SELECT at, hhmm, dry, pipes, fired, exit, note FROM ticks WHERE dry = 0 ORDER BY at DESC LIMIT ?')
     .all(limit).map((r) => ({ ...(r as Receipt), dry: (r as { dry: number }).dry === 1 }))

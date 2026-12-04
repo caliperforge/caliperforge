@@ -488,7 +488,7 @@ test('the card lists a waived rail after Gates, else no line', async () => {
     + `- Waived rails: checks waived at ${head.slice(0, 12)} by coo: clippy on untouched upstream code (evidence https://x/run/1)\n`)
 })
 
-const [KEPT, CHANGED] =['https://github.com/acme/widget/pull/3', 'https://github.com/acme/widget/issues/9']
+const [KEPT, CHANGED] = ['https://github.com/acme/widget/pull/3', 'https://github.com/acme/widget/issues/9']
 
 function senior(w: World, id: number): void {
   addReview(w.db, 'senior_review', 5, id, { outcome: 'pass', subject_digest: 'd'.repeat(64), spans: [], origin_kind: null, origin_ref: null,

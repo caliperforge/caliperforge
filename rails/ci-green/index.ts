@@ -9,6 +9,8 @@ const Run = z.object({
   conclusion: z.string(),
   url: z.string(),
   workflowName: z.string(),
+  startedAt: z.string().optional(),
+  updatedAt: z.string().optional(),
 })
 
 const Runs = z.array(Run)
@@ -44,7 +46,7 @@ interface Text {
 export type Gh = (args: string[]) => string
 
 /** One run at the head as the sign-off card shows it; `gates` is whether the verdict counts it; `base`, the `<job>: <step>` red at the last green head too. */
-export interface Board { workflow: string; status: string; conclusion: string; gates: boolean; base?: string[]; url?: string }
+export interface Board { workflow: string; status: string; conclusion: string; gates: boolean; base?: string[]; url?: string; seconds?: number }
 
 export function ciGreen(head: Head, text: Text, touched: string[], gh: Gh = shell): Verdict {
   return judge(head, text, touched, gh).verdict
@@ -58,8 +60,13 @@ export function judge(head: Head, text: Text, touched: string[], gh: Gh = shell)
   const listed = list(head, gh)
   const at = listed?.filter((r) => r.headSha === head.sha) ?? []
   const judged = new Set(mine(at, touched))
-  const board = at.map((r) => ({ workflow: r.workflowName, status: r.status, conclusion: r.conclusion, gates: judged.has(r), url: r.url }))
+  const board = at.map((r) => ({ workflow: r.workflowName, status: r.status, conclusion: r.conclusion, gates: judged.has(r), url: r.url, ...took(r) }))
   return { verdict: verdictOf(head, text, listed === null ? null : [...judged]), board }
+}
+
+function took(r: Run): { seconds?: number } {
+  if (r.status !== 'completed' || r.startedAt === undefined || r.updatedAt === undefined) return {}
+  return { seconds: (Date.parse(r.updatedAt) - Date.parse(r.startedAt)) / 1000 }
 }
 
 function verdictOf(head: Head, text: Text, judged: Run[] | null): Verdict {
@@ -80,7 +87,7 @@ function verdictOf(head: Head, text: Text, judged: Run[] | null): Verdict {
 export function list(head: Head, gh: Gh): Run[] | null {
   const listed = Runs.safeParse(JSON.parse(gh([
     'run', 'list', '--repo', head.fork, '--branch', head.branch,
-    '--limit', String(WINDOW), '--json', 'headSha,status,conclusion,url,workflowName',
+    '--limit', String(WINDOW), '--json', 'headSha,status,conclusion,url,workflowName,startedAt,updatedAt',
   ])))
   return listed.success ? listed.data : null
 }

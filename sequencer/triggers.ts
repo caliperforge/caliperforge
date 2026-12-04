@@ -73,6 +73,11 @@ export function dispatchable(dir: string): string[] {
   return events(dir).filter(([, on]) => on !== null && 'workflow_dispatch' in on && ('push' in on || 'pull_request' in on)).map(([f]) => f)
 }
 
+/** The owed workflow files with no run that a hand start can still give one. */
+export function unstarted(dir: string, absent: string[]): string[] {
+  return dispatchable(dir).filter((f) => absent.includes(`.github/workflows/${f}`))
+}
+
 /** Once per tip: a tick that waits on the dispatched runs starts none again. */
 export function started(root: string, plan: number, files: string[], tip: string, start: (file: string) => void): void {
   if (maybe(root, plan, 'ci.dispatched') === tip) return

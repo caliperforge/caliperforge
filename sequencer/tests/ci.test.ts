@@ -7,13 +7,14 @@ import { ofKind, pointers } from '../../store/events.ts'
 import { width } from '../../store/lanes.ts'
 import { current } from '../../store/now.ts'
 import { dropPlan, rewind } from '../../store/plans.ts'
+import { readingsSince } from '../../store/readings.ts'
 import { passed } from '../../store/ready.ts'
 import { tick } from '../index.ts'
 import { ciChecks, SHOWS } from '../ci.ts'
 import { picks } from '../next.ts'
 import type { Wire } from '../push.ts'
 import { srcDir } from '../workspace.ts'
-import { CARRIED, internalPlan, ours, plan, runsAfter, runsOn, stub, watched, world, type World } from './world.ts'
+import { CARRIED, internalPlan, ours, plan, RUN, runsAfter, runsOn, stub, tip, watched, world, type World } from './world.ts'
 
 const ID = 2
 
@@ -105,6 +106,29 @@ function going(w: World, reads: number): Gh {
     return read <= reads ? running(args) : green(args)
   }
 }
+
+/** One run at the head carrying the 23 minutes it took. */
+function stamped(w: World, status: string): Gh {
+  return () => JSON.stringify([{ headSha: tip(w.root, ID), status, conclusion: status === 'completed' ? 'success' : '', url: RUN,
+    workflowName: 'CI', startedAt: '2026-12-03T10:00:00Z', updatedAt: '2026-12-03T10:23:00Z' }])
+}
+
+test('a finished CI run writes its seconds as a ci_github reading', async () => {
+  const w = mine()
+  const wire = watched([], w.root, ID, stamped(w, 'completed'))
+  await toRails(w, wire)
+  expect(await rails(w, wire)).toMatchObject({ step: 3, outcome: 'pass' })
+  expect(readingsSince(w.db, 'ci_github', '')).toMatchObject([{ reading: 'ci_github', cause: 'CI', value: 1380, detail: RUN }])
+  expect(readingsSince(w.db, 'suite_local', '')).toEqual([])
+})
+
+test('a run still going writes no ci_github reading', async () => {
+  const w = mine()
+  const wire = watched([], w.root, ID, stamped(w, 'in_progress'))
+  await toRails(w, wire)
+  expect(ciChecks(w.db, w.root, plan(w.db, ID), wire)).toHaveProperty('wait')
+  expect(readingsSince(w.db, 'ci_github', '')).toEqual([])
+})
 
 test('2058 D1 a run going at tick 21 waits, then green passes', async () => {
   const w = mine()

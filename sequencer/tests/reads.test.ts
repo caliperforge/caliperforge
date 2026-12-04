@@ -71,6 +71,19 @@ test("the plan's own artifacts folder is read once it exists", () => {
   expect(read('.cf/work/8/artifacts/42/results.md')).toMatch(/^ruling:run\.outside_checkout refuses a read of /)
 })
 
+test("the plan's own measure folder is read once it exists", () => {
+  const dir = home()
+  const root = temp('cf-root-')
+  const measure = join(dir, 'cf_work/measure/7')
+  expect(inputs(root, 7)).toEqual([])
+  mkdirSync(join(measure, 'job5'), { recursive: true })
+  writeFileSync(join(measure, 'job5/job.log'), 'ok\n')
+  expect(inputs(root, 7)).toEqual([measure])
+  const read = (path: string) => readOutside(temp('cf-src-'), 'Read', { file_path: join(dir, path) }, inputs(root, 7))
+  expect(read('cf_work/measure/7/job5/job.log')).toBeNull()
+  expect(read('cf_work/measure/8/job5/job.log')).toMatch(/^ruling:run\.outside_checkout refuses a read of /)
+})
+
 test('inputs D3: readOutside admits the cited folder only', () => {
   const dir = home()
   const root = temp('cf-root-')

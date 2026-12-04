@@ -937,6 +937,40 @@ test('fuzz-rig: a folder with no finished job is re-cloned', () => {
   expect(existsSync(join(clone, 'stray.txt'))).toBe(false)
 })
 
+test("fuzz-rig: a re-clone keeps every job's folder", () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  fuzzRig(w)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  const job5 = join(clone, 'job5')
+  mkdirSync(job5)
+  writeFileSync(join(job5, 'job.log'), 'score 41\n')
+  writeFileSync(join(job5, 'job.exit'), '0\n')
+  mkdirSync(join(clone, 'job6'))
+  put(w.root, 1, 'job.json', JSON.stringify({ out: join(clone, 'job6') }))
+  mkdirSync(join(clone, 'scratch'))
+  writeFileSync(join(clone, 'stray.txt'), '')
+  const remote = join(w.root, 'remotes/caliperforge/fuzz-rig')
+  writeFileSync(join(remote, 'newer.txt'), '')
+  git(remote, ['add', '.'])
+  const newer = committed(remote)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  expect(headSha(clone)).toBe(newer)
+  expect(readFileSync(join(job5, 'job.log'), 'utf8')).toBe('score 41\n')
+  expect(readFileSync(join(job5, 'job.exit'), 'utf8')).toBe('0\n')
+  for (const gone of ['stray.txt', 'scratch', 'job6', '../1.jobs']) expect(existsSync(join(clone, gone))).toBe(false)
+})
+
+test('fuzz-rig: a failed re-clone still puts the job folders back', () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  mkdirSync(join(clone, 'job5'), { recursive: true })
+  writeFileSync(join(clone, 'job5/job.log'), 'score 41\n')
+  expect(rigged(w.root, clone, 1)).toMatch(/^git clone exited 128: /)
+  expect(readFileSync(join(clone, 'job5/job.log'), 'utf8')).toBe('score 41\n')
+  expect(existsSync(`${clone}.jobs`)).toBe(false)
+})
+
 const PWD = '**Run:** pwd -P\n'
 
 test('fuzz-rig: a long job runs in its clone, kept on re-gather', async () => {

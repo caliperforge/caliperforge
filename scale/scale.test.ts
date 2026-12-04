@@ -85,8 +85,10 @@ it('reports each hot path and fails on a slow load()', async () => {
   const holds = new Map<string, number>()
   for (const [name, run] of paths) holds.set(name, await held(path, run))
   const summary = process.env.GITHUB_STEP_SUMMARY
-  const table = [...holds].map(([name, ms]) => `| ${name} | ${(ms / 1000).toFixed(3)} |`).join('\n')
-  if (summary !== undefined) appendFileSync(summary, `| path | longest hold (s) |\n| --- | --- |\n${table}\n`)
+  const rows = [...holds].map(([name, ms]) => `| ${name} | ${(ms / 1000).toFixed(3)} |`).join('\n')
+  const table = `| path | longest hold (s) |\n| --- | --- |\n${rows}\n`
+  process.stdout.write(table)
+  if (summary !== undefined) appendFileSync(summary, table)
   expect(stored(store).filter((r) => r.content_hash === STALE)).toEqual([])
   expect(holds.get('load()')).toBeLessThanOrEqual(CEILING_MS)
 })

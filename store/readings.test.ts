@@ -2,7 +2,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { migrate, open } from './index.ts'
-import { addReading, biggest, hourly, readingsSince, type HealthReading } from './readings.ts'
+import { addReading, biggest, hourly, limits, readingsSince, setLimit, type HealthReading } from './readings.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -30,6 +30,17 @@ it('reads one reading from since on, in at order', () => {
   addReading(d, { ...busy('2026-12-03T10:01:30.000Z', 3), reading: 'other', cause: 'x' })
   addReading(d, at)
   expect(readingsSince(d, 'write_lock_busy', '2026-12-03T10:01:00.000Z')).toEqual([at, late])
+})
+
+it('refuses a bad limit and replaces a limit set again', () => {
+  const d = db()
+  const at = '2026-12-03T10:00:00.000Z'
+  expect(() => { setLimit(d, 'write_lock_busy', -1, 'issue-1', at) }).toThrow(/at least 0/)
+  expect(() => { setLimit(d, 'write_lock_busy', Number('two'), 'issue-1', at) }).toThrow(/at least 0/)
+  expect(limits(d)).toEqual([])
+  setLimit(d, 'write_lock_busy', 2, 'issue-1', at)
+  setLimit(d, 'write_lock_busy', 2.5, 'issue-2', at)
+  expect(limits(d)).toEqual([{ reading: 'write_lock_busy', value: 2.5, evidence: 'issue-2' }])
 })
 
 it('groups readings by hour, reading and cause from since on', () => {

@@ -8,6 +8,7 @@ import { credential } from '../providers/credential.ts'
 import { mechanisms } from '../sequencer/drift.ts'
 import { CHAIN_MINUTES, dry, EACH, lap, tick } from '../sequencer/index.ts'
 import { garden } from '../sequencer/garden.ts'
+import { breached } from '../sequencer/breach.ts'
 import { halted, upgraded } from '../sequencer/upgrade.ts'
 import { late } from '../sequencer/signals.ts'
 import { signoffs } from '../sequencer/signoff.ts'
@@ -17,6 +18,7 @@ import { headSha, SIGNOFF } from '../sequencer/workspace.ts'
 import { logged } from '../store/events.ts'
 import { migrate, open as openDb, type Db } from '../store/index.ts'
 import { hhmm } from '../store/lanes.ts'
+import { setLimit } from '../store/readings.ts'
 import { openPipes, overlapWaits } from '../store/plans.ts'
 import { receipt, slots } from '../store/ticks.ts'
 import { dryLines, tickNote } from './brief.ts'
@@ -78,6 +80,12 @@ registerProbe(cf, cli)
 cf.command('health').action(() => {
   out(health(db(), root, new Date().toISOString().slice(0, 10)))
 })
+
+cf.command('limit').argument('<reading>').argument('<value>').requiredOption('--evidence <ref>', 'what the limit was measured from')
+  .description('record the limit a health reading must stay at or below')
+  .action((reading: string, value: string, options: { evidence: string }) => {
+    setLimit(db(), reading, Number(value), options.evidence, new Date().toISOString())
+  })
 
 cf.command('science').command('pull').option('--since <date>', 'the first local day, YYYY-MM-DD')
   .action((options: { since?: string }) => {
@@ -143,6 +151,7 @@ async function ticked(options: { dry?: boolean }, now: Date): Promise<void> {
   cards(handle, now)
   const gardened = garden(handle, root, now, fileIssue)
   if (gardened !== null) out(`garden\t${gardened}\n`)
+  for (const url of breached(handle, now, fileIssue)) out(`limit\t${url}\n`)
 }
 
 cf.command('signoff').description('open, read and close the sign-off cards on the private sign-off repo, as every tick does')

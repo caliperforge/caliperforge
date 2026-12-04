@@ -39,7 +39,7 @@ import { mapOf } from './steps.ts'
 import { ticketed } from './ticket.ts'
 import { history, parentAsk } from './record.ts'
 import { READ, SERVER, server } from './upstream.ts'
-import { redropped, widen } from './widen.ts'
+import { widen } from './widen.ts'
 import { afresh, cloned, drop, maybe, move, planDir, put, snapshot, srcDir } from './workspace.ts'
 
 const FIELDS = ['applies to', 'instruction', 'files', 'resume at', 'verify'] as const
@@ -111,7 +111,7 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   }
   const failed = `${m.move} did not apply, ${done instanceof Error ? done.message : UNAPPLIED[m.move]}${m.move === 'rule' ? ` (${stray(root, plan, written(m)) ?? ''})` : ''}: ${m.why}`
   const stuck = (): void => { needsCeo(db, plan); held(db, plan.id, 'coo', failed.split('\n')[0] ?? failed) }
-  if (m.move !== 'fix' && !(m.move === 'widen' && redropped(db, plan, now))) return handUp(db, root, plan, { outcome: 'needs_coo', message: failed }, said, provider, now, post, wire, stuck)
+  if (m.move !== 'fix' && !(m.move === 'widen' && plan.wait_reason === 'lane_over_cap' && eventsOf(db, plan.id, 'director').at(-1)?.message.startsWith('widen did not apply, ') === true && lookedSince(db, plan.id, now.toISOString().slice(0, 10)))) return handUp(db, root, plan, { outcome: 'needs_coo', message: failed }, said, provider, now, post, wire, stuck)
   stuck()
   return m.move === 'fix' ? told(db, root, plan, now, { outcome: 'needs_coo', message: failed }, post) : failed
 }

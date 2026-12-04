@@ -1,6 +1,5 @@
 import { decided } from '../store/decisions.ts'
 import { returnToLane } from '../store/holds.ts'
-import { eventsOf, lookedSince } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { width } from '../store/lanes.ts'
 import { pipeOf, type PlanRow } from '../store/plans.ts'
@@ -22,6 +21,3 @@ export function widen(db: Db, root: string, plan: PlanRow, why: string): boolean
   if (step !== null) afresh(root, plan.id, step)
   return true
 }
-
-export const redropped = (db: Db, plan: PlanRow, now: Date): boolean => plan.wait_reason === 'lane_over_cap'
-  && eventsOf(db, plan.id, 'director').at(-1)?.message.startsWith('widen did not apply, ') === true && lookedSince(db, plan.id, now.toISOString().slice(0, 10))

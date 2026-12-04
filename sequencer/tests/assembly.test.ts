@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { expect, test } from 'vitest'
 import { approve as approveCard } from '../../cli/batch.ts'
@@ -100,6 +100,40 @@ test('D3 cf.base fetches MAIN from the fork, else upstream main', async () => {
   const plain = checkout(a.w.root, 1, 'acme/widget', 'widget-12-a1')
   expect(() => git(plain.dir, ['config', 'cf.base'])).toThrow()
   expect(fetchMain(plain.dir)).toBe(git(a.upstream, ['rev-parse', 'main']))
+})
+
+/** A part of part 2 whose ask's `Base:` line names a commit on a fork branch other than asm/1. */
+function pinning(a: Assembly, base: (sha: string) => string): string {
+  git(a.fork, ['checkout', '-q', '-b', 'widget-12-a1', 'asm/1'])
+  writeFileSync(join(a.fork, 'src/one.ts'), 'export const one = 1\n')
+  git(a.fork, ['add', '-A'])
+  git(a.fork, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'one'])
+  const sha = git(a.fork, ['rev-parse', 'HEAD'])
+  git(a.fork, ['checkout', '-q', 'main'])
+  const url = `https://github.com/${SELF}/issues/902`
+  putPlan(a.w.db, { id: 3, pipe_id: 1, target_id: 1, template: 'pr_path', state: 'queued', queued_at: '2026-09-18T00:00:00.000Z', step: 0, retries: 0,
+    lane: 'machine', seat: 'typescript_specialist', origin: url })
+  addPart(a.w.db, { parent: ID, n: 0, url, title: 'part', body: '', plan: 3 })
+  put(a.w.root, 3, 'ask.md', `# part of a part\n\nBase: ${base(sha)}\n`)
+  return sha
+}
+
+test('a Base: sha in the ask is the cut, on the asm branch', () => {
+  const a = assembling()
+  const sha = pinning(a, (s) => `${s.slice(0, 7)} (widget-12-a1)`)
+  const out = checkout(a.w.root, 3, 'acme/widget', 'p3-x', 'asm/1')
+  expect(out.base).toBe(sha)
+  expect(get(a.w.root, 3, 'base.sha').trim()).toBe(sha)
+  expect(git(out.dir, ['rev-parse', 'HEAD'])).toBe(sha)
+  expect(existsSync(join(out.dir, 'src/one.ts'))).toBe(true)
+  expect(git(out.dir, ['config', 'cf.base'])).toBe('asm/1')
+})
+
+test('a Base: sha no remote holds fails the checkout', () => {
+  const a = assembling()
+  pinning(a, () => 'deadbeef1')
+  expect(() => checkout(a.w.root, 3, 'acme/widget', 'p3-x', 'asm/1')).toThrow()
+  expect(maybe(a.w.root, 3, 'base.sha')).toBeNull()
 })
 
 test('D2 a refused part rebuilds; sibling and asm/1 untouched', async () => {

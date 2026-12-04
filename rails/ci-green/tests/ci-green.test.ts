@@ -60,7 +60,7 @@ test('asks gh for a page of fork branch runs, not the last one', () => {
     return fixture('green.gh.json')
   })
   expect(asked).toEqual(['run', 'list', '--repo', 'caliperforge/caliperforge', '--branch', 'p4-rails',
-    '--limit', '100', '--json', 'headSha,status,conclusion,url,workflowName'])
+    '--limit', '100', '--json', 'headSha,status,conclusion,url,workflowName,startedAt,updatedAt'])
 })
 
 test('refuses a run missing, stale against the head, or pending', () => {

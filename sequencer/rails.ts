@@ -26,6 +26,7 @@ import { rebuilt } from '../store/runs.ts'
 import { builder } from '../templates/pr-path.ts'
 import { based, checks, finish, gated, mode, network, npm, own, type Commands, type Failure, type Run } from './checks.ts'
 import { ciChecks } from './ci.ts'
+import { clocked } from './clocked.ts'
 import { newest, ruled } from './cited.ts'
 import { outsideLanguage, sushi } from './gates.ts'
 import { forkOf } from './home.ts'
@@ -134,6 +135,7 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
     return { outcome: 'pass', spans: [], note: `pre-review: six rails pass; checks ran on GitHub CI at ${ci.at}` }
   }
   const heard: string[] = []
+  const ran = local ? mode(srcDir(root, plan.id)) : outside ?? (guide.length > 0 ? 'sushi' : 'none')
   if (local || outside !== null || guide.length > 0) {
     const files = narrow(db, plan, on?.checks === 'ci')
     const alone = maybe(root, plan.id, 'step-3.capped') !== null
@@ -141,9 +143,9 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
     if (holder !== null) return { outcome: 'pass', held: true, spans: ['checks'], note: `checks wait: plan ${String(holder.plan)} is running its tests` }
     try {
       const diff = diffOf(root, plan.id)
-      const failed = (guide.length > 0 ? gated(srcDir(root, plan.id), guide, noted(db, plan.id), [], (line) => { heard.push(line) }) : checks(srcDir(root, plan.id), commands, noted(db, plan.id), outside === null ? files : [],
+      const failed = clocked(db, plan.id, ran, () => (guide.length > 0 ? gated(srcDir(root, plan.id), guide, noted(db, plan.id), [], (line) => { heard.push(line) }) : checks(srcDir(root, plan.id), commands, noted(db, plan.id), outside === null ? files : [],
         outside === null ? null : { language: outside, files: filesOf(db, plan.id).map((f) => f.path), ...(base === undefined ? {} : { base }), ...ruled(root, plan.id) },
-        parse(diff).map((f) => f.path), finishes.minutes, (line) => { heard.push(line) }, ci === null ? undefined : own(srcDir(root, plan.id), filesOf(db, plan.id).map((f) => f.path), parse(diff).map((f) => f.path)))) ?? finish(srcDir(root, plan.id), finishes.entries, noted(db, plan.id), finishes.minutes)
+        parse(diff).map((f) => f.path), finishes.minutes, (line) => { heard.push(line) }, ci === null ? undefined : own(srcDir(root, plan.id), filesOf(db, plan.id).map((f) => f.path), parse(diff).map((f) => f.path)))) ?? finish(srcDir(root, plan.id), finishes.entries, noted(db, plan.id), finishes.minutes))
       if (failed?.fault !== undefined) return faulted(db, root, plan, failed.fault)
       if (failed?.capped === true) { put(root, plan.id, 'step-3.capped', ''); return capped(failed, alone) }
       drop(root, plan.id, 'step-3.capped')
@@ -155,7 +157,6 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
       unlock(root, plan.id)
     }
   }
-  const ran = local ? mode(srcDir(root, plan.id)) : outside ?? (guide.length > 0 ? 'sushi' : 'none')
   return { outcome: 'pass', spans: [], note: `pre-review: six rails pass; checks ran ${ran}${heard.map((line) => `; ${line}`).join('')}` }
 }
 

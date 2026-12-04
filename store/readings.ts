@@ -16,6 +16,19 @@ export function readingsSince(db: Db, reading: string, since: string): HealthRea
     WHERE reading = ? AND at >= ? ORDER BY at`).all(reading, since) as HealthReading[]
 }
 
+export interface Hourly { hour: string; reading: string; cause: string | null; n: number; seconds: number; longest: number }
+
+export function hourly(db: Db, since: string): Hourly[] {
+  return db.prepare(`SELECT substr(at, 1, 13) AS hour, reading, cause, count(*) AS n, sum(value) AS seconds, max(value) AS longest
+    FROM health_readings WHERE at >= ? GROUP BY hour, reading, cause ORDER BY hour, reading, cause`).all(since) as Hourly[]
+}
+
+export function biggest(db: Db): { name: string; rows: number }[] {
+  const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").pluck().all() as string[]
+  return names.map((name) => ({ name, rows: Number(db.prepare(`SELECT count(*) FROM "${name}"`).pluck().get()) }))
+    .sort((a, b) => b.rows - a.rows || a.name.localeCompare(b.name)).slice(0, 5)
+}
+
 export const slotWait = (db: Db, cause: string, detail: string): Waited => (since, seconds) => {
   addReading(db, { at: since, reading: 'slot_wait', cause, value: seconds, detail })
 }

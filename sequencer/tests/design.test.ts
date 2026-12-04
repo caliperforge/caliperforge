@@ -66,14 +66,9 @@ const screenshot = async () => {
 
 const unable = (): Promise<never> => Promise.reject(new Error('Protocol error (Page.captureScreenshot): Unable to capture screenshot'))
 
-const retaken = (options?: { path?: string }): Promise<Buffer> => {
-  writeFileSync(String(options?.path), 'retaken')
-  return Promise.resolve(Buffer.from('retaken'))
-}
-
 browsed('a screenshot that throws once is retaken', async () => {
   const spy = await screenshot()
-  spy.mockImplementationOnce(unable).mockImplementationOnce(retaken)
+  spy.mockImplementationOnce(unable)
   const { verdict, out } = await run('<h1>Plans</h1>')
   expect(verdict).toMatchObject({ outcome: 'pass', spans: [] })
   expect(readdirSync(join(out, 'design'))).toHaveLength(4)

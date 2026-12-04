@@ -7,7 +7,7 @@ import { gh, type Read } from '../cli/gh.ts'
 import type { Provider } from '../providers/kind.ts'
 import { loadReviews, specHash } from '../reviews/bench.ts'
 import { read } from '../reviews/verdict.ts'
-import { benchPacket, spec } from '../runner/packet.ts'
+import { benchPacket, CAP_MAX, spec } from '../runner/packet.ts'
 import type { Outcome } from '../sequencer/kind.ts'
 import { exited, jobRun, launched, RUN } from '../sequencer/long-job.ts'
 import { granted } from '../sequencer/output.ts'
@@ -249,7 +249,7 @@ export async function answered(db: Db, root: string, plan: PlanRow, step: Step, 
   const lead = `${spec(root, step.runs)}\n${readFileSync(join(root, 'seats/modes/research.md'), 'utf8')}`
   const built = benchPacket(root, step.runs, input, pending(planDir(root, plan.id), `step-${String(step.step)}`), lead)
   if ('refusal' in built) return { outcome: 'refuse', spans: [built.refusal.path], note: `${step.runs} packet refused on ${built.refusal.path}` }
-  const fired = await provider.fire({ ...built.packet, ...granted(root, plan.id, out, built.packet.tools), wall: wall(db) })
+  const fired = await provider.fire({ ...built.packet, ...granted(root, plan.id, out, built.packet.tools), steps: CAP_MAX, wall: wall(db) })
   const run = runLogged(db, { plan: plan.id, step: step.step, seat: step.runs, rule_hash: specHash(root, step.runs), provider: provider.name,
     model: built.packet.model, effort: built.packet.effort, exit: fired.exit, fired })
   byRun(db, run, fired.transcript_path)

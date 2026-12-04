@@ -263,8 +263,9 @@ export function checkout(root: string, plan: number, repo: string, branch: strin
     put(root, plan, 'base.sha', `${forked}\n`)
     return filled({ dir, branch: restored, base: forked, recut })
   }
-  cut(root, plan, dir, branch, head)
-  return filled({ dir, branch, base: head, recut })
+  const at = pinned(root, plan, dir) ?? head
+  cut(root, plan, dir, branch, at)
+  return filled({ dir, branch, base: at, recut })
 }
 
 /** A clone cut from another branch than the one the plan is now cut from is cut again, its diff carried: the base the old clone was cut from, or null. */
@@ -302,6 +303,14 @@ function standOn(dir: string, branch: string, base: string): void {
   if (tried(dir, ['merge-base', '--is-ancestor', base, 'HEAD']) !== null) return
   if (!holds(dir, base)) git(dir, ['fetch', '--no-tags', '--all'])
   git(dir, ['checkout', '-B', branch, base])
+}
+
+/** The commit the ask's `Base:` line names by sha; git throws on one no remote holds. */
+function pinned(root: string, plan: number, dir: string): string | null {
+  const sha = /^(?:Base:|\*\*Base:\*\*) ([0-9a-f]{7,40})\b/m.exec(maybe(root, plan, 'ask.md') ?? '')?.[1]
+  if (sha === undefined) return null
+  if (!holds(dir, sha)) git(dir, ['fetch', '--no-tags', '--all'])
+  return git(dir, ['rev-parse', '--verify', `${sha}^{commit}`]).trim()
 }
 
 export function restand(root: string, plan: number): void {

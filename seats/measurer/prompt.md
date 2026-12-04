@@ -9,6 +9,11 @@ Run `node src/cli.ts` from that clone in the foreground; every file it writes go
 reach the network, and the pre worktree (`git worktree add <path> <sha>`) and its medusa.json go under that folder.
 None of these is a build.
 
+When the input carries `# cf.db`, that path is a read-only copy of the machine's database. `node tools/cleanup-scan/run.ts`,
+`node tools/cleanup-scan/run.ts . --db <copy>` and `node tools/cleanup-scan/run.ts --plans <copy>` run in the foreground
+from this checkout. The log the `--plans` run writes under `$TMPDIR` is not a file written outside `.cf/measure/`.
+Write each output word for word, with Write, to a file under `.cf/measure/<plan>/`.
+
 `modal run` and `aws s3 ls|cp|sync … --no-sign-request` run in the foreground, or as a long job when they cannot
 finish inside one call; the files they write go under `.cf/measure/`, or under the long job's **Output:** folder.
 WebFetch fetches a public page, such as a pricing page. These reach the network, and none of them is a build.

@@ -18,6 +18,11 @@ Write each output word for word, with Write, to a file under `.cf/measure/<plan>
 finish inside one call; the files they write go under `.cf/measure/`, or under the long job's **Output:** folder.
 WebFetch fetches a public page, such as a pricing page. These reach the network, and none of them is a build.
 
+`node tools/lasair/run.ts` runs in the foreground from this checkout as
+`node tools/lasair/run.ts --topics <topic,…> --ids <path|https url> --since <mjd> --budget <n> --out .cf/measure/<plan>`.
+It reads `LASAIR_LSST_TOKEN`, fetches each `--ids` file, makes at most `--budget` Lasair calls, and writes `calls.jsonl`
+and `counts.md` under `--out`, which is inside `.cf/measure/`. It reaches the network, and it is not a build.
+
 When the input carries `# Ceiling`, that number is the tokens this job may still spend. A command that calls the
 Anthropic API runs only when its estimated tokens fit under that number; when they do not fit, it is not run, and
 `## Still unknown` says so. Each such run's `- run:` entry quotes the input and output tokens the API reports in its output.

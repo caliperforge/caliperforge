@@ -35,6 +35,7 @@ import { rerouted, unresearchable } from './reroute.ts'
 import { accepted, edits, excusing, fenced, opened, owned, rule, stray } from './rule.ts'
 import { recorded } from './seat.ts'
 import { parted } from './split.ts'
+import { mapOf } from './steps.ts'
 import { ticketed } from './ticket.ts'
 import { history, parentAsk } from './record.ts'
 import { READ, SERVER, server } from './upstream.ts'
@@ -299,7 +300,8 @@ function written(m: z.infer<typeof Said>): string {
   const lines = FIELDS.flatMap((k) => m[k] === undefined ? [] : [`${k}: ${m[k]}`]).join('\n')
   return [m.answer ?? '', lines].filter((s) => s !== '').join('\n\n')
 }
-const resumeAt = (m: z.infer<typeof Said>): number | undefined => /^(?:step )?(\d+)$/.exec(m['resume at'] ?? '')?.slice(1).map(Number)[0]
+const resumeAt = (plan: PlanRow, m: z.infer<typeof Said>): number | undefined => /^(?:step )?(\d+)$/.exec(m['resume at'] ?? '')?.slice(1).map(Number)[0]
+  ?? mapOf(plan.template).steps.find((s) => s.name === m['resume at']?.trim())?.step
 
 function waiving(db: Db, root: string, plan: PlanRow, m: z.infer<typeof Said>): boolean {
   if (plan.state !== 'blocked_on_ceo' || rule(db, root, plan, 'director', written(m)) === null) return false
@@ -328,8 +330,8 @@ function apply(db: Db, root: string, plan: PlanRow, m: Move, wire: Wire, now: Da
       const to = rule(db, root, plan, 'director', written(m))
       if (to === null) return false
       opened(db, root, plan.id)
-      const at = resumeAt(m)
-      rewait(db, root, plan.id, now, () => { if (to === 'ask.md') { clear(db, plan.id); unhold(db, root, plan.id, 'director', at !== undefined && at < plan.step ? at : undefined) } else afresh(root, plan.id, (owned(root, plan, m.answer ?? '') ? !edits(root, plan, m.answer ?? '') : accepted(root, plan, m.answer ?? '') || excusing(root, plan, m.answer ?? '')) ? returnToLane(db, plan.id, 'director') : db.transaction(() => { clear(db, plan.id); return retry(db, plan, resumeAt(m)) })()) })
+      const at = resumeAt(plan, m)
+      rewait(db, root, plan.id, now, () => { if (to === 'ask.md') { clear(db, plan.id); unhold(db, root, plan.id, 'director', at !== undefined && at < plan.step ? at : undefined) } else afresh(root, plan.id, (owned(root, plan, m.answer ?? '') ? !edits(root, plan, m.answer ?? '') : accepted(root, plan, m.answer ?? '') || excusing(root, plan, m.answer ?? '')) ? returnToLane(db, plan.id, 'director') : db.transaction(() => { clear(db, plan.id); return retry(db, plan, at) })()) })
       return true
     }
     case 'waive':
@@ -343,7 +345,7 @@ function apply(db: Db, root: string, plan: PlanRow, m: Move, wire: Wire, now: Da
       end(db, plan.id, 'done')
       return true
     case 'file':
-      return ticketed(db, root, plan, m.ticket ?? m.why, `Filed by director on plan ${String(plan.id)}.\n\n${m.why}`, m.why, wire, now, resumeAt(m))
+      return ticketed(db, root, plan, m.ticket ?? m.why, `Filed by director on plan ${String(plan.id)}.\n\n${m.why}`, m.why, wire, now, resumeAt(plan, m))
     case 'return': returned(root, plan.id)
       opened(db, root, plan.id)
       restart(db, root, plan.id, fenced(root, plan) ? retry(db, plan) : returnToLane(db, plan.id, 'director'))

@@ -6,8 +6,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
 import { registerLanes } from '../cf-lanes.ts'
 import { registerPlans } from '../cf-plans.ts'
-import { actors, actorSection, costs, costSection, fileWaits, hands, heavySection, heldBy, line, misses, missSection, rulings, section, ticketSection,
-  tickets, unkeptLines, unpriced, waitLine, waits, caught, caughtSection } from '../brief.ts'
+import { actors, actorSection, costs, costSection, crashes, fileWaits, hands, healthSection, heavySection, heldBy, line, misses, missSection, rulings, section,
+  ticketSection, tickets, unkeptLines, unpriced, waitLine, waits, caught, caughtSection } from '../brief.ts'
 import type { Answer, Desk } from '../gh.ts'
 import { greptileLine } from '../greptile.ts'
 import { openingLines } from '../openings.ts'
@@ -17,6 +17,7 @@ import { benchSection } from '../underpowered.ts'
 import { directorSection, fixerLine, handUpLine } from '../director.ts'
 import { decisionSection, driftSection } from '../drift.ts'
 import { escapeSection } from '../escapes.ts'
+import { CRASHED } from '../watch.ts'
 import { holder, take } from '../../sequencer/heavy.ts'
 import { hold } from '../../sequencer/hold.ts'
 import { queued } from '../../sequencer/long-job.ts'
@@ -34,10 +35,12 @@ import { holdOf } from '../../store/holds.ts'
 import { addRule, type Db, spied } from '../../store/index.ts'
 import { keep } from '../../store/merges.ts'
 import { held, holdOn, needsCeo, parked, planById, type PlanRow, putPlan, waiting } from '../../store/plans.ts'
+import { addReading, hourly } from '../../store/readings.ts'
 import { putRecord, tally } from '../../store/record.ts'
 import { record } from '../../store/signals.ts'
 import { addAccount, addTarget } from '../../store/targets.ts'
 import { recordListing } from '../../store/tickets.ts'
+import { receipt } from '../../store/ticks.ts'
 
 const schema = join(import.meta.dirname, '../../schema')
 
@@ -117,12 +120,13 @@ test('each actor counts its own events and seat runs over 24 h', () => {
   ])
 })
 
-test('hand PRs merged in window: 9 home repos, searched a day back', () => {
+test('hand PRs merged in window: 10 repos, searched a day back', () => {
   const seen: string[][] = []
-  expect(hands(NOW, (args) => { seen.push(args); return merged })).toBe(18)
+  expect(hands(NOW, (args) => { seen.push(args); return merged })).toBe(20)
   expect(seen.map((a) => a[a.indexOf('--repo') + 1]))
     .toEqual(['caliperforge/caliperforge', 'caliperforge/atelier-web', 'caliperforge/v4-hook-index', 'caliperforge/fuzz-bench', 'caliperforge/site',
-      'caliperforge/vo-conformance', 'caliperforge/vcf-conformance', 'caliperforge/vesuvius-lab', 'caliperforge/fuzz-rig'])
+      'caliperforge/vo-conformance', 'caliperforge/vcf-conformance', 'caliperforge/vesuvius-lab', 'caliperforge/fuzz-rig',
+      'caliperforge/keychain-diff'])
   for (const a of seen) expect(a).toContain('merged:>=2026-09-19')
 })
 
@@ -139,7 +143,7 @@ test('D6 the fixture day renders the expected section exactly', () => {
     `  director\t1 intervention(s)\tcoo_lite 1\t2 run(s)\t$1.50\theld 0 ${none} open 1 cancelled 0\n` +
     `  orchestrator\t1 intervention(s)\treturn 1\t0 run(s)\t$0.00\theld 0 ${none} open 1 cancelled 0\n` +
     `  fixer\t0 intervention(s)\t-\t2 run(s)\t$0.25\theld 0 ${none} open 0 cancelled 0\n` +
-    '  hand PRs merged\t18\n')
+    '  hand PRs merged\t20\n')
 })
 
 const IN = '2026-09-20 11:00:00'
@@ -835,4 +839,58 @@ test('D3 D4 openings: one line per repo with new rows in 7 days', () => {
     opening('o/r', 8, 's5'), opening('z/z', 8, 'z1')]
   expect(openingLines(rows, NOW)).toBe('openings\to/r\t4 new\ts1 s2 s3\nopenings\tx/y\t1 new\tx1\n')
   expect(openingLines([], NOW)).toBe('')
+})
+
+const SINCE = at(24)
+
+const TABLES = [{ name: 'events', rows: 9 }, { name: 'runs', rows: 5 }, { name: 'ticks', rows: 5 }, { name: 'plans', rows: 2 }, { name: 'rules', rows: 1 }]
+
+const DB_LINE = 'cf.db\t4096 bytes\tevents 9, runs 5, ticks 5, plans 2, rules 1\n'
+
+function tick(db: Db, when: string, note: string, dry = false): void {
+  receipt(db, { at: when, hhmm: when.slice(11, 16), dry, pipes: 1, fired: 0, exit: 1, note })
+}
+
+function sick(): Db {
+  const db = world()
+  const reading = (when: string, value: number, name = 'write_lock_busy', cause: string | null = null): void => {
+    addReading(db, { at: when, reading: name, cause, value, detail: null })
+  }
+  reading('2026-09-20T10:05:00.000Z', 1.5)
+  reading('2026-09-20T10:40:00.000Z', 2)
+  reading('2026-09-20T11:00:00.000Z', 4)
+  reading('2026-09-20T11:30:00.000Z', 0.5, 'x', 'check_slot')
+  tick(db, '2026-09-20T10:50:00.000Z', `${CRASHED}git failed`)
+  tick(db, '2026-09-20T11:10:00.000Z', `${CRASHED}database is locked\n    at x`)
+  tick(db, '2026-09-20T11:20:00.000Z', `${CRASHED}database is locked`)
+  tick(db, '2026-09-20T11:50:00.000Z', `${CRASHED}git failed`)
+  return db
+}
+
+const HEALTH = 'machine health, last 24 h by UTC hour\n' +
+  '  2026-09-20T10\twrite_lock_busy\t2\t3.5s total\t2.0s longest\n' +
+  '  2026-09-20T10\tcrashed\t1 tick(s)\tgit failed\n' +
+  '  2026-09-20T11\twrite_lock_busy\t1\t4.0s total\t4.0s longest\n' +
+  '  2026-09-20T11\tx/check_slot\t1\t0.5s total\t0.5s longest\n' +
+  '  2026-09-20T11\tcrashed\t2 tick(s)\tdatabase is locked\n' +
+  '  2026-09-20T11\tcrashed\t1 tick(s)\tgit failed\n' + DB_LINE
+
+test('health: readings and crashes by hour, then the db line', () => {
+  const db = sick()
+  expect(healthSection(hourly(db, SINCE), crashes(db, SINCE), 4096, TABLES)).toBe(HEALTH)
+})
+
+test('health leaves out stale, dry and non-crash rows', () => {
+  const db = sick()
+  addReading(db, { at: '2026-09-19T11:59:00.000Z', reading: 'write_lock_busy', cause: null, value: 9, detail: null })
+  tick(db, '2026-09-19T11:59:00.000Z', `${CRASHED}old`)
+  tick(db, '2026-09-20T11:40:00.000Z', `${CRASHED}dry`, true)
+  tick(db, '2026-09-20T11:45:00.000Z', 'nothing to fire')
+  expect(healthSection(hourly(db, SINCE), crashes(db, SINCE), 4096, TABLES)).toBe(HEALTH)
+})
+
+test('health with nothing to show prints none and the db line', () => {
+  const db = world()
+  expect(healthSection(hourly(db, SINCE), crashes(db, SINCE), 4096, TABLES))
+    .toBe(`machine health, last 24 h by UTC hour\n  none\n${DB_LINE}`)
 })

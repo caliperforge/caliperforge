@@ -41,6 +41,12 @@ test('an empty-diff build moves to the research lane', () => {
   expect(question(home, planById(db, 7)).outcome).toBe('pass')
 })
 
+test('a prose Output in the answer still moves to research', () => {
+  const { db, home } = built()
+  expect(rerouted(db, home, planById(db, 7), `${ANSWER}\n**Output:** the table on this issue.`)).toBe(true)
+  expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research', step: 0 })
+})
+
 test('a research plan stopped at check moves back to step 0', () => {
   const { db, home } = built()
   db.exec("UPDATE plans SET template = 'research', lane = 'research', step = 2 WHERE id = 7")

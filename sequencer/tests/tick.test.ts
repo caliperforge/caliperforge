@@ -1166,15 +1166,17 @@ test('a run that stays cancelled is re-run once, then to the ceo', async () => {
 })
 
 /** AT_CI built on `src/` whose hand-back owes keychain-307 as `ci`; the fork lists it, as `keychain` says, beside a green `src CI`, the one run `mine()` gates. */
-const owing = async (keychain?: Listed): Promise<[World, () => Outcome | null]> => {
+const owing = async (keychain?: Listed, workflow = 'name: keychain-307\non: push\n', sent: string[] = []): Promise<[World, () => Outcome | null]> => {
   const w = await AT_CI()
   put(w.root, 1, 'step-2.handback.md', OWING)
   built(w.root, 1, 'export const again = 1')
   mkdirSync(join(srcDir(w.root, 1), '.github/workflows'), { recursive: true })
-  writeFileSync(join(srcDir(w.root, 1), KEYCHAIN), 'name: keychain-307\non: push\n')
+  writeFileSync(join(srcDir(w.root, 1), KEYCHAIN), workflow)
   const runs = keychain === undefined ? { 'src CI': GREEN_RUN } : { 'src CI': GREEN_RUN, 'keychain-307': keychain }
-  return [w, () => forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', watched([], w.root, 1, forkRuns([], w, runs)))]
+  return [w, () => forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', { ...watched([], w.root, 1, forkRuns([], w, runs)), dispatch: dispatching(sent) })]
 }
+
+const PATHED = "name: keychain-307\non:\n  push:\n    paths: ['keychain/**']\n  workflow_dispatch:\n"
 
 test('a running ci-owed run is held', async () => {
   const [, ci] = await owing({ status: 'in_progress', conclusion: '' })
@@ -1197,6 +1199,29 @@ test('a ci-owed workflow with no run is held, then to the ceo', async () => {
   waited(w, 'ci.waits', 10)
   expect(ci()).toMatchObject({ outcome: 'needs_ceo', spans: [KEYCHAIN], note: expect.stringMatching(/ran no \.github\/workflows\/keychain-307\.yml at /) as unknown })
   expect(ciGreen(w)).toEqual([])
+})
+
+test('a skipped ci-owed workflow is dispatched once, then judged', async () => {
+  const sent: string[] = []
+  const [w, ci] = await owing(undefined, PATHED, sent)
+  for (const at of [1, 2]) {
+    expect(ci()).toMatchObject({ outcome: 'pass', held: true,
+      note: expect.stringMatching(new RegExp(`has no run of \\.github/workflows/keychain-307\\.yml, tick ${String(at)} of 10$`)) as unknown })
+  }
+  const once = [`caliperforge/widget keychain-307.yml ${rehearsalBranch(w.root, 1)}`]
+  expect(sent).toEqual(once)
+  const green = forkRuns([], w, { 'src CI': GREEN_RUN, 'keychain-307': GREEN_RUN })
+  expect(forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', { ...watched([], w.root, 1, green), dispatch: dispatching(sent) })).toBeNull()
+  expect(ciGreen(w)).toEqual([{ outcome: 'pass' }])
+  expect(sent).toEqual(once)
+})
+
+test("no ci-owed dispatch before the push's runs show", async () => {
+  const sent: string[] = []
+  const [w] = await owing(undefined, PATHED, sent)
+  expect(forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', { ...watched([], w.root, 1, () => '[]'), dispatch: dispatching(sent) }))
+    .toMatchObject({ outcome: 'pass', held: true, note: expect.stringMatching(/has no run yet, tick 1 of 10$/) as unknown })
+  expect(sent).toEqual([])
 })
 
 const overruled = (head: string): string => `overruled:\n  head: ${head.slice(0, 12)}\n  spans: ci.red keychain-307\n  reason: the runner lost its keychain\n`

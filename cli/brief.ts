@@ -10,10 +10,13 @@ import { ERA, heldBy, openIds, type ActorRow, type ByType, type Cost, type Model
 import type { Db } from '../store/index.ts'
 import { name, type LaneState, type WindowRow } from '../store/lanes.ts'
 import { planById, type Overlap, type Wait } from '../store/plans.ts'
+import type { Hourly } from '../store/readings.ts'
 import { heads, scored } from '../store/signals.ts'
+import { realSince } from '../store/ticks.ts'
 import { verdictRows } from '../store/verdict.ts'
 import { type Desk, gh, type Read, WINDOW } from './gh.ts'
 import { LANE, LANES } from './plan.ts'
+import { CRASHED } from './watch.ts'
 
 export { actors, costs, day, halted, heldBy, open, runsOf, tickets, unpriced, verdictsOf, waits, type ByType, type Ticket } from '../store/brief.ts'
 
@@ -109,6 +112,25 @@ export function heavySection(slot: ReturnType<typeof holder>, plans: number[], n
     : `heavy slot\tpid ${String(slot.pid)}\t${slot.label}\t${String(Math.floor((now.getTime() - Date.parse(slot.since)) / 60_000))} min\n`
   const body = plans.length === 0 ? '  none\n' : plans.map((p) => `  plan ${String(p)}\n`).join('')
   return `${head}waiting for the heavy slot (${String(plans.length)})\n${body}`
+}
+
+interface Crash { hour: string; cause: string; ticks: number }
+
+export function crashes(db: Db, since: string): Crash[] {
+  const by = new Map<string, Crash>()
+  for (const t of realSince(db, since).filter((r) => r.note.startsWith(CRASHED))) {
+    const [hour, cause] = [t.at.slice(0, 13), t.note.slice(CRASHED.length).split('\n')[0] ?? '']
+    by.set(`${hour}\t${cause}`, { hour, cause, ticks: (by.get(`${hour}\t${cause}`)?.ticks ?? 0) + 1 })
+  }
+  return [...by.values()].sort((a, b) => a.hour.localeCompare(b.hour) || a.cause.localeCompare(b.cause))
+}
+
+export function healthSection(hours: Hourly[], crashed: Crash[], bytes: number, tables: { name: string; rows: number }[]): string {
+  const rows = [...hours.map((h) => ({ hour: h.hour, text: `${h.reading}${h.cause === null ? '' : `/${h.cause}`}\t${String(h.n)}` +
+    `\t${h.seconds.toFixed(1)}s total\t${h.longest.toFixed(1)}s longest` })),
+  ...crashed.map((c) => ({ hour: c.hour, text: `crashed\t${String(c.ticks)} tick(s)\t${c.cause}` }))].sort((a, b) => a.hour.localeCompare(b.hour))
+  const body = rows.length === 0 ? '  none\n' : rows.map((r) => `  ${r.hour}\t${r.text}\n`).join('')
+  return `machine health, last 24 h by UTC hour\n${body}cf.db\t${String(bytes)} bytes\t${tables.map((t) => `${t.name} ${String(t.rows)}`).join(', ')}\n`
 }
 
 interface Miss { language: string; passed: number; down: number; findings: number }

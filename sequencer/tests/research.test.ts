@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Read } from '../../cli/gh.ts'
+import { readOutside } from '../../providers/claude-agent-sdk/index.ts'
 import type { Packet, Provider } from '../../providers/kind.ts'
 import { posts } from '../../store/desk.ts'
 import { eventsOf, kindsOf, runAt, runRows } from '../../store/events.ts'
@@ -532,6 +533,21 @@ test('review: Output is the one read path, never written', async () => {
   expect(packet?.refuse(join(out, 'a.md'))).not.toBeNull()
 })
 
+test("review: reads the plan's own measure folder", async () => {
+  const measure = join(home(), 'cf_work/measure/1')
+  mkdirSync(join(measure, 'job5'), { recursive: true })
+  writeFileSync(join(measure, 'job5/job.log'), 'ok\n')
+  const w = researching()
+  const packets: Packet[] = []
+  const provider = seats(FOUND)
+  const seen: Provider = { ...provider, fire: (packet) => { packets.push(packet); return provider.fire(packet) } }
+  for (let n = 0; n < 6 && plan(w.db, 1).state !== 'done'; n += 1) await tick(w.db, w.root, seen)
+  const packet = packets.find((p) => p.prompt.includes('You judge a research answer'))
+  expect(packet?.reads).toContain(measure)
+  expect(packet?.tools).toEqual(expect.arrayContaining(['Glob', 'Grep']))
+  expect(readOutside(packet?.cwd ?? '', 'Read', { file_path: join(measure, 'job5/job.log') }, packet?.reads)).toBeNull()
+})
+
 const ANSWER = `The cap is 3 [source:1].${SECTIONS}`
 
 const ORIGIN = 'https://github.com/caliperforge/cf/issues/7'
@@ -937,6 +953,40 @@ test('fuzz-rig: a folder with no finished job is re-cloned', () => {
   expect(existsSync(join(clone, 'stray.txt'))).toBe(false)
 })
 
+test("fuzz-rig: a re-clone keeps every job's folder", () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  fuzzRig(w)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  const job5 = join(clone, 'job5')
+  mkdirSync(job5)
+  writeFileSync(join(job5, 'job.log'), 'score 41\n')
+  writeFileSync(join(job5, 'job.exit'), '0\n')
+  mkdirSync(join(clone, 'job6'))
+  put(w.root, 1, 'job.json', JSON.stringify({ out: join(clone, 'job6') }))
+  mkdirSync(join(clone, 'scratch'))
+  writeFileSync(join(clone, 'stray.txt'), '')
+  const remote = join(w.root, 'remotes/caliperforge/fuzz-rig')
+  writeFileSync(join(remote, 'newer.txt'), '')
+  git(remote, ['add', '.'])
+  const newer = committed(remote)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  expect(headSha(clone)).toBe(newer)
+  expect(readFileSync(join(job5, 'job.log'), 'utf8')).toBe('score 41\n')
+  expect(readFileSync(join(job5, 'job.exit'), 'utf8')).toBe('0\n')
+  for (const gone of ['stray.txt', 'scratch', 'job6', '../1.jobs']) expect(existsSync(join(clone, gone))).toBe(false)
+})
+
+test('fuzz-rig: a failed re-clone still puts the job folders back', () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  mkdirSync(join(clone, 'job5'), { recursive: true })
+  writeFileSync(join(clone, 'job5/job.log'), 'score 41\n')
+  expect(rigged(w.root, clone, 1)).toMatch(/^git clone exited 128: /)
+  expect(readFileSync(join(clone, 'job5/job.log'), 'utf8')).toBe('score 41\n')
+  expect(existsSync(`${clone}.jobs`)).toBe(false)
+})
+
 const PWD = '**Run:** pwd -P\n'
 
 test('fuzz-rig: a long job runs in its clone, kept on re-gather', async () => {
@@ -1152,6 +1202,26 @@ test.each(['/tmp/x', '~/cf_work/../x', '~/cf_work', '~/.ssh/config'])('fetch D2:
   expect((await gathered(w))[0]).toEqual({ outcome: 'refuse', spans: ['ask.md'], note: `**Output:** ${named} is not a folder under ~/cf_work/` })
   expect(ran(w)).toEqual([])
   expect(readdirSync(dir)).toEqual([])
+})
+
+test('a prose Output fires measurer into the plan folder', async () => {
+  const out = join(home(), 'cf_work/1')
+  const w = researching(`${MEASURE}**Output:** the counts and the matched-object table on this issue.\n`, null)
+  const head = headed(w)
+  question(w.root, plan(w.db, 1))
+  const seen: Packet[] = []
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p))))
+    .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
+  expect(seen[0]?.prompt).toContain(`# Output\n\n${out}`)
+  expect(seen[0]?.reads).toEqual([out])
+  expect(existsSync(out)).toBe(true)
+  expect(ran(w)).toEqual(['measurer'])
+})
+
+test('a prose Output names the plan folder', () => {
+  const dir = home()
+  const w = researching(`${ASK}**Output:** the table on this issue.\n`)
+  expect(output(w.root, plan(w.db, 1))).toBe(join(dir, 'cf_work/1'))
 })
 
 test('long job D2: a Run reply launches into the ask Output', async () => {

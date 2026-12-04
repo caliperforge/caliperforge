@@ -589,7 +589,7 @@ async function waitHeld() {
 }
 
 async function rewound() {
-  for (const [at, step] of [['1', 1], ['step 0', 0], ['step 3', 2], ['soon', 2]] as const) {
+  for (const [at, step] of [['1', 1], ['step 0', 0], ['step 3', 2], ['soon', 2], ['gather', 1], ['ruling', 2]] as const) {
     const { db, home } = seeded('1')
     db.exec("UPDATE plans SET template = 'research', step = 3 WHERE id = 7")
     put(home, 7, 'refusal.md', 'step 3 review refused by senior_review\n')
@@ -599,7 +599,7 @@ async function rewound() {
 }
 
 async function unbuiltStop() {
-  for (const [at, step] of [['1', 1], ['step 3', 2]] as const) {
+  for (const [at, step] of [['1', 1], ['step 3', 2], ['gather', 1]] as const) {
     const { db, home } = seeded('1')
     db.exec("DELETE FROM runs; UPDATE plans SET template = 'research', step = 2 WHERE id = 7")
     for (let i = 0; i < 6; i++) refused(db, { plan: 7, step: 2, fingerprint: fingerprint(2, [String(i)]), diff: null, own: true })
@@ -614,8 +614,21 @@ async function unbuiltStop() {
   }
 }
 
+async function named() {
+  for (const [at, step] of [['gather', 0], ['grow', 7], ['soon', 7]] as const) {
+    const { db, home } = seeded('1')
+    db.exec("DELETE FROM runs; UPDATE plans SET template = 'comms', step = 7 WHERE id = 7")
+    put(home, 7, 'refusal.md', 'step 7 grow refused by growth_lead\n')
+    await run(db, home, (REPLY.rule ?? '').replace('resume at: step 2', `resume at: ${at}`))
+    expect(plan7(db)).toMatchObject({ step, held_by: null })
+    expect(row(db).state).not.toBe('blocked_on_ceo')
+    if (step === 0) expect(eventsOf(db, 7, 'return').at(-1)).toMatchObject({ actor: 'director', message: 'step 7 → 0' })
+  }
+}
+
 describe('rule', () => {
   test('a rule goes in issue.md when built, in ask.md when not', landed)
+  test('a rule naming an earlier comms step by name resumes there', named)
   test('an unbuilt rule clears refusals and resumes below its step', unbuiltStop)
   test('a rule carries its fields into issue.md', carries)
   test('a rule or waive with no instruction or resume at is fenced', LONG, unfielded)

@@ -2,7 +2,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { migrate, open } from './index.ts'
-import { addReading, readingsSince, type HealthReading } from './readings.ts'
+import { addReading, biggest, hourly, readingsSince, type HealthReading } from './readings.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -30,4 +30,28 @@ it('reads one reading from since on, in at order', () => {
   addReading(d, { ...busy('2026-12-03T10:01:30.000Z', 3), reading: 'other', cause: 'x' })
   addReading(d, at)
   expect(readingsSince(d, 'write_lock_busy', '2026-12-03T10:01:00.000Z')).toEqual([at, late])
+})
+
+it('groups readings by hour, reading and cause from since on', () => {
+  const d = db()
+  addReading(d, busy('2026-12-03T09:59:00.000Z', 7))
+  addReading(d, busy('2026-12-03T10:00:00.000Z', 1))
+  addReading(d, busy('2026-12-03T10:30:00.000Z', 2))
+  addReading(d, { ...busy('2026-12-03T10:40:00.000Z', 3), cause: 'x' })
+  addReading(d, busy('2026-12-03T11:00:00.000Z', 0.5))
+  expect(hourly(d, '2026-12-03T10:00:00.000Z')).toEqual([
+    { hour: '2026-12-03T10', reading: 'write_lock_busy', cause: null, n: 2, seconds: 3, longest: 2 },
+    { hour: '2026-12-03T10', reading: 'write_lock_busy', cause: 'x', n: 1, seconds: 3, longest: 3 },
+    { hour: '2026-12-03T11', reading: 'write_lock_busy', cause: null, n: 1, seconds: 0.5, longest: 0.5 },
+  ])
+})
+
+it('keeps the five fullest tables, ties by name, no sqlite_', () => {
+  const d = open(':memory:')
+  for (const [name, rows] of [['p', 9], ['q', 4], ['r', 4], ['e', 3], ['d', 2], ['a', 2], ['c', 1]] as const) {
+    d.exec(`CREATE TABLE ${name} (id INTEGER PRIMARY KEY ${'pqr'.includes(name) ? 'AUTOINCREMENT' : ''})`)
+    for (let i = 0; i < rows; i++) d.exec(`INSERT INTO ${name} DEFAULT VALUES`)
+  }
+  expect(biggest(d)).toEqual([{ name: 'p', rows: 9 }, { name: 'q', rows: 4 }, { name: 'r', rows: 4 }, { name: 'e', rows: 3 },
+    { name: 'a', rows: 2 }])
 })

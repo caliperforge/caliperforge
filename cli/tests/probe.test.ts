@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { migrate, open } from '../../store/index.ts'
+import { migrate, open, type Db } from '../../store/index.ts'
 import { readingsSince, type HealthReading } from '../../store/readings.ts'
 import { probe } from '../probe.ts'
 
@@ -15,15 +15,20 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const HOLDER = `const db = require('better-sqlite3')(process.argv[1])
 db.exec('BEGIN IMMEDIATE')
 console.log('held')
-setTimeout(() => db.exec('COMMIT'), Number(process.argv[2]))`
+setTimeout(() => db.exec('COMMIT'), Number(process.argv[2]))
+setTimeout(() => db.close(), Number(process.argv[2]) + 1000)`
 
-function probed(): { path: string; rows: () => HealthReading[]; stop: () => Promise<void> } {
+function made(): { path: string; store: Db } {
   const path = join(mkdtempSync(join(tmpdir(), 'cf-probe-')), 'cf.db')
-  const made = open(path)
-  made.exec('CREATE TABLE t (n INTEGER)')
-  made.close()
+  const db = open(path)
+  db.exec('CREATE TABLE t (n INTEGER)')
+  db.close()
   const store = open(':memory:')
   migrate(store, join(root, 'schema'))
+  return { path, store }
+}
+
+function probed({ path, store } = made()): { path: string; rows: () => HealthReading[]; stop: () => Promise<void> } {
   let running = true
   const probing = probe(store, path, () => running)
   return { path, rows: () => readingsSince(store, 'write_lock_busy', ''), stop: async () => { running = false; await probing } }
@@ -36,8 +41,9 @@ async function held(path: string, ms: number): Promise<ChildProcess> {
 }
 
 it('records a 1.5 s hold with its seconds and holder pid', async () => {
-  const p = probed()
-  const child = await held(p.path, 1500)
+  const db = made()
+  const child = await held(db.path, 1500)
+  const p = probed(db)
   await once(child, 'exit')
   await sleep(1000)
   await p.stop()

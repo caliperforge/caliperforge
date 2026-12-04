@@ -269,6 +269,13 @@
   column: at
   where: "kind = 'scratch_prune' AND actor = 'tick'"
   gap: 2d
+- name: director_widen_lane_cap
+  switch: { key: director.apply, value: '1' }
+  table: events
+  column: at
+  where: "kind = 'director' AND message LIKE 'widen did not apply, %' AND EXISTS (SELECT 1 FROM events e WHERE e.plan = events.plan AND e.kind = 'director' AND e.message LIKE 'widen did not apply, %' AND e.id < events.id AND date(e.at) = date(events.at))"
+  gap: 1d
+  expected: 0
 - name: growth_lead
   table: runs
   column: at

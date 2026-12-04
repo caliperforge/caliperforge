@@ -44,9 +44,10 @@ import { afresh, cloned, drop, maybe, move, planDir, put, snapshot, srcDir } fro
 
 const FIELDS = ['applies to', 'instruction', 'files', 'resume at', 'verify'] as const
 const field = z.string().trim().min(1).optional()
+const MOVES = ['rule', 'waive', 'close', 'file', 'ask_ceo', 'ask_coo', 'return', 'fix', 'widen', 'park', 'research'] as const
 
 const Said = z.object({
-  move: z.enum(['rule', 'waive', 'close', 'file', 'ask_ceo', 'ask_coo', 'return', 'fix', 'widen', 'park', 'research']),
+  move: z.enum(MOVES),
   why: z.string().trim().min(1),
   answer: z.string().trim().min(1).optional(),
   ticket: z.string().trim().min(1).transform((t) => t.slice(0, 140)).optional(),
@@ -110,9 +111,9 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   }
   const failed = `${m.move} did not apply, ${done instanceof Error ? done.message : UNAPPLIED[m.move]}${m.move === 'rule' ? ` (${stray(root, plan, written(m)) ?? ''})` : ''}: ${m.why}`
   const stuck = (): void => { needsCeo(db, plan); held(db, plan.id, 'coo', failed.split('\n')[0] ?? failed) }
-  if (m.move !== 'fix') return handUp(db, root, plan, { outcome: 'needs_coo', message: failed }, said, provider, now, post, wire, stuck)
+  if (m.move !== 'fix' && !(m.move === 'widen' && plan.wait_reason === 'lane_over_cap' && eventsOf(db, plan.id, 'director').at(-1)?.message.startsWith('widen did not apply, ') === true && lookedSince(db, plan.id, now.toISOString().slice(0, 10)))) return handUp(db, root, plan, { outcome: 'needs_coo', message: failed }, said, provider, now, post, wire, stuck)
   stuck()
-  return told(db, root, plan, now, { outcome: 'needs_coo', message: failed }, post)
+  return m.move === 'fix' ? told(db, root, plan, now, { outcome: 'needs_coo', message: failed }, post) : failed
 }
 
 function unasked(db: Db, root: string, plan: PlanRow, now: Date, post: Post): string | null {
@@ -228,6 +229,7 @@ function text(db: Db, root: string, plan: PlanRow, tried?: string, fence?: strin
   const at = (name: string): string => maybe(root, plan.id, name) ?? 'none'
   return [
     `# Job\n\nplan ${String(plan.id)}, state ${plan.state}, step ${String(plan.step)}, lane ${plan.lane ?? '-'}, ${plan.origin ?? 'no ticket'}${plan.wait_reason === null ? '' : `, waiting on ${plan.wait_reason}`}`,
+    `# Moves\n\n${plan.wait_reason === 'lane_over_cap' ? `${MOVES.filter((m) => m !== 'widen').join(', ')}\n\nwaits on lane_over_cap: only lanes.dial or the band frees it` : MOVES.join(', ')}`,
     `# Stop\n\n${maybe(root, plan.id, 'refusal.md') ?? at('question.md')}`,
     ...(capStop(db, plan.id) ? [at('director.md')] : []),
     `# Findings\n\n${found(db, root, plan.id)}`,

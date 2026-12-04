@@ -2025,7 +2025,7 @@ async function overCapWakes() {
     const fires: string[] = []
     await woke(db, home, wokeStub(ASK_CEO, fires), day, () => undefined)
     expect(fires).toHaveLength(fired)
-    expect(fires.every((f) => f.includes(', waiting on over_cap\n\n# Stop'))).toBe(true)
+    expect(fires.every((f) => f.includes(', waiting on over_cap\n\n# Moves'))).toBe(true)
     expect(wokeTold(db)).toEqual(fired === 0 ? [] : [{ outcome: 'needs_coo', message: 'ask_ceo: refused by the fence, the job waits on a full pipe' }])
   }
 }

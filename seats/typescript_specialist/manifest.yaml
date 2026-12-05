@@ -13,5 +13,6 @@ tools:
   - Bash(npm run test:*)
   - Bash(cf look gh:*)
   - Bash(cf look git:*)
+  - Bash(git submodule add:*)
 write_paths:
   - brief:files

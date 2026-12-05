@@ -38,6 +38,7 @@ import { capped } from '../refusal.ts'
 import { WHY as UNBUILT_WHY } from '../reroute.ts'
 import { parted } from '../split.ts'
 import { mapOf } from '../steps.ts'
+import { ticketed } from '../ticket.ts'
 import { unruled } from '../unruled.ts'
 import { issues } from './world.ts'
 import { afresh, drop, git, headSha, maybe, planDir, put, snapshot, srcDir } from '../workspace.ts'
@@ -1320,6 +1321,47 @@ async function settledAgain() {
   }
 }
 
+const SPAN = 'sequencer/tick.ts:40-52'
+const SECOND = 'https://github.com/caliperforge/caliperforge/issues/901'
+
+function landFix(db: Db, url: string, sha: string) {
+  const ticket = allPlans(db).find((p) => p.origin === url)?.id ?? 0
+  db.exec(`UPDATE plans SET state = 'done' WHERE id = ${String(ticket)}`)
+  pushedRow(db, { plan: ticket, step: 6, seat: 'typescript_specialist', diff_digest: sha.padEnd(64, '0'),
+    evidence: `https://github.com/caliperforge/caliperforge/commit/${sha}` }, gates(db, ticket, sha.padEnd(64, '0')))
+}
+
+async function familyRefiled() {
+  const t = Date.now()
+  const at = (minutes: number) => new Date(t + minutes * 60_000).toISOString()
+  const stopOn = (db: Db, plan: number, print: string, span: string, minutes: number) => {
+    db.exec(`INSERT INTO refusals (plan, step, fingerprint, blip, span, at) VALUES (${String(plan)}, 4, '${print.repeat(64)}', 0, '${span}', '${at(minutes)}')`)
+  }
+  for (const [part, span, lands, late, holds] of [[true, SPAN, 2, 0, true], [false, SPAN, 2, 0, false],
+    [true, 'cli/plan.ts:9', 2, 0, false], [true, SPAN, 1, 0, false], [true, SPAN, 2, 25 * 60, false]] as const) {
+    const { db, home } = alikeStops('1', [])
+    if (part) addPart(db, { parent: 7, n: 1, url: 'https://github.com/caliperforge/caliperforge/issues/150', title: 'a part', body: '', plan: 10 })
+    const bodies: string[] = []
+    const wired = filing(bodies)
+    stopOn(db, 7, 'a', SPAN, -10)
+    ticketed(db, home, row(db), 'the tick counts a turn twice in one lap', 'first wording', 'a stop', wired, new Date(t))
+    landFix(db, FILED, '1111111')
+    stopOn(db, 10, 'b', SPAN, -5)
+    ticketed(db, home, planById(db, 10), 'a lap double-counts its turns', 'second wording', 'a stop', wired, new Date(t))
+    if (lands === 2) landFix(db, SECOND, '2222222')
+    stopOn(db, 7, 'c', span, 5)
+    const fired: string[] = []
+    await cooLite(db, home, row(db), wokeStub(REPLY.file ?? '', fired), new Date(t + (late + 10) * 60_000), () => undefined, wired)
+    expect(bodies).toHaveLength(holds ? 2 : 3)
+    expect(fired).toHaveLength(holds ? 0 : 1)
+    if (holds) {
+      expect(plan7(db)).toMatchObject({ held_by: 'coo' })
+      expect(told(db)).toEqual([{ actor: 'director', outcome: 'needs_coo',
+        message: `file: held for the coo, family repeat: ${FILED} as 1111111 and ${SECOND} as 2222222 landed for ${SPAN}, and the stop came back after them` }])
+    }
+  }
+}
+
 async function throwsOnce() {
   const { db, home } = wokeSeeded()
   blocked(db, home)
@@ -1348,6 +1390,7 @@ describe('file', () => {
   test('a filed job asked again an hour later stays parked', replayed)
   test('a repeat after its filed ticket landed holds for the coo', LONG, refiled)
   test('three alike stops after its ticket landed hold, not file', LONG, refiledRepeat)
+  test('a third family fix for a stop that came back holds', LONG, familyRefiled)
   test('the same stop on three plans in a day files one ticket', LONG, repeats)
   test('a plan sent round since its refusal files no repeat', LONG, sentRound)
   test('a refusal its step settled again after is no stop', settledAgain)

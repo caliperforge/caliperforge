@@ -22,7 +22,7 @@ function monorepo(): string {
   return dir
 }
 
-function world(): { db: Db; target: PlanRow; ours: PlanRow; hooks: PlanRow; web: PlanRow } {
+function world(): { db: Db; target: PlanRow; ours: PlanRow; hooks: PlanRow; web: PlanRow; keychain: PlanRow } {
   const db = fresh(schema)
   addAccount(db, { id: 1, repo: 'acme/kit', measured_at: '2026-09-21', maintainers: 2, doors: 1, last_outsider_merge: '2026-09-21',
     open_pr_age_p50_days: 3, cross_repo_activity: 4, pulse: 'warm', evidence: 'https://github.com/acme/kit' })
@@ -33,8 +33,9 @@ function world(): { db: Db; target: PlanRow; ours: PlanRow; hooks: PlanRow; web:
   putPlan(db, { ...running, id: 2, lane: 'machine', seat: 'typescript_specialist', origin: 'https://github.com/caliperforge/caliperforge/issues/1' })
   putPlan(db, { ...running, id: 3, lane: 'uniswap', seat: 'python_specialist', origin: 'https://github.com/caliperforge/v4-hook-index/issues/1' })
   putPlan(db, { ...running, id: 4, lane: 'loupe', seat: 'swift_specialist', origin: 'https://github.com/caliperforge/atelier-web/issues/1' })
+  putPlan(db, { ...running, id: 6, lane: 'keychaindiff', seat: 'typescript_specialist', origin: 'https://github.com/caliperforge/keychain-diff/issues/1' })
   const row = (id: number): PlanRow => planById(db, id)
-  return { db, target: row(1), ours: row(2), hooks: row(3), web: row(4) }
+  return { db, target: row(1), ours: row(2), hooks: row(3), web: row(4), keychain: row(6) }
 }
 
 const listed = (paths: string[]) => paths.map((path) => ({ path, is_new: false }))
@@ -191,6 +192,34 @@ test('760b D3 web paths stay unclaimed outside atelier-web', () => {
   expect(builder(languageFor(w.db, w.target, monorepo()))).toBe('outside_specialist')
   record(w.db, 3, listed(['public/app.js']))
   expect(builder(languageFor(w.db, w.hooks, mkdtempSync(join(tmpdir(), 'cf-route-'))))).toBe('python_specialist')
+})
+
+test('a keychain-diff plan builds by its files, not its Go tree', () => {
+  const w = world()
+  const src = mkdtempSync(join(tmpdir(), 'cf-route-'))
+  writeFileSync(join(src, 'go.mod'), '')
+  const cases: [string[], string, string | null][] = [
+    [['adapters/python/src/keychain_adapter/main.py', 'adapters/python/tests/test_main.py', 'adapters.json'], 'python', 'python_specialist'],
+    [['adapters/typescript/src/main.ts'], 'typescript', 'typescript_specialist'],
+    [['adapters/kotlin/src/main/kotlin/Main.kt'], 'kotlin', 'kotlin_specialist'],
+    [['cmd/keychain-diff/main.go'], 'go', 'go_specialist'],
+    [['README.md'], 'typescript', 'typescript_specialist'],
+  ]
+  for (const [paths, language, seat] of cases) {
+    record(w.db, 6, listed(paths))
+    expect(languageFor(w.db, w.keychain, src)).toBe(language)
+    expect(builder(language)).toBe(seat)
+  }
+})
+
+test('the Kotlin seat on keychain-diff is fenced to the brief', () => {
+  const w = world()
+  const kotlin = ['kotlin', 'caliperforge/keychain-diff:brief:files']
+  record(w.db, 6, listed(['adapters/kotlin/src/main/kotlin/Main.kt']))
+  const fence = fenceFor(w.db, 6, kotlin)
+  expect(fence).toEqual(['adapters/kotlin/src/main/kotlin/Main.kt'])
+  expect(fenceFor(w.db, 2, kotlin)).toEqual(['kotlin'])
+  expect(refuse(mkdtempSync(join(tmpdir(), 'cf-route-')), fence, 'cmd/keychain-diff/main.go')).toMatchObject({ origin_ref: 'seat.write_paths' })
 })
 
 test('a seat no language builds with has no language', () => {

@@ -1,3 +1,5 @@
+import { statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { SHELL } from './gates.ts'
 import { get, maybe } from './workspace.ts'
 
@@ -5,10 +7,26 @@ const SKIP = /stays|must not|no builder touches|not this job's|do not/i
 
 /** The paths the newest ruling block of `rulings.md` names, in backticks or on a `files:` line, leaving out its lines that say not to touch them. */
 export function cited(rulings: string): string[] {
-  const kept = newest(rulings).split('\n').filter((l) => !SKIP.test(l))
-  const files = kept.flatMap((l) => /^files:(.*)$/.exec(l)?.[1]?.split(/[\s,`]+/) ?? [])
-  return [...[...kept.join('\n').matchAll(/`([^`\s]+)`/g)].map((m) => m[1] ?? ''), ...files]
-    .map((t) => t.replace(/:\d+(?:-\d+)?$/, '')).filter((t) => (t.includes('/') || /\.\w+$/.test(t)) && !/[<>]/.test(t))
+  return [...paths([...kept(rulings).join('\n').matchAll(/`([^`\s]+)`/g)].map((m) => m[1] ?? '')), ...filed(rulings)]
+}
+
+/** The paths on the `files:` lines of the newest ruling block, leaving out its lines that say not to touch them. */
+function filed(rulings: string): string[] {
+  return paths(kept(rulings).flatMap((l) => /^files:(.*)$/.exec(l)?.[1]?.split(/[\s,`]+/) ?? []))
+}
+
+/** The `files:` paths not in `src` yet whose folder is. */
+export function fresh(src: string, rulings: string): string[] {
+  const at = (t: string) => statSync(join(src, t), { throwIfNoEntry: false })
+  return filed(rulings).filter((t) => !t.includes('..') && !t.startsWith('/') && t.includes('/') && at(t) === undefined && at(dirname(t))?.isDirectory() === true)
+}
+
+function kept(rulings: string): string[] {
+  return newest(rulings).split('\n').filter((l) => !SKIP.test(l))
+}
+
+function paths(tokens: string[]): string[] {
+  return tokens.map((t) => t.replace(/:\d+(?:-\d+)?$/, '')).filter((t) => (t.includes('/') || /\.\w+$/.test(t)) && !/[<>]/.test(t))
 }
 
 /** The newest ruling block of `rulings.md`: from its last `**Ruling` or `## ` line, else the whole file. */

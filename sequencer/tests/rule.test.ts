@@ -341,6 +341,18 @@ test('D2 files: none adds nothing, a missing path is refused', () => {
   expect(opened(db, home, 7)).toEqual(['src/gone.ts'])
 })
 
+test('a ruling\'s files line lists a new file in a held folder', () => {
+  const { db, home } = seeded(3)
+  for (const dir of ['.github/workflows', 'data/objects']) mkdirSync(join(srcDir(home, 7), dir), { recursive: true })
+  writeFileSync(join(srcDir(home, 7), '.github/workflows/daily.yml'), 'on: push\n')
+  put(home, 7, 'issue.md', ISSUE.replace('## Standing',
+    '## Answer from the director (2026-10-08)\n\nwrite `data/objects/x.header.json`.\nfiles: index.ts, .github/workflows/backfill.yml\n\n## Standing'))
+  expect(opened(db, home, 7)).toEqual(['data/objects/x.header.json'])
+  expect(filesOf(db, 7)).toEqual([{ path: 'index.ts', is_new: false }, { path: '.github/workflows/backfill.yml', is_new: true }])
+  expect(eventsOf(db, 7, 'files')).toContainEqual({ actor: 'ruling', outcome: 'pass', message: 'add .github/workflows/backfill.yml: named in issue.md' })
+  expect(refuse(srcDir(home, 7), fenceFor(db, 7, ['brief:files']), '.github/workflows/backfill.yml')).toBeNull()
+})
+
 test('D3 an older ruling\'s files line opens nothing', () => {
   const { db, home } = made()
   put(home, 7, 'rulings.md', `**Ruling (COO, 2026-10-07):** ${SUBMODULE}.\nfiles: src/x.ts\n**Ruling (COO, 2026-10-08):** done.\n`)

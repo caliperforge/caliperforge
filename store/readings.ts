@@ -16,6 +16,23 @@ export function readingsSince(db: Db, reading: string, since: string): HealthRea
     WHERE reading = ? AND at >= ? ORDER BY at`).all(reading, since) as HealthReading[]
 }
 
+export interface Limit { reading: string; value: number; evidence: string }
+
+const LIMIT = 'health.limit.'
+
+export function setLimit(db: Db, reading: string, value: number, evidence: string, at: string): void {
+  if (!Number.isFinite(value) || value < 0) throw new Error(`limit for ${reading} must be a number at least 0, not ${String(value)}`)
+  db.prepare(`INSERT INTO settings (key, value, who, origin_kind, origin_ref, set_at) VALUES (?, ?, 'ceo', 'ruling', ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, origin_ref = excluded.origin_ref, set_at = excluded.set_at`)
+    .run(`${LIMIT}${reading}`, String(value), evidence, at)
+}
+
+export function limits(db: Db): Limit[] {
+  const rows = db.prepare('SELECT key, value, origin_ref FROM settings WHERE key GLOB ? ORDER BY key')
+    .all(`${LIMIT}*`) as { key: string; value: string; origin_ref: string }[]
+  return rows.map((r) => ({ reading: r.key.slice(LIMIT.length), value: Number(r.value), evidence: r.origin_ref }))
+}
+
 export interface Hourly { hour: string; reading: string; cause: string | null; n: number; seconds: number; longest: number }
 
 export function hourly(db: Db, since: string): Hourly[] {

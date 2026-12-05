@@ -4,7 +4,7 @@ import { logged } from '../store/events.ts'
 import { edit, filesOf } from '../store/files.ts'
 import type { Db } from '../store/index.ts'
 import { builderRan, type PlanRow } from '../store/plans.ts'
-import { cited, newest } from './cited.ts'
+import { cited, fresh, newest } from './cited.ts'
 import { GITLINK } from './gitlinked.ts'
 import { unruled } from './unruled.ts'
 import { get, maybe, planDir, put, srcDir, tried } from './workspace.ts'
@@ -15,9 +15,11 @@ const RULED = /^## (?:Ruling|Answer from the director)/
 
 export function opened(db: Db, root: string, plan: number): string[] {
   const from = new Map<string, string>()
+  const named = new Map<string, string>()
   const linked = new Map<string, string>()
   for (const [name, text] of [['rulings.md', maybe(root, plan, 'rulings.md') ?? ''], ['issue.md', ruled(maybe(root, plan, 'issue.md') ?? '')]] as const) {
     for (const t of cited(text)) if (!from.has(t)) from.set(t, name)
+    for (const t of fresh(srcDir(root, plan), text)) if (!named.has(t)) named.set(t, name)
     for (const m of newest(text).matchAll(GITLINK)) {
       const t = (m[1] ?? '').replace(/\.+$/, '')
       if (!linked.has(t)) linked.set(t, name)
@@ -30,7 +32,8 @@ export function opened(db: Db, root: string, plan: number): string[] {
   const here = tokens.filter((t) => !t.includes('..') && !t.startsWith('/') && file(srcDir(root, plan), t))
   for (const t of here.filter((h) => !listed.has(h))) edit(db, plan, 'add', t, 'ruling', `named in ${from.get(t) ?? ''}`, false)
   for (const [t, name] of linked) if (!listed.has(t) && !here.includes(t)) edit(db, plan, 'add', t, 'ruling', `named in ${name}`, !file(srcDir(root, plan), t))
-  const missed = tokens.filter((t) => !here.includes(t) && !linked.has(t) && (t.includes('..') || t.includes('/') || !file(planDir(root, plan), t)))
+  for (const [t, name] of named) if (!listed.has(t) && !linked.has(t)) edit(db, plan, 'add', t, 'ruling', `named in ${name}`, true)
+  const missed = tokens.filter((t) => !here.includes(t) && !linked.has(t) && !named.has(t) && (t.includes('..') || t.includes('/') || !file(planDir(root, plan), t)))
   if (missed.length > 0) logged(db, { plan, kind: 'files', actor: 'ruling', outcome: 'refuse', message: `not in the checkout: ${missed.join(', ')}`, pointer: null, run: null })
   return missed
 }

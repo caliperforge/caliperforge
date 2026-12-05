@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statfsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { credential } from '../providers/credential.ts'
 import { digestOf } from '../store/approvals.ts'
 import { eventsOf, logged, ofKind } from '../store/events.ts'
@@ -13,6 +13,7 @@ import { end, needsCeo, planById, type PlanRow } from '../store/plans.ts'
 import { slotWait } from '../store/readings.ts'
 import { labelled } from '../templates/asked.ts'
 import { work } from '../templates/research.ts'
+import { measure } from '../templates/rig.ts'
 import type { Ran } from '../templates/verified.ts'
 import { free, handOver, take } from './heavy.ts'
 import type { Outcome } from './kind.ts'
@@ -71,6 +72,10 @@ export function launched(db: Db, root: string, plan: PlanRow, reply: string, fol
   const [command = '', named] = [RUN, OUTPUT].map((line) => line.exec(reply)?.[1]?.trim())
   const out = folder ?? (named === undefined ? null : work(named))
   if (out === null) return { outcome: 'refuse', spans: ['research.long_job'], note: '**Run:** needs an **Output:** folder under ~/cf_work/' }
+  if (!relative(measure(plan.id), out).startsWith('..')) {
+    const id = String(plan.id)
+    return { outcome: 'refuse', spans: ['research.long_job'], note: `**Output:** ${out} is under ~/cf_work/measure/${id}/, where the fuzz-rig checkout is cut: use ~/cf_work/out-${id}/` }
+  }
   const note = low(db, plan.id, command)
   if (note !== null) {
     needsCeo(db, plan, note)

@@ -205,11 +205,9 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const job = exited(db, root, plan)
   const measure = measured || ownMeasure(ask)
   const runs = fetch || (!measure && out !== undefined) ? 'fetcher' : measure || job !== null ? 'measurer' : null
+  const uncut = runs === 'measurer' && rig(ask, plan) !== null && job === null ? rigged(root, plan.id) : null
   const clone = runs === 'measurer' ? rig(ask, plan) : null
-  if (clone !== null && job === null) {
-    const why = rigged(root, clone, plan.id)
-    if (why !== null) return { outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: ${why}` }
-  }
+  if (clone !== null && uncut !== null) return { outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: ${uncut}` }
   const seat = runs === null ? step : { ...step, seat: runs, runs }
   if (out !== undefined) mkdirSync(out, { recursive: true })
   const last = maybe(root, plan.id, 'answer.md')

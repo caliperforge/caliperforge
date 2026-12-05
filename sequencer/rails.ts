@@ -60,12 +60,12 @@ export function preReview(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   const finishes = { entries: read?.finish ?? {}, minutes: read?.finish_minutes }
   const refusal = on?.digests === true && forkOf(root, plan) === null ? unfilled(db, plan.id, srcDir(root, plan.id)) : null
   if (refusal !== null) return refusal
+  const lost = unassembled(db, root, plan)
+  if (lost !== null) return lost
   const bare = unbuilt(root, plan.id)
   const handback = bare ? '' : handbackOf(root, plan.id)
   const diff = diffOf(root, plan.id), waived = waivers(root, plan.id, digestOf(diff))
   if (bare && filesOf(db, plan.id).length === 0) recordFiles(db, plan.id, parse(diff).map((f) => ({ path: f.path, is_new: false })))
-  const lost = unassembled(db, root, plan)
-  if (lost !== null) return lost
   const unaudited = bare || waived.has('completion-audit') ? null : completed(db, root, plan.id, handback, diff)
   if (unaudited !== null) return unaudited
   for (const [rail, run] of rest(db, root, plan, handback, diff, on).filter(([rail]) => !waived.has(rail))) {

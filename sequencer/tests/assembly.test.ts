@@ -315,12 +315,27 @@ test('a parent whose asm lacks a part\'s landing sends it back', async () => {
   const src = srcDir(a.w.root, 1), cut = get(a.w.root, ID, 'base.sha').trim()
   git(src, ['reset', '-q', '--hard', cut])
   git(src, ['update-ref', 'refs/remotes/origin/asm/1', cut])
+  git(a.fork, ['branch', '-f', 'asm/1', cut])
   rewind(a.w.db, 1, 3)
   const fired = await tick(a.w.db, a.w.root, stub(CARRIED), undefined, undefined, wire)
   expect(fired).toContainEqual(expect.objectContaining({ plan: 1, step: 3, outcome: 'needs_ceo', spans: ['base:unassembled', 'plan 2'] }))
   expect(verdict(a, 'completion-audit')).toBeUndefined()
   expect(newest(a.w.db, ID)?.state).toBe('approved')
   expect(plan(a.w.db, ID)).toMatchObject({ step: 3, retries: 0 })
+})
+
+test('a parent lagging the fork\'s asm takes it at step 3', async () => {
+  const a = await landed(false, true)
+  const wire = watched([], a.w.root, 1)
+  await laps(a, 4, wire)
+  const src = srcDir(a.w.root, 1), cut = get(a.w.root, ID, 'base.sha').trim()
+  git(src, ['reset', '-q', '--hard', cut])
+  git(src, ['update-ref', 'refs/remotes/origin/asm/1', cut])
+  rewind(a.w.db, 1, 3)
+  const fired = await tick(a.w.db, a.w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(fired.flatMap((f) => f.spans)).not.toContain('base:unassembled')
+  expect(git(src, ['rev-parse', 'HEAD^{tree}'])).toBe(git(a.fork, ['rev-parse', 'asm/1^{tree}']))
+  expect(verdict(a, 'completion-audit')).toBe('pass')
 })
 
 test('D3 a rewound parent touching a path no part lists is refused', async () => {

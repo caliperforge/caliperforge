@@ -8,14 +8,17 @@ import type { Outcome } from './kind.ts'
 import { srcDir, tried } from './workspace.ts'
 
 /**
- * An assembling parent whose checkout's `origin/asm/<id>` lacks a part's landed commit: each such part loses its landing
+ * An assembling parent whose `origin/asm/<id>`, fetched from our fork first, lacks a part's landed commit: each such part loses its landing
  * and goes back to step 3. Not HEAD, which the send squashes onto upstream's main.
  */
 export function unassembled(db: Db, root: string, plan: PlanRow): Outcome | null {
   const branch = assembling(db, plan)
   if (branch === null) return null
+  const src = srcDir(root, plan.id)
+  tried(src, ['fetch', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`])
+  tried(src, ['merge', '--ff-only', `origin/${branch}`])
   const lost = partsOf(db, plan.id).flatMap((p) => p.plan !== null && newest(db, p.plan)?.state === 'pushed'
-    && tried(srcDir(root, plan.id), ['merge-base', '--is-ancestor', landedSha(db, p.plan), `origin/${branch}`]) === null ? [p.plan] : [])
+    && tried(src, ['merge-base', '--is-ancestor', landedSha(db, p.plan), `origin/${branch}`]) === null ? [p.plan] : [])
   if (lost.length === 0) return null
   for (const id of lost) {
     unland(db, id)

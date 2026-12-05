@@ -9,6 +9,9 @@ tools:
   - Grep
   - Bash(gradle:*)
   - Bash(./gradlew:*)
+  - Bash(go test:*)
+  - Bash(go build:*)
+  - Bash(go run:*)
 write_paths:
   - kotlin
   - caliperforge/keychain-diff:brief:files

@@ -276,6 +276,12 @@
   where: "kind = 'director' AND message LIKE 'widen did not apply, %' AND EXISTS (SELECT 1 FROM events e WHERE e.plan = events.plan AND e.kind = 'director' AND e.message LIKE 'widen did not apply, %' AND e.id < events.id AND date(e.at) = date(events.at))"
   gap: 1d
   expected: 0
+- name: rig_output_kept
+  table: events
+  column: at
+  where: "kind = 'gather' AND outcome = 'refuse' AND message LIKE '%where the fuzz-rig checkout is cut: use ~/cf_work/out-%'"
+  gap: 14d
+  expected: 0
 - name: growth_lead
   table: runs
   column: at

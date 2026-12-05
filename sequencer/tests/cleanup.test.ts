@@ -207,12 +207,13 @@ test('a folder an open plan names is kept; a done one is not', () => {
   expect(readdirSync(work).sort()).toEqual(['named', 'ruled'])
 })
 
-test('pay-skills-desk and measure itself are never removed', () => {
+test('pay-skills-desk, measure and out-<n> are never removed', () => {
   const { db, root, work } = scratched()
   filled(join(work, 'pay-skills-desk'), 8, ['a.txt'])
   filled(join(work, 'measure/scratch'), 8, ['a.txt'])
+  filled(join(work, 'out-2'), 8, ['job.log'])
   expect(scratch(db, root, NOW)).toEqual([])
-  expect(tree(work)).toEqual(['measure', 'measure/scratch', 'measure/scratch/a.txt', 'pay-skills-desk', 'pay-skills-desk/a.txt'])
+  expect(tree(work)).toEqual(['measure', 'measure/scratch', 'measure/scratch/a.txt', 'out-2', 'out-2/job.log', 'pay-skills-desk', 'pay-skills-desk/a.txt'])
 })
 
 test('a stale measure clone of a done plan keeps only out files', () => {

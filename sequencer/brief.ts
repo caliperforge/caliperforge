@@ -118,7 +118,7 @@ const GROUNDS: [RegExp, string][] = [
   [SHELL, 'the builder holds no shell'],
 ]
 
-const PATH = /^\s*[-*]\s*`?([A-Za-z0-9_./+-]*\.[A-Za-z0-9]+)(?::\d+)?`?/
+const PATH = /^\s*[-*]\s*`?([A-Za-z0-9_./+-]*\.[A-Za-z0-9]+|[A-Za-z0-9_+-](?:[A-Za-z0-9_./+-]*[A-Za-z0-9_+-])?(?=`|:\d|\s+\(new\)|\s+[—–-]\s|\s*$))(?::\d+)?`?/
 
 export const ROW = /^\s*[-*]\s*\**D\d+\**/gm
 
@@ -344,11 +344,11 @@ function reached(brief: string): { path: string; from: number; to: number }[] {
 }
 
 function paths(brief: string, src: string): Refused | null {
-  const named = [...files(brief), ...leads(brief, '## Files to read').map((path) => ({ path, is_new: false }))]
-  for (const { path, is_new } of named) {
-    if (is_new !== existsSync(join(src, path))) continue
-    const ground = is_new ? 'is marked (new) and is already in the tree' : `is not in the checkout${meant(path, src)}`
-    return { span: path, reason: `${path} ${ground}` }
+  const listed = files(brief)
+  for (const [at, { path, is_new }] of [...listed, ...leads(brief, '## Files to read').map((path) => ({ path, is_new: false }))].entries()) {
+    const folder = at < listed.length && !is_new && !listed.some((f) => f.path === '.gitmodules') && statSync(join(src, path), { throwIfNoEntry: false })?.isDirectory() === true
+    if (!folder && is_new !== existsSync(join(src, path))) continue
+    return { span: path, reason: `${path} ${folder ? 'is a folder; list each file, not the folder' : is_new ? 'is marked (new) and is already in the tree' : `is not in the checkout${meant(path, src)}`}` }
   }
   return null
 }

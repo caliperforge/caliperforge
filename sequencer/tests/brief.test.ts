@@ -1265,6 +1265,8 @@ test('a test named only under ## Tests is writable', () => {
 test('a folder row under ## Files is refused', () => {
   expect(on(swap(brief, '## Files', ['- sequencer/brief.ts', '- sequencer/tests/ — the tests'])))
     .toMatchObject({ span: '- sequencer/tests/ — the tests', reason: holding('names no file') })
+  expect(on(swap(brief, '## Files', ['- sequencer/brief.ts', '- sequencer/tests — the tests'])))
+    .toMatchObject({ span: 'sequencer/tests', reason: 'sequencer/tests is a folder; list each file, not the folder' })
 })
 
 const measuring = `${ask}\n**Measure:** count the refusals\n`
@@ -1287,6 +1289,11 @@ test('a none: Files row beside a file is refused when measuring', () => {
 
 test('D2: a root dotfile Files row is not refused as a folder', () => {
   expect(on(swap(brief, '## Files', ['- sequencer/brief.ts', '- `.gitignore`: `build/`.']))?.reason ?? '')
+    .not.toContain('names no file')
+})
+
+test('a gradlew (new) Files row is not refused as a folder', () => {
+  expect(on(swap(brief, '## Files', ['- sequencer/brief.ts', '- gradlew (new) — vendored, mode 100755']))?.reason ?? '')
     .not.toContain('names no file')
 })
 
@@ -1314,6 +1321,12 @@ test('D2: a Files row skips a backticked ../ import specifier', () => {
 
 test('D3: a Files row still yields a backticked root path', () => {
   expect(files(plus('- `sequencer/coolite.ts`'))).toEqual([{ path: 'sequencer/coolite.ts', is_new: false }])
+})
+
+test('a Files row yields a path with no extension, slashed or not', () => {
+  expect(files(plus('- gradlew (new) — vendored, mode 100755'))).toEqual([{ path: 'gradlew', is_new: true }])
+  expect(files(plus('- `android/gradlew`'))).toEqual([{ path: 'android/gradlew', is_new: false }])
+  expect(files(plus('- Makefile:12 — the target'))).toEqual([{ path: 'Makefile', is_new: false }])
 })
 
 test('a path quoted in a Files row description is prose', () => {
@@ -1345,8 +1358,9 @@ test('a Files row yields a submodule path beside .gitmodules', () => {
 })
 
 test('a submodule path needs a root .gitmodules and a clean shape', () => {
-  expect(files(rows('- `site/sky-ui` (new)'))).toEqual([])
-  expect(files(rows('- `python/.gitmodules`', '- `site/sky-ui` (new)'))).toEqual([{ path: 'python/.gitmodules', is_new: false }])
+  expect(files(rows('- `site/sky-ui` (new)'))).toEqual([{ path: 'site/sky-ui', is_new: true }])
+  expect(files(rows('- `python/.gitmodules`', '- `site/sky-ui` (new)')))
+    .toEqual([{ path: 'python/.gitmodules', is_new: false }, { path: 'site/sky-ui', is_new: true }])
   expect(files(rows('- `.gitmodules`: `site/sky-ui/`, `site/../x`, `./x`, `sky`', '- site/sky-ui/ — the folder')))
     .toEqual([{ path: '.gitmodules', is_new: false }])
 })

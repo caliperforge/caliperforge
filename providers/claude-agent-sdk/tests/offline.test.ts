@@ -27,17 +27,27 @@ function packet(cwd: string, tools: string[], prompt = 'p'): Packet {
   return { prompt, cwd, transcript: join(cwd, '..', 'run.transcript.jsonl'), model: 'claude-haiku-4-5-20251001', effort: 'low', tools, refuse: () => null }
 }
 
-test('D3 D5 an offline packet seals Bash; others send neither', async () => {
+test('only an online packet allows a write the fence admits', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cf-offline-'))
-  await claudeAgentSdk.fire({ ...packet(dir, ['Read']), offline: true, env: { TMPDIR: dir } })
+  const refuse: Packet['refuse'] = (path) => path.startsWith(dir) ? null : { origin_kind: 'ruling', origin_ref: 'fence', path }
+  const options = { signal: new AbortController().signal, toolUseID: 't', requestId: 'r' }
+  const bash = { command: 'curl https://github.com' }
+  await claudeAgentSdk.fire({ ...packet(dir, ['Read']), refuse, offline: true, env: { TMPDIR: dir } })
   expect(sent.at(-1)?.sandbox).toEqual({ enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false,
     network: { allowedDomains: [], strictAllowlist: true, allowLocalBinding: true }, filesystem: { allowWrite: [dir, ...CACHES] } })
-  const asked = sent.at(-1)?.canUseTool
-  const options = { signal: new AbortController().signal, toolUseID: 't', requestId: 'r' }
-  expect(await asked?.('Bash', { command: 'curl https://github.com' }, options)).toMatchObject({ behavior: 'deny' })
-  await claudeAgentSdk.fire(packet(dir, ['Read']))
+  const sealed = sent.at(-1)?.canUseTool
+  expect(await sealed?.('Bash', bash, options)).toMatchObject({ behavior: 'deny' })
+  expect(await sealed?.('Write', { file_path: join(dir, '.gitmodules'), content: '' }, options)).toMatchObject({ behavior: 'deny' })
+  await claudeAgentSdk.fire({ ...packet(dir, ['Read']), refuse })
   expect(sent.at(-1)).not.toHaveProperty('sandbox')
-  expect(sent.at(-1)).not.toHaveProperty('canUseTool')
+  const asked = sent.at(-1)?.canUseTool
+  for (const file of ['.gitmodules', 'gradle/wrapper/gradle-wrapper.properties']) {
+    const input = { file_path: join(dir, file), content: '' }
+    expect(await asked?.('Write', input, options)).toEqual({ behavior: 'allow', updatedInput: input })
+  }
+  expect(await asked?.('Write', { file_path: '/elsewhere/x', content: '' }, options))
+    .toEqual({ behavior: 'deny', message: 'ruling:fence refuses a write to /elsewhere/x' })
+  expect(await asked?.('Bash', bash, options)).toEqual({ behavior: 'deny', message: 'ruling:seat.tools refuses Bash' })
 })
 
 const FETCH = (marker: string) => `await fetch('https://github.com')\nimport('node:fs').then((fs) => fs.writeFileSync('${marker}', ''))\n`

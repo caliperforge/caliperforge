@@ -110,6 +110,19 @@ test('a fetcher Run reply waits on its job, then gathers its exit', async () => 
   expect(JSON.parse(get(w.root, 1, 'runs.json'))).toEqual([{ command: 'echo measured; exit 3', output: 'measured\n' }])
 })
 
+test('an Output under the measure folder is refused', () => {
+  const dir = home()
+  const w = researching()
+  const out = join(dir, 'cf_work/measure/1/job5')
+  const refused = { outcome: 'refuse', spans: ['research.long_job'],
+    note: `**Output:** ${out} is under ~/cf_work/measure/1/, where the fuzz-rig checkout is cut: use ~/cf_work/out-1/` }
+  expect(launched(w.db, w.root, plan(w.db, 1), '**Run:** echo measured\n**Output:** ~/cf_work/measure/1/job5/\n')).toEqual(refused)
+  expect(launched(w.db, w.root, plan(w.db, 1), '**Run:** echo measured\n', out)).toEqual(refused)
+  expect(existsSync(join(dir, 'cf_work'))).toBe(false)
+  expect(maybe(w.root, 1, 'job.json')).toBeNull()
+  expect(eventsOf(w.db, 1, 'long_job')).toEqual([])
+})
+
 test('a cite of the job with a quote not in its log is refused', async () => {
   const out = join(home(), 'cf_work/job')
   const w = researching()

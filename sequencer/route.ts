@@ -8,7 +8,7 @@ import { languageOfSeat } from '../templates/pr-path.ts'
 export { BRIEF_FILES, fenceFor } from './fence.ts'
 
 /**
- * Which builder a plan gets; a part of an outside plan goes by its own files, as the outside plan does. The kernel's own repo is TypeScript unless its brief's files hold none, when those files decide; another repo of ours is what its tree is written in, and an empty one goes by its `BY_REPO` language, then the plan's seat when `bySeat`, then its files' language, as for the gates. On a stranger's repo the brief's files decide: all
+ * Which builder a plan gets; a part of an outside plan goes by its own files, as the outside plan does. The kernel's own repo is TypeScript unless its brief's files hold none, when those files decide; a `BY_REPO` repo goes by its files, then its `BY_REPO` language, and any other repo of ours by its tree, then the plan's seat when `bySeat`, then its files' language, as for the gates. On a stranger's repo the brief's files decide: all
  * under `kotlin/` is the Kotlin seat; otherwise the files' language,
  * and the outside seat only when no file is in a language with a seat of its own.
  */
@@ -18,7 +18,7 @@ export function languageFor(db: Db, plan: PlanRow, src: string, bySeat = true): 
     if (kernelPlan(plan)) return paths.some((p) => languageOfSpan(p) === 'typescript') ? null : majority(paths)
     const home = homeOf(plan)
     const own = home in BY_REPO ? majority(paths, home) ?? BY_REPO[home]?.[1] ?? null : null
-    return languageOf(src) ?? own ?? (bySeat ? languageOfSeat(plan.seat) : null) ?? majority(paths)
+    return own ?? languageOf(src) ??(bySeat ? languageOfSeat(plan.seat) : null) ?? majority(paths)
   }
   if (paths.length === 0) return languageOf(src)
   if (paths.every((p) => p.startsWith('kotlin/'))) return 'kotlin'
@@ -53,6 +53,7 @@ export const TEST = /(^|\/)([Tt]ests?|spec)\/|_test\.(go|rb)$|_spec\.rb$|(^|\/)t
 /** A repo of ours whose files a name rule elsewhere would leave unclaimed. */
 const BY_REPO: Record<string, [RegExp, string]> = {
   [`${FORK}/atelier-web`]: [/\.(html|css|m?js)$/, 'web'],
+  [`${FORK}/keychain-diff`]: [/\.tsx?$/, 'typescript'],
 }
 
 /** What one path is written in, or null: a TypeScript file generated beside Rust stays with the Rust. */

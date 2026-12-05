@@ -16,7 +16,7 @@ test('the manifest declares seat, model, effort, tools and paths', () => {
     seat: 'kotlin_specialist',
     effort: 'high',
     tools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(gradle:*)', 'Bash(./gradlew:*)'],
-    write_paths: ['kotlin'],
+    write_paths: ['kotlin', 'caliperforge/keychain-diff:brief:files'],
   })
 })
 

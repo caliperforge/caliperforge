@@ -509,7 +509,7 @@ test('no go gate without a go.mod above or the file', () => {
   }
 })
 
-const SITE =profile(REPO, 'caliperforge/site')?.commands ?? {}
+const SITE = profile(REPO, 'caliperforge/site')?.commands ?? {}
 
 const PAGE = { 'index.html': '<h1>hi</h1>\n', 'stats.json': '{"n": 1}\n' }
 

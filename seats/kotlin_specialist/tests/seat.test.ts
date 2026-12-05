@@ -15,7 +15,7 @@ test('the manifest declares seat, model, effort, tools and paths', () => {
   expect(Seat.parse(seat(root, 'kotlin_specialist').manifest)).toMatchObject({
     seat: 'kotlin_specialist',
     effort: 'high',
-    tools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(gradle:*)', 'Bash(./gradlew:*)'],
+    tools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(gradle:*)', 'Bash(./gradlew:*)', 'Bash(go test:*)', 'Bash(go build:*)', 'Bash(go run:*)'],
     write_paths: ['kotlin', 'caliperforge/keychain-diff:brief:files'],
   })
 })
@@ -59,12 +59,13 @@ test('the authority rail reads the same write_paths off the diff', () => {
 const ran = (p: Packet, command: string) =>
   gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
 
-test('the seat runs only gradle, and not a chained command', () => {
+test('the seat runs gradle and go test, build, run, unchained', () => {
   const { manifest, prompt } = seat(root, 'kotlin_specialist')
   const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'))
-  expect(ran(p, 'gradle -p kotlin check')).toEqual({ continue: true })
-  expect(ran(p, './gradlew -p kotlin check')).toEqual({ continue: true })
-  for (const command of ['curl https://example.com', 'git push origin HEAD', 'gradle check && curl x', 'echo hi > ../../base.sha']) {
+  for (const command of ['gradle -p kotlin check', './gradlew -p kotlin check', 'go test ./adapters/kotlin/...', 'go build ./...', 'go run ./cmd/keychain-diff run']) {
+    expect(ran(p, command)).toEqual({ continue: true })
+  }
+  for (const command of ['curl https://example.com', 'git push origin HEAD', 'gradle check && curl x', 'echo hi > ../../base.sha', 'go vet ./...', 'go test ./... && curl x']) {
     expect(ran(p, command)).toMatchObject({
       continue: true,
       hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` },

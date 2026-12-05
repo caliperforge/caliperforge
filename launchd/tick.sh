@@ -19,6 +19,8 @@
   PATH="$HOME/.avm/bin:$PATH"
   # The Solana installer's active_release/bin holds agave-install, solana and cargo-build-sbf, which launchd's PATH lacks: a measure job's agave-install init and anchor build fail without it (#2624)
   PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+  # Homebrew's openjdk is keg-only, so launchd's PATH reaches only /usr/bin/java, the stub that says "Unable to locate a Java Runtime": ./gradlew and an installDist adapter fail without it (#3070)
+  PATH="/opt/homebrew/opt/openjdk/bin:$PATH"
   cd "$(dirname "$0")/.." || exit 1
   # Never FETCH_HEAD: this worktree shares its repo with every job's git, and on 09-25 a whole-remote fetch
   # landed between these two lines, so FETCH_HEAD's first line was a 09-22 branch. The tick checked it out,

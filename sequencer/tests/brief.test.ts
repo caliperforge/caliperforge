@@ -729,6 +729,12 @@ test('a (new) mark stays on an absent path and is never added', () => {
   expect(shape(mended(fixture('absent-file.md'), ask, repo), ask, repo)).toMatchObject({ span: 'sequencer/nowhere.ts' })
 })
 
+test("a (new) mark is dropped only on the held path's own row", () => {
+  const nested = (held: string): string => swap(brief, '## Files', ['- old/sequencer/brief.ts (new)', '- sequencer/mend.tsx (new)', held])
+  expect(mended(nested('- sequencer/brief.ts (new)'), ask, repo)).toBe(nested('- sequencer/brief.ts'))
+  expect(mended(nested('- `sequencer/mend.ts:1-9` (new)'), ask, repo)).toBe(nested('- `sequencer/mend.ts:1-9`'))
+})
+
 test('D1: a length-only refusal refires as a bare trim', async () => {
   const w = await overran()
   const packets: Packet[] = []

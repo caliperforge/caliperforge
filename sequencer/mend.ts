@@ -4,7 +4,7 @@ import { escape } from '../cli/cites.ts'
 import { files, section, STANDING } from './brief.ts'
 import { fenced, ruled } from './verbatim.ts'
 
-/** The reply with each fault fixed whose fix its refusal spells out; each fix writes only under a heading the reply carries. */
+/** The reply with each fault fixed whose fix its refusal spells out. */
 export function mended(brief: string, ask: string, src: string): string {
   const fixes = [standing, (b: string) => unmarked(b, src), (b: string) => appended(b, '## Approach', fenced(ask).filter((block) => !b.includes(block))), (b: string) => rulings(b, ask)]
   return fixes.reduce((b, fix) => fix(b), brief)
@@ -21,9 +21,11 @@ function standing(brief: string): string {
 }
 
 function unmarked(brief: string, src: string): string {
-  const held = files(brief).filter((f) => f.is_new && existsSync(join(src, f.path))).map((f) => f.path)
+  const linked = files(brief, false).some((f) => f.path === '.gitmodules')
+  const held = new Set(files(brief, linked).filter((f) => f.is_new && existsSync(join(src, f.path))).map((f) => f.path))
   const rows = section(brief, '## Files')
-  const fixed = held.reduce((text, path) => text.replace(new RegExp(`(${escape(path)}\\S*?)\\s*\\(new\\)`), '$1'), rows)
+  const fixed = rows.split('\n').map((line) => files(`## Files\n${line}`, linked).filter((f) => f.is_new && held.has(f.path))
+    .reduce((row, { path }) => row.replace(new RegExp(`(^|[\\s\`])(${escape(path)}(?::[\\d,-]+)?\`?)\\s*\\(new\\)`), '$1$2'), line)).join('\n')
   return fixed === rows ? brief : brief.replace(`## Files\n${rows}`, () => `## Files\n${fixed}`)
 }
 

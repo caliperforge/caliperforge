@@ -160,7 +160,7 @@ async function based(a: Assembly, wire: Wire, at = true): Promise<string> {
   return sha
 }
 
-test('a part naming Base: branch at sha lands on asm/1', async () => {
+test('a part naming a Base: branch, at sha or bare, lands on asm/1', async () => {
   for (const at of [true, false]) {
     const a = assembling()
     const log: string[] = []
@@ -277,7 +277,7 @@ test('a parent whose asm lacks a part\'s landing sends it back', async () => {
   const fired = await tick(a.w.db, a.w.root, stub(CARRIED), undefined, undefined, wire)
   expect(fired).toContainEqual(expect.objectContaining({ plan: 1, step: 3, outcome: 'needs_ceo', spans: ['base:unassembled', 'plan 2'] }))
   expect(verdict(a, 'completion-audit')).toBeUndefined()
-  expect(newest(a.w.db, ID)?.state).not.toBe('pushed')
+  expect(newest(a.w.db, ID)?.state).toBe('approved')
   expect(plan(a.w.db, ID)).toMatchObject({ step: 3, retries: 0 })
 })
 

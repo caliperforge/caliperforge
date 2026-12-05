@@ -140,6 +140,24 @@ test('1898 D5 a python-only kernel plan lists no npm tests', () => {
   })
 })
 
+const ADAPTER = 'adapters/typescript/adapter_test.go'
+
+const GO = `--- a/${ADAPTER}\n+++ b/${ADAPTER}\n@@ -1,1 +1,1 @@\n+x\n`
+
+test('a green kernel plan on a .go diff lists its go rows', () => {
+  const { db, plan } = target([ADAPTER], 'pass', GO)
+  const src = mkdtempSync(join(tmpdir(), 'cf-note-'))
+  mkdirSync(join(src, 'adapters', 'typescript'), { recursive: true })
+  writeFileSync(join(src, 'package.json'), '{}')
+  writeFileSync(join(src, 'go.mod'), 'module x\n')
+  writeFileSync(join(src, ADAPTER), '')
+  const kernel = { ...plan, target_id: null, origin: 'https://github.com/caliperforge/caliperforge/issues/1' }
+  const go = ['gofmt -s -l .', 'go vet ./...', 'go test ./...'].map((c) => `- go | . | ${c} | pass`)
+  expect(checked(db, REPO, kernel, src, GO)).toEqual({
+    checks: ['- typescript | . | every script the checkout names (npm, the tests this plan\'s files reach) | pass', ...go].join('\n'),
+  })
+})
+
 const LIVE = 'tools/a.test.ts'
 
 const TS = `--- a/${LIVE}\n+++ b/${LIVE}\n@@ -1,1 +1,1 @@\n+x\n`

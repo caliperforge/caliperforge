@@ -2,9 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { expect, test } from 'vitest'
+import { decide, headDigest } from '../../store/approvals.ts'
 import { dropPlan } from '../../store/plans.ts'
 import { tick } from '../index.ts'
-import { land, type Wire } from '../push.ts'
+import type { Fired } from '../kind.ts'
+import { forkCi, land, type Wire } from '../push.ts'
 import { get, put, SELF, srcDir } from '../workspace.ts'
 import { built, CARRIED, internalPlan, ours, plan, stub, watched, world, type World } from './world.ts'
 
@@ -64,6 +66,66 @@ test('D1 D2 D4 a Base: ask is cut from and lands on redesign', async () => {
 
   const pushed = (await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire))[0]
   expect(pushed).toMatchObject({ step: 8, outcome: 'pass', note: `on redesign at https://github.com/${SELF}/commit/${sha}` })
+})
+
+const live = (head: string) => (...[, branch]: [string, string]): string[] => branch === head ? ['https://github.com/acme/widget/pull/375'] : []
+
+async function atBatch(w: World, wire: Wire): Promise<void> {
+  await laps(w, 3, wire)
+  built(w.root, ID, 'export const landed = true')
+  await laps(w, 4, wire)
+  expect(plan(w.db, ID).step).toBe(7)
+}
+
+test('a land onto a live PR head on the gates row alone is refused', { timeout: 90_000 }, async () => {
+  const { w, remote } = redesign(true)
+  const log: string[] = []
+  await atBatch(w, pushing(log, w))
+  const before = git(remote, ['rev-parse', 'redesign'])
+  const sends = log.length
+
+  const landed = (await tick(w.db, w.root, stub(CARRIED), undefined, undefined, { ...pushing(log, w), heads: live('redesign') }))[0]
+  expect(landed).toMatchObject({ step: 7, outcome: 'refuse', spans: ['pr_head_guard'] })
+  expect(log.slice(sends).filter((l) => l.startsWith('send '))).toEqual([])
+  expect(git(remote, ['rev-parse', 'redesign'])).toBe(before)
+})
+
+test('a land onto a live PR head with a ceo row for it lands', { timeout: 90_000 }, async () => {
+  const { w, remote } = redesign(true)
+  const log: string[] = []
+  await atBatch(w, pushing(log, w))
+  const sha = git(srcDir(w.root, ID), ['rev-parse', BRANCH])
+  expect(git(remote, ['rev-parse', 'redesign'])).not.toBe(sha)
+  decide(w.db, 'plan', ID, headDigest(sha), null)
+
+  const landed = (await tick(w.db, w.root, stub(CARRIED), undefined, undefined, { ...pushing(log, w), heads: live('redesign') }))[0]
+  expect(landed).toMatchObject({ step: 7, outcome: 'pass', note: `landed ${BRANCH} on redesign as ${sha.slice(0, 12)}` })
+  expect(git(remote, ['rev-parse', 'redesign'])).toBe(sha)
+})
+
+test('fork CI sends nothing for a branch that is a live PR head', { timeout: 90_000 }, async () => {
+  const { w, remote } = redesign(false)
+  const log: string[] = []
+  const wire = { ...pushing(log, w), heads: live(BRANCH) }
+  await laps(w, 3, wire)
+  built(w.root, ID, 'export const landed = true')
+  for (let at = 0; at < 10 && plan(w.db, ID).step !== 6; at += 1) await laps(w, 1, wire)
+  expect(plan(w.db, ID).step).toBe(6)
+  const sends = log.length
+
+  expect(forkCi(w.db, w.root, plan(w.db, ID), SELF, wire)).toMatchObject({ outcome: 'refuse', spans: ['pr_head_guard'] })
+  expect(log.slice(sends).filter((l) => l.startsWith('send '))).toEqual([])
+  expect(git(remote, ['branch', '--list', BRANCH])).toBe('')
+})
+
+test('step 1 holds an ask whose Base: is a live PR head', async () => {
+  const { w } = redesign(true)
+  const seen: string[] = []
+  const wire = { ...pushing([], w), heads: live('redesign') }
+  const fired: Fired[] = []
+  for (let at = 0; at < 3; at += 1) fired.push(...await tick(w.db, w.root, stub(CARRIED, 0, undefined, (p) => void seen.push(p.seat ?? '')), undefined, undefined, wire))
+  expect(fired).toContainEqual(expect.objectContaining({ step: 1, outcome: 'needs_ceo', spans: ['pr_head_guard'] }))
+  expect(seen).not.toContain('brief_writer')
 })
 
 test('D3 a main cut whose ask gains Base: is refused base:branch', async () => {

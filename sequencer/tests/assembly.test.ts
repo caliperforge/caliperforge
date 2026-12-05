@@ -17,7 +17,7 @@ import { approve as approvePublish } from '../card.ts'
 import { tick } from '../index.ts'
 import { kernelPlan, onto } from '../home.ts'
 import type { Fired } from '../kind.ts'
-import type { Wire } from '../push.ts'
+import { land, type Wire } from '../push.ts'
 import { readyGate, repoOf } from '../ready.ts'
 import { started } from '../signals.ts'
 import { checkout, diffOf, doneIds, fetchMain, FORK, get, maybe, put, SELF, srcDir } from '../workspace.ts'
@@ -102,14 +102,20 @@ test('D3 cf.base fetches MAIN from the fork, else upstream main', async () => {
   expect(fetchMain(plain.dir)).toBe(git(a.upstream, ['rev-parse', 'main']))
 })
 
-/** A part of part 2 whose ask's `Base:` line names a commit on a fork branch other than asm/1. */
-function pinning(a: Assembly, base: (sha: string) => string): string {
+/** Fork branch widget-12-a1: one commit past asm/1, returned. */
+function branched(a: Assembly): string {
   git(a.fork, ['checkout', '-q', '-b', 'widget-12-a1', 'asm/1'])
   writeFileSync(join(a.fork, 'src/one.ts'), 'export const one = 1\n')
   git(a.fork, ['add', '-A'])
   git(a.fork, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'one'])
   const sha = git(a.fork, ['rev-parse', 'HEAD'])
   git(a.fork, ['checkout', '-q', 'main'])
+  return sha
+}
+
+/** A part of part 2 whose ask's `Base:` line names a commit on a fork branch other than asm/1. */
+function pinning(a: Assembly, base: (sha: string) => string): string {
+  const sha = branched(a)
   const url = `https://github.com/${SELF}/issues/902`
   putPlan(a.w.db, { id: 3, pipe_id: 1, target_id: 1, template: 'pr_path', state: 'queued', queued_at: '2026-09-18T00:00:00.000Z', step: 0, retries: 0,
     lane: 'machine', seat: 'typescript_specialist', origin: url })
@@ -136,11 +142,53 @@ test('a Base: branch at sha in a part\'s ask is its cut and branch', () => {
   const a = assembling()
   const sha = pinning(a, (s) => `widget-12-a1 at ${s}`)
   const from = onto(a.w.db, a.w.root, plan(a.w.db, 3))
-  expect(from).toBe('widget-12-a1')
+  expect(from).toBe('asm/1')
   const out = checkout(a.w.root, 3, 'acme/widget', 'p3-x', from)
   expect(git(out.dir, ['rev-parse', 'HEAD'])).toBe(sha)
   expect(get(a.w.root, 3, 'base.sha').trim()).toBe(sha)
-  expect(git(out.dir, ['config', 'cf.base'])).toBe('widget-12-a1')
+  expect(git(out.dir, ['config', 'cf.base'])).toBe('asm/1')
+})
+
+/** Part 2 with its ask naming `Base: widget-12-a1 at <sha>`, built and at its landing. */
+async function based(a: Assembly, wire: Wire): Promise<string> {
+  const sha = branched(a)
+  put(a.w.root, ID, 'ask.md', `${get(a.w.root, ID, 'ask.md')}\nBase: widget-12-a1 at ${sha}\n`)
+  await laps(a, 3, wire)
+  built(a.w.root, ID, 'export const landed = true')
+  await laps(a, 4, wire)
+  expect(plan(a.w.db, ID).step).toBe(7)
+  return sha
+}
+
+test('a part naming Base: branch at sha lands on asm/1', async () => {
+  const a = assembling()
+  const log: string[] = []
+  const wire = pushing(log, a)
+  const sha = await based(a, wire)
+  const src = srcDir(a.w.root, ID)
+  expect(get(a.w.root, ID, 'base.sha').trim()).toBe(sha)
+  expect(git(src, ['config', 'cf.base'])).toBe('asm/1')
+
+  await laps(a, 2, wire)
+  const head = git(src, ['rev-parse', 'HEAD'])
+  expect(plan(a.w.db, ID).state).toBe('done')
+  expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(head)
+  expect(git(a.fork, ['rev-parse', 'widget-12-a1'])).toBe(sha)
+  expect(log).toEqual(['send src main:refs/heads/asm/1', `close ${SELF}#901 ${head.slice(0, 7)}`])
+})
+
+test('a pinned part\'s send leaving asm/1 unmoved is base:unmoved', async () => {
+  const a = assembling()
+  const sent: string[] = []
+  await based(a, watched(sent, a.w.root, ID))
+  const tip = git(a.fork, ['rev-parse', 'asm/1'])
+  const at = (dir: string, ref: string): string => git(dir, ['ls-remote', 'origin', ref]).split('\t')[0] ?? ''
+
+  expect(land(a.w.db, a.w.root, plan(a.w.db, ID), 1, { ...watched(sent, a.w.root, ID), at })).toMatchObject({ outcome: 'needs_ceo', spans: ['base:unmoved'],
+    note: expect.stringMatching(/^asm\/1 reads /) as unknown })
+  expect(sent.filter((s) => s.startsWith('close'))).toEqual([])
+  expect(deliverablesOf(a.w.db, ID).filter((d) => d.state === 'pushed')).toEqual([])
+  expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(tip)
 })
 
 test('a Base: sha no remote holds fails the checkout', () => {

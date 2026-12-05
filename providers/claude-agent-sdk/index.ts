@@ -5,13 +5,12 @@ import type { Reading } from '../../store/lanes.ts'
 import { credential } from '../credential.ts'
 import { admitted, bare, type CostWall, type Fired, type Miss, type Packet, type Provider } from '../kind.ts'
 import { allow } from './allow.ts'
+import { asked, WRITES, wroteOutside } from './asked.ts'
 import { ghWrite } from './gh.ts'
 import { cut, sealed } from './offline.ts'
 import { judged, real } from './read.ts'
 import { rigged } from './rigged.ts'
 import { unlisted } from './submodule.ts'
-
-const WRITES = new Set(['Write', 'Edit', 'NotebookEdit'])
 
 const READS = new Set(['Read', 'Glob', 'Grep'])
 
@@ -46,7 +45,7 @@ async function fire(packet: Packet): Promise<Fired> {
       allowedTools: packet.tools,
       ...(packet.steps === undefined ? {} : { maxTurns: packet.steps }), ...(packet.servers === undefined ? {} : { mcpServers: packet.servers }),
       settingSources: [], systemPrompt: { type: 'preset', preset: 'claude_code', excludeDynamicSections: true },
-      permissionMode: 'default', ...(packet.offline === true ? sealed(packet.env?.TMPDIR) : {}),
+      permissionMode: 'default', ...(packet.offline === true ? sealed(packet.env?.TMPDIR) : { canUseTool: asked(packet) }),
       hooks: { ...(packet.offline === true ? cut(offline) : {}), PreToolUse: [{ hooks: [(input) => {
         count(pace, packet, input)
         const over = walled(packet.wall, total(spent)) ?? costWalled(packet.cost_wall, total(cost))
@@ -229,14 +228,6 @@ const SPILLED = /\/\.claude\/projects\/[^/]+\/[^/]+\/tool-results\//
 
 /** Where the harness writes a backgrounded command's output, under `/tmp` or macOS's `/private/tmp`. */
 const TASKS = /\/tmp\/claude[^/]*\/[^/]+\/tasks\/[^/]+\.output$/
-
-function wroteOutside(packet: Packet, tool: string, args: unknown): string | null {
-  if (!WRITES.has(tool)) return null
-  const path = (args as { file_path?: unknown }).file_path
-  if (typeof path !== 'string') return null
-  const refusal = packet.refuse(path)
-  return refusal === null ? null : `${refusal.origin_kind}:${refusal.origin_ref} refuses a write to ${refusal.path}`
-}
 
 function ran(packet: Packet, args: unknown): SyncHookJSONOutput {
   const given = args as { command?: unknown }

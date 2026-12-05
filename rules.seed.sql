@@ -39,7 +39,7 @@ VALUES
   ('rules/registry/117-stale_cover.yaml', 'card', 'rules/registry/117-stale_cover.yaml', '428182e70a8abbc4c07172b6c74db8261768765c1db02468a1c72362a07d769c', '2026-11-30'),
   ('rules/registry/118-files_row_prose.yaml', 'card', 'rules/registry/118-files_row_prose.yaml', 'e28257764035f86963c55535e8abd0dff9cd57fa75df936bbc5bdb370435e61d', '2026-11-30'),
   ('rules/registry/118-rulings_private.yaml', 'card', 'rules/registry/118-rulings_private.yaml', '01a9686cbd79b10c3204975a3b5c05cbaedf5eba38e058d44d695d129348c89c', '2026-11-30'),
-  ('rules/registry/119-solana_board.yaml', 'card', 'rules/registry/119-solana_board.yaml', '8a72445f082ba80e3d5a8cb447e30789294a195b60120943d13d7aaef26c2785', '2026-11-30'),
+  ('rules/registry/119-solana_board.yaml', 'card', 'rules/registry/119-solana_board.yaml', 'f02e17aee6cfaf3c1829eb745e30a4a932a50d936e292a92761e6fccf7f372c0', '2026-11-30'),
   ('rules/registry/12-text_review.yaml', 'card', 'rules/registry/12-text_review.yaml', '8a3b3fc3d609a0e6deca3e6411e5f2242aa28dc7b560f1e2ea5c06b2c834342e', '2026-10-04'),
   ('rules/registry/12-writer_catchup.yaml', 'card', 'rules/registry/12-writer_catchup.yaml', '0874da2c14e5efbe2e938ab57552695b724b46618e7e452c4f2ba637f3217929', '2026-10-11'),
   ('rules/registry/12-writer_log.yaml', 'card', 'rules/registry/12-writer_log.yaml', '3995e86189488b802406786ef138d26447810c793bc979c656c6020f0407291e', '2026-10-04'),
@@ -186,6 +186,6 @@ VALUES
   ('solidity_specialist', 'card', 'rules/roster/solidity_specialist.yaml', 'b1b7bc93d0620fe45222fe3ad65341e5c469d1d8db627962454854baa6bc9f30', '2026-09-27'),
   ('swift_specialist', 'card', 'rules/roster/swift_specialist.yaml', 'e82952d468c6fc4e19ae0a8d1e32a0f6d8867fa635c7d9c0b666dc029d1dc6a3', '2026-09-23'),
   ('text_review', 'card', 'rules/roster/text_review.yaml', '1fdabb7364e8a38ff71a59296d2d893746bc8b2cd3d79c969fc3e13dcb64c611', '2026-09-27'),
-  ('typescript_specialist', 'card', 'rules/roster/typescript_specialist.yaml', 'b4498ea9536fa17b585c92ce0d5f019f6fd89a61339c58f930f098a4a6cef58c', '2026-09-17'),
+  ('typescript_specialist', 'card', 'rules/roster/typescript_specialist.yaml', '049f6e5129b9ab530aede2c2102f87f0a2ce1dbcc6aefaa91edfbc613b3b4d1d', '2026-09-17'),
   ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', 'f1116d5f58e308a6a554a5c9fe20adf6d4bed5f78f056df171cd1b36677a6420', '2026-10-04'),
   ('writer', 'card', 'rules/roster/writer.yaml', '3296261439073faf44d291efe74b0f2964e936137b65edd64fda7126eb156008', '2026-09-27');

@@ -25,6 +25,7 @@ import { npm } from './checks.ts'
 import { bind, prMessage, roundMessage, signedAt } from './folded.ts'
 import { forkBranch, forkedAs, onFork } from './forked.ts'
 import { red } from './failures.ts'
+import { guard, heads } from './guard.ts'
 import { rehearsal } from './greptile.ts'
 import { mirrored } from './greptile-mirror.ts'
 import { refresh } from './install.ts'
@@ -57,6 +58,7 @@ export interface Wire {
   rehearse?: (fork: string, branch: string) => void
   unrehearse?: (fork: string, branch: string) => void
   at?: (dir: string, ref: string) => string
+  heads?: (dir: string, branch: string) => string[]
   review: (fork: string, branch: string) => void
   greptile?: (fork: string) => Installation
   heard?: (fork: string) => string | null
@@ -87,6 +89,7 @@ export const WIRE: Wire = {
   rehearse,
   unrehearse,
   at: (dir, ref) => git(dir, ['ls-remote', 'origin', ref]).split('\t')[0] ?? '',
+  heads,
   review, greptile: installed, heard, actions, dispatch,
   install: () => { refresh(npm, alerter()) },
   card: [theirs()],
@@ -131,8 +134,8 @@ export function forkCi(db: Db, root: string, plan: PlanRow, repo: string, wire: 
   if (internal(plan) && (assembly(db, plan) !== null || !workflows(srcDir(root, plan.id)))) return checked(db, root, plan, repo)
   const holder = waitsFor(db, plan)
   if (holder !== null) return { outcome: 'pass', held: true, spans: ['fork.slot'], note: `waits for plan ${String(holder)}'s fork CI` }
-  const { fork, head, ci, tip, rejected, folded } = resent(db, root, plan, repo, wire)
-  if (rejected !== null) return { outcome: 'refuse', spans: ['fork.sent'], to: 6, note: rejected }
+  const { fork, head, ci, tip, rejected, folded, guarded } = resent(db, root, plan, repo, wire)
+  if (rejected !== null) return guarded ?? { outcome: 'refuse', spans: ['fork.sent'], to: 6, note: rejected }
   if (folded !== null) return { outcome: 'pass', held: true, spans: ['fold'], note: `${folded}; sent as ${tip.slice(0, 12)}` }
   if (!internal(plan)) { wire.rehearse?.(fork, ci); took(db, plan) }
   if (!workflows(head.dir)) { freed(db, plan.id); return checked(db, root, plan, repo) }
@@ -209,7 +212,7 @@ export function reviewable(db: Db, root: string, plan: PlanRow, repo: string, wi
   took(db, plan)
 }
 
-export function sent(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire): { fork: string; head: Head; ci: string; tip: string; base: string | null; over: string; rejected: string | null; message: string } {
+export function sent(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire): { fork: string; head: Head; ci: string; tip: string; base: string | null; over: string; rejected: string | null; message: string; guarded: Outcome | null } {
   const outside = !internal(plan)
   const fork = `${FORK}/${repoName(repo)}`
   const dir = srcDir(root, plan.id)
@@ -222,12 +225,17 @@ export function sent(db: Db, root: string, plan: PlanRow, repo: string, wire: Wi
   const base = !outside ? null : followed ? follow(root, plan.id, message, name) : squash(root, plan.id, rules, message)
   const head = outside ? headOf(root, plan.id) : onward(headOf(root, plan.id))
   const tip = outside ? tipOf(db, root, plan.id, head, ci, repo, wire) : head.sha
+  const over = followed ? `${fork}:${name}'s head` : 'base.sha'
+  const ref = outside ? `${tip}:refs/heads/${ci}` : head.branch
+  const shown = wire.at?.(head.dir, `refs/heads/${ci}`) === tip
+  const guarded = shown ? null : guard(db, root, plan.id, head.dir, ref, wire)
+  if (guarded !== null) return { fork, head, ci, tip, base, over, rejected: guarded.note, message, guarded }
   if (outside) based(root, plan.id, fork, wire)
-  if (wire.at?.(head.dir, `refs/heads/${ci}`) !== tip) wire.send(head.dir, outside ? `${tip}:refs/heads/${ci}` : head.branch)
+  if (!shown) wire.send(head.dir, ref)
   const at = wire.at?.(head.dir, `refs/heads/${ci}`) ?? tip
   const rejected = at === tip ? null : `${fork} rejected refs/heads/${ci}: it is at ${at === '' ? 'no commit' : at.slice(0, 12)}, not the pushed ${tip.slice(0, 12)}`
   if (outside && rejected === null) moved(root, plan.id, fork, ci, wire)
-  return { fork, head, ci, tip, base, over: followed ? `${fork}:${name}'s head` : 'base.sha', rejected, message }
+  return { fork, head, ci, tip, base, over, rejected, message, guarded }
 }
 
 /** A head re-cut from main after its branch was pushed takes the pushed head as a second parent and keeps its own tree. */
@@ -422,8 +430,11 @@ export function land(db: Db, root: string, plan: PlanRow, approval: number, wire
   if (tried(head.dir, ['diff', '--quiet', MAIN, head.sha]) !== null) return { outcome: 'needs_ceo', spans: ['base:empty'], note: `plan ${String(plan.id)} changes nothing past ${base}; nothing lands and #${String(issue)} stays open` }
   const sha = merged(head.dir, head.branch)
   if (sha === null) return refuse('base:stale', `${base} moved under plan ${String(plan.id)} between ready and land; cut it again from ${base}`)
+  const ref = base === 'main' ? 'main' : `main:refs/heads/${base}`
+  const guarded = guard(db, root, plan.id, head.dir, ref, wire)
+  if (guarded !== null) return guarded
   try {
-    wire.send(head.dir, base === 'main' ? 'main' : `main:refs/heads/${base}`)
+    wire.send(head.dir, ref)
   } catch (error) {
     fetchMain(head.dir)
     if (ancestor(head.dir, MAIN, sha)) throw error
@@ -472,7 +483,7 @@ export function push(db: Db, root: string, plan: PlanRow, wire: Wire = WIRE): Ou
   const head = headOf(root, plan.id)
   const signed = signedAt(root, plan.id, head.sha)
   const approval = signedHead(db, plan.id, headDigest(signed))
-  if (approval === null) return refuse('approvals', `no ceo approval row for ${head.branch} at ${head.sha.slice(0, 12)}`)
+  if (approval === null) return guard(db, root, plan.id, head.dir, `${head.branch}:refs/heads/${forkedAs(root, plan.id, head.branch)}`, wire) ?? refuse('approvals', `no ceo approval row for ${head.branch} at ${head.sha.slice(0, 12)}`)
   const cold = unproven(db, plan.id)
   if (cold !== null) return refuse(cold, `${cold} left no passing verdict on plan ${String(plan.id)}`)
   const late = overlap(root, plan.id, head.dir, signed)

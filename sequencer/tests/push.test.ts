@@ -9,7 +9,7 @@ import { profile } from '../../store/profile.ts'
 import { setEvidence } from '../../store/targets.ts'
 import { tick } from '../index.ts'
 import { owed } from '../owed.ts'
-import { forkCi, messageOf, sent, type Wire } from '../push.ts'
+import { forkCi, messageOf, push, sent, type Wire } from '../push.ts'
 import { resent } from '../resent.ts'
 import { get, put, srcDir } from '../workspace.ts'
 import { GREPTILED, RULED, THEIR_RULE } from './bases.ts'
@@ -186,4 +186,18 @@ test('a round with no done G row commits messageOf, logged once', { timeout: 90_
   sent(w.db, w.root, plan(w.db, 1), 'acme/widget', wire)
   expect(git(['log', '-1', '--format=%B'])).toBe(messageOf(w.root, 1, profile(w.root, 'acme/widget')))
   expect(eventsOf(w.db, 1, 'push.message_fallback')).toEqual([{ actor: 'push', outcome: 'pass', message: 'no done G row in step-2.handback.md' }])
+})
+
+test('an unsigned push onto a live PR head is refused', { timeout: 90_000 }, async () => {
+  const w = world()
+  approve(w.db, w.target)
+  const sends: string[] = []
+  const wire = watched(sends, w.root, 1)
+  for (let at = 0; at < 20 && plan(w.db, 1).step !== 7; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(plan(w.db, 1).step).toBe(7)
+  const before = sends.length
+  const live = { ...wire, heads: (...[, branch]: [string, string]) => branch === 'widget-12-a1' ? ['https://github.com/acme/widget/pull/375'] : [] }
+  expect(push(w.db, w.root, plan(w.db, 1), live)).toMatchObject({ outcome: 'refuse', spans: ['pr_head_guard'] })
+  expect(push(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'refuse', spans: ['approvals'] })
+  expect(sends.slice(before).filter((l) => l.startsWith('send '))).toEqual([])
 })

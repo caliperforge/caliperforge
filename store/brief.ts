@@ -151,6 +151,18 @@ export function costs(db: Db): Cost[] {
     FROM runs WHERE ${LAST_DAY} GROUP BY provider, model ORDER BY provider, model`).all() as Cost[]
 }
 
+export interface Share { total: number; tail: number }
+
+export function tail(db: Db, now: Date): { week: Share; last: Share } {
+  const rows = db.prepare(`WITH n AS (SELECT plan, count(*) AS n FROM runs GROUP BY plan)
+    SELECT julianday(r.at) >= julianday(@at, '-7 day') AS week, sum(coalesce(r.cost_usd, 0)) AS total,
+    sum(CASE WHEN n.n > 6 THEN coalesce(r.cost_usd, 0) ELSE 0 END) AS tail
+    FROM runs r JOIN n ON n.plan = r.plan WHERE julianday(r.at) >= julianday(@at, '-14 day') GROUP BY 1`)
+    .all({ at: now.toISOString() }) as (Share & { week: number })[]
+  const none = { total: 0, tail: 0 }
+  return { week: rows.find((r) => r.week === 1) ?? none, last: rows.find((r) => r.week === 0) ?? none }
+}
+
 interface Run {
   plan: number
   step: number

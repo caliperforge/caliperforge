@@ -23,7 +23,7 @@ import { tally } from '../store/record.ts'
 import { backfillTickets } from '../store/tickets.ts'
 import { backfill } from '../store/transcript.ts'
 import { actors, actorSection, byType, type ByType, caught, caughtSection, costs, costSection, crashes, day, fileWaits, halted, hands, healthSection, heavySection, heldBy, laneLine,
-  misses, missSection, open as openPlans, rulings, section, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
+  misses, missSection, open as openPlans, rulings, section, tail, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
 import { check, fill } from './digests.ts'
 import { directorSection, fixerLine, handUpLine } from './director.ts'
 import { decisionSection, driftSection } from './drift.ts'
@@ -38,6 +38,7 @@ import { outsideSection } from './outside.ts'
 import { refusalDays, refusalSection } from './refusals.ts'
 import { close } from './session.ts'
 import { staffingSection, unstaffed } from './staffing.ts'
+import { tailLine } from './tail.ts'
 import { benchSection } from './underpowered.ts'
 import { liveness, livenessLine, stalledLanes } from './watch.ts'
 
@@ -239,6 +240,7 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     const d = day(handle)
     out(`last 24 h\n  ${String(d.runs)} run(s)\t${String(d.tokens)} tokens\t${d.seconds.toFixed(1)}s\n`)
     out(costSection(costs(handle), unpriced(handle)))
+    out(tailLine(tail(handle, new Date())))
     out(refusalSection(refusalDays(handle, new Date())))
     const now = new Date()
     out(handUpLine(handUps(handle, now)))

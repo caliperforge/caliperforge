@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -63,9 +63,11 @@ test.each([
 ])('%s is held for the CEO and npm is not run', (row) => {
   const db = seeded()
   const root = briefed(`## Pinned\n\n- \`a@1.0.0\`\n${row}\n\n`)
+  rmSync(join(srcDir(root, 7), 'package.json'))
   const { asked, run } = npm()
   expect(added(db, root, 7, run)).toEqual({ outcome: 'needs_ceo', spans: [row], note: `pinned: ${row}: not - \`<name>@<x.y.z>\`` })
   expect(asked).toEqual([])
+  expect(existsSync(join(srcDir(root, 7), 'package.json'))).toBe(false)
   expect(rows(db)).toMatchObject([{ actor: 'machine', outcome: 'needs_ceo' }])
 })
 
@@ -88,20 +90,26 @@ test('a package already at its pinned version is not reinstalled', () => {
 
 test('a brief with no Pinned section runs nothing', () => {
   const db = seeded()
-  const { asked, run } = npm()
-  expect(added(db, briefed(''), 7, run)).toBeNull()
-  expect(asked).toEqual([])
-  expect(rows(db)).toEqual([])
-})
-
-test('a checkout with no root package.json runs nothing', () => {
-  const db = seeded()
-  const root = briefed(PINS)
+  const root = briefed('')
   rmSync(join(srcDir(root, 7), 'package.json'))
   const { asked, run } = npm()
   expect(added(db, root, 7, run)).toBeNull()
   expect(asked).toEqual([])
   expect(rows(db)).toEqual([])
+  expect(existsSync(join(srcDir(root, 7), 'package.json'))).toBe(false)
+})
+
+test('a checkout with no root package.json gets one, then pins', () => {
+  const db = seeded()
+  const root = briefed(PINS)
+  const file = join(srcDir(root, 7), 'package.json')
+  rmSync(file)
+  const { asked, run } = npm()
+  const seen: string[] = []
+  expect(added(db, root, 7, (args, cwd) => (seen.push(readFileSync(file, 'utf8')), run(args, cwd)))).toBeNull()
+  expect(seen).toEqual(['{}\n'])
+  expect(asked).toEqual([[['install', '--save-exact', 'a@1.0.0', '@s/b@2.1.3'], srcDir(root, 7)]])
+  expect(rows(db)).toMatchObject([{ outcome: 'pass', message: 'npm install --save-exact a@1.0.0 @s/b@2.1.3' }])
 })
 
 test('an outside plan fences in the package files once pins pass', () => {

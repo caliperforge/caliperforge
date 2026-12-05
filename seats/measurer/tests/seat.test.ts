@@ -25,14 +25,21 @@ test('the gate admits modal and only unsigned aws s3 reads', () => {
   const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'), true)
   const call = (tool_name: string, tool_input: object) => gate(p, { hook_event_name: 'PreToolUse', tool_name, tool_input } as never)
   const ran = (command: string) => call('Bash', { command })
+  const board = 'gh workflow run board.yml --repo caliperforge/fuzz-rig --ref main'
   for (const command of ['modal run scrolllab/modal_app.py --train a=b', 'aws s3 ls s3://vesuvius-challenge-open-data/ --no-sign-request',
     'aws s3 cp s3://b/k .cf/measure/k --no-sign-request', 'gh workflow run scale.yml --repo caliperforge/caliperforge --ref main',
-    'gh api repos/caliperforge/caliperforge/actions/runs/1/jobs']) expect(ran(command)).toEqual({ continue: true })
+    'gh api repos/caliperforge/caliperforge/actions/runs/1/jobs', 'gh api repos/caliperforge/fuzz-rig/contents/scores/board.md',
+    'gh api \'repos/caliperforge/fuzz-rig/contents/scores/board.md?ref=main\' -H \'Accept: application/vnd.github.raw\'',
+    ...['ours', 'ours-blind', 'solana-fuzz', 'stub'].map((g) => `${board} -f generator=${g}`)]) expect(ran(command)).toEqual({ continue: true })
   expect(call('WebFetch', { url: 'https://modal.com/pricing', prompt: 'prices' })).toEqual({ continue: true })
   for (const command of ['aws s3 ls s3://b/', 'aws iam list-users', 'aws s3 rm s3://b/k --no-sign-request',
     'aws s3 ls s3://b/ --no-sign-request && aws s3 rm s3://b/k', 'aws s3 ls s3://b/ --no-sign-request-x',
     'gh workflow run scale.yml --repo acme/x --ref main', 'gh workflow run scale.yml --repo caliperforge/caliperforge --ref dev',
-    'gh api -X POST repos/o/r/issues', 'gh run rerun 1']) {
+    'gh api -X POST repos/o/r/issues', 'gh run rerun 1', `${board} -f generator=other`,
+    'gh workflow run scale.yml --repo caliperforge/fuzz-rig --ref main -f generator=ours',
+    'gh workflow run board.yml --repo caliperforge/caliperforge --ref main -f generator=ours',
+    'gh workflow run board.yml --repo caliperforge/fuzz-rig --ref dev -f generator=ours', `${board} -f generator=ours -f x=y`,
+    `${board} -F generator=ours`, `${board} -f generator=ours && gh pr comment 1`, `${board} -f generator=ours-blindx`]) {
     expect(ran(command)).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('ruling:seat.tools') as string } })
   }
 })
@@ -91,7 +98,9 @@ test('D3: the prompt answers needs_build for network or writes', () => {
   const dispatch = prompt.slice(prompt.indexOf('## Dispatch'), prompt.indexOf('## Long job'))
   for (const part of ['`gh workflow run <workflow> --repo caliperforge/<repo> --ref main`', 'GET only',
     '`gh api \'repos/caliperforge/<repo>/actions/runs?event=workflow_dispatch&branch=main\'`', '`gh api repos/caliperforge/<repo>/actions/runs/<id>/jobs`',
-    '`gh api repos/caliperforge/<repo>/actions/jobs/<id>/logs`', '`status` is `completed`', 'Neither command is a build']) expect(dispatch).toContain(part)
+    '`gh api repos/caliperforge/<repo>/actions/jobs/<id>/logs`', '`status` is `completed`', 'Neither command is a build',
+    '`gh workflow run board.yml --repo caliperforge/fuzz-rig --ref main -f generator=<ours|ours-blind|solana-fuzz|stub>`',
+    '`gh api \'repos/caliperforge/<repo>/contents/<path>?ref=main\' -H \'Accept: application/vnd.github.raw\'`']) expect(dispatch).toContain(part)
   for (const part of ['modal', 'aws', 'WebFetch', 'page']) expect(needs).not.toContain(part)
 })
 

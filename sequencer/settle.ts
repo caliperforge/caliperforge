@@ -36,6 +36,7 @@ import { branchOf, checkout, cloned, diffOf, internalBranch, maybe, put, ruled, 
 import { assembling, assembly, forkOf, homeOf, onto, upstreamOf } from './home.ts'
 import { empty, rebranched, rehomed } from './rehomed.ts'
 import { seatless } from './seatless.ts'
+import { stranded } from './unassembled.ts'
 import { BUILDS, capped, fingerprintOf, looped, refusalText, restated, stopped, streak, STREAK } from './refusal.ts'
 import { NETWORK } from './checks.ts'
 import { firstLine } from './unpolled.ts'
@@ -146,6 +147,8 @@ function workspace(db: Db, root: string, plan: PlanRow): { language: string | nu
     const from = tree.from ?? 'main'
     if (recut !== null) logged(db, { plan: plan.id, kind: 'base_recut', actor: 'workspace', outcome: 'pass', message: `cut again from ${from}: the clone was cut from ${recut}`, pointer: from, run: null })
     if (recut !== null && plan.step > BUILD) return { language: null, failed: { outcome: 'pass', spans: ['base:recut'], note: `cut again from ${from}; back to the build to re-apply its diff`, rewind: BUILD } }
+    const gone = stranded(db, root, plan)
+    if (gone !== null) return { language: null, failed: gone }
   } catch (error) {
     const note = error instanceof Error ? error.message : String(error)
     logged(db, { plan: plan.id, kind: 'swallowed', actor: 'workspace', outcome: 'pass', message: firstLine(error), pointer: tree.repo, run: null })

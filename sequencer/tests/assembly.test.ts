@@ -338,6 +338,25 @@ test('a parent lagging the fork\'s asm takes it at step 3', async () => {
   expect(verdict(a, 'completion-audit')).toBe('pass')
 })
 
+test('a part whose asm lacks a landed sibling stops before a step', async () => {
+  const a = assembling()
+  part(a.w, 3, 1, 'blocked_on_ceo')
+  const old = git(a.fork, ['rev-parse', 'asm/1'])
+  const wire = pushing([], a)
+  await laps(a, 3, wire)
+  built(a.w.root, ID, 'export const landed = true')
+  await laps(a, 5, wire)
+  expect(newest(a.w.db, ID)?.state).toBe('pushed')
+  git(a.fork, ['branch', '-f', 'asm/1', old])
+  requeue(a.w.db, 3, 0)
+  const fired: Fired[] = []
+  for (let at = 0; at < 3 && !fired.some((f) => f.plan === 3 && f.step === 1); at += 1)
+    fired.push(...await tick(a.w.db, a.w.root, stub(CARRIED), undefined, undefined, pushing([], a, 3)))
+  expect(fired).toContainEqual(expect.objectContaining({ plan: 3, step: 1, outcome: 'needs_ceo', spans: ['base:unassembled', 'plan 2'] }))
+  expect(newest(a.w.db, ID)?.state).toBe('approved')
+  expect(plan(a.w.db, ID)).toMatchObject({ step: 3, retries: 0 })
+})
+
 test('D3 a rewound parent touching a path no part lists is refused', async () => {
   const { a, fired } = await rewound(false)
   expect(verdict(a, 'authority')).toBe('refuse')

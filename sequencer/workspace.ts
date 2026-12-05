@@ -307,7 +307,7 @@ function standOn(dir: string, branch: string, base: string): void {
 
 /** The commit the ask's `Base:` line names by sha; git throws on one no remote holds. */
 function pinned(root: string, plan: number, dir: string): string | null {
-  const sha = /^(?:Base:|\*\*Base:\*\*) ([0-9a-f]{7,40})\b/m.exec(maybe(root, plan, 'ask.md') ?? '')?.[1]
+  const sha = /^(?:Base:|\*\*Base:\*\*) (?:[\w./-]+ at )?([0-9a-f]{7,40})\b/m.exec(maybe(root, plan, 'ask.md') ?? '')?.[1]
   if (sha === undefined) return null
   if (!holds(dir, sha)) git(dir, ['fetch', '--no-tags', '--all'])
   return git(dir, ['rev-parse', '--verify', `${sha}^{commit}`]).trim()

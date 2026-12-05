@@ -15,7 +15,7 @@ import { record, type SignalRow } from '../../store/signals.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { approve as approvePublish } from '../card.ts'
 import { tick } from '../index.ts'
-import { kernelPlan } from '../home.ts'
+import { kernelPlan, onto } from '../home.ts'
 import type { Fired } from '../kind.ts'
 import type { Wire } from '../push.ts'
 import { readyGate, repoOf } from '../ready.ts'
@@ -127,12 +127,33 @@ test('a Base: sha in the ask is the cut, on the asm branch', () => {
   expect(git(out.dir, ['rev-parse', 'HEAD'])).toBe(sha)
   expect(existsSync(join(out.dir, 'src/one.ts'))).toBe(true)
   expect(git(out.dir, ['config', 'cf.base'])).toBe('asm/1')
+  expect(onto(a.w.db, a.w.root, plan(a.w.db, 3))).toBe('asm/1')
+  put(a.w.root, 3, 'ask.md', `# part of a part\n\nBase: ${sha}\n`)
+  expect(onto(a.w.db, a.w.root, plan(a.w.db, 3))).toBe('asm/1')
+})
+
+test('a Base: branch at sha in a part\'s ask is its cut and branch', () => {
+  const a = assembling()
+  const sha = pinning(a, (s) => `widget-12-a1 at ${s}`)
+  const from = onto(a.w.db, a.w.root, plan(a.w.db, 3))
+  expect(from).toBe('widget-12-a1')
+  const out = checkout(a.w.root, 3, 'acme/widget', 'p3-x', from)
+  expect(git(out.dir, ['rev-parse', 'HEAD'])).toBe(sha)
+  expect(get(a.w.root, 3, 'base.sha').trim()).toBe(sha)
+  expect(git(out.dir, ['config', 'cf.base'])).toBe('widget-12-a1')
 })
 
 test('a Base: sha no remote holds fails the checkout', () => {
   const a = assembling()
   pinning(a, () => 'deadbeef1')
   expect(() => checkout(a.w.root, 3, 'acme/widget', 'p3-x', 'asm/1')).toThrow()
+  expect(maybe(a.w.root, 3, 'base.sha')).toBeNull()
+})
+
+test('a Base: branch at a sha no remote holds fails the checkout', () => {
+  const a = assembling()
+  pinning(a, () => 'widget-12-a1 at deadbeef1')
+  expect(() => checkout(a.w.root, 3, 'acme/widget', 'p3-x', onto(a.w.db, a.w.root, plan(a.w.db, 3)))).toThrow()
   expect(maybe(a.w.root, 3, 'base.sha')).toBeNull()
 })
 

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Read } from '../../cli/gh.ts'
 import { readOutside } from '../../providers/claude-agent-sdk/index.ts'
 import type { Packet, Provider } from '../../providers/kind.ts'
+import { CAP_MAX } from '../../runner/packet.ts'
 import { posts } from '../../store/desk.ts'
 import { eventsOf, kindsOf, runAt, runRows } from '../../store/events.ts'
 import { addRule } from '../../store/index.ts'
@@ -13,7 +14,7 @@ import { returnToLane } from '../../store/holds.ts'
 import { reader } from '../../store/metrics.ts'
 import { dropPlan, end, held, planById, planRows, putPlan } from '../../store/plans.ts'
 import { fingerprint, refusalsOf, refused, WHY } from '../../store/refusals.ts'
-import { check, gather, question, record, sourced } from '../../templates/research.ts'
+import { answered, check, gather, question, record, sourced } from '../../templates/research.ts'
 import { rigged } from '../../templates/rig.ts'
 import { hold } from '../hold.ts'
 import { tick } from '../index.ts'
@@ -517,6 +518,7 @@ test('review D1/D2: the review packet names the closing sections', async () => {
   expect(review).not.toContain('# Output ')
   expect(packet?.reads).toBeUndefined()
   expect(packet?.tools).toEqual(['Read'])
+  expect(packet?.steps).toBe(CAP_MAX)
 })
 
 test('review: Output is the one read path, never written', async () => {
@@ -531,6 +533,14 @@ test('review: Output is the one read path, never written', async () => {
   expect(packet?.tools).toEqual(expect.arrayContaining(['Glob', 'Grep']))
   expect(packet?.prompt).toContain(`# Output\n\n${out}`)
   expect(packet?.refuse(join(out, 'a.md'))).not.toBeNull()
+  expect(packet?.steps).toBe(CAP_MAX)
+})
+
+test('a review stopped at max_turns refuses with that span', async () => {
+  const { w } = reviewed()
+  const provider = seats(FOUND)
+  const stopped: Provider = { ...provider, fire: async (packet) => ({ ...await provider.fire(packet), ended: 'stopped', exit: 1, stop_reason: 'max_turns' }) }
+  expect(await answered(w.db, w.root, plan(w.db, 1), mapOf('research').at(3), stopped)).toMatchObject({ outcome: 'refuse', spans: ['max_turns'] })
 })
 
 test("review: reads the plan's own measure folder", async () => {
@@ -985,6 +995,60 @@ test('fuzz-rig: a failed re-clone still puts the job folders back', () => {
   expect(rigged(w.root, clone, 1)).toMatch(/^git clone exited 128: /)
   expect(readFileSync(join(clone, 'job5/job.log'), 'utf8')).toBe('score 41\n')
   expect(existsSync(`${clone}.jobs`)).toBe(false)
+})
+
+test("fuzz-rig: a walled job's clone is kept as it is", () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  const sha = fuzzRig(w)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  const out = join(clone, 'job5')
+  mkdirSync(join(out, 'runs'), { recursive: true })
+  mkdirSync(join(clone, '.cf/measure'), { recursive: true })
+  writeFileSync(join(clone, '.cf/measure/job5.sh'), 'npm run cold\n')
+  put(w.root, 1, 'job.json', JSON.stringify({ out }))
+  writeFileSync(join(out, 'job.log'), 'walled\n')
+  writeFileSync(join(out, 'runs/x.cli.log'), 'run 1\n')
+  const remote = join(w.root, 'remotes/caliperforge/fuzz-rig')
+  writeFileSync(join(remote, 'newer.txt'), '')
+  git(remote, ['add', '.'])
+  committed(remote)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  expect(headSha(clone)).toBe(sha)
+  expect(readFileSync(join(out, 'job.log'), 'utf8')).toBe('walled\n')
+  expect(readFileSync(join(out, 'runs/x.cli.log'), 'utf8')).toBe('run 1\n')
+  expect(readFileSync(join(clone, '.cf/measure/job5.sh'), 'utf8')).toBe('npm run cold\n')
+})
+
+test('fuzz-rig: a re-clone puts back job folders left in .jobs', () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  fuzzRig(w)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  mkdirSync(join(clone, 'job5'))
+  writeFileSync(join(clone, 'job5/job.log'), 'score 5\n')
+  mkdirSync(join(clone, 'job6'))
+  put(w.root, 1, 'job.json', JSON.stringify({ out: join(clone, 'job6') }))
+  mkdirSync(`${clone}.jobs/job3`, { recursive: true })
+  writeFileSync(`${clone}.jobs/job3/job.log`, 'score 3\n')
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  expect(readFileSync(join(clone, 'job3/job.log'), 'utf8')).toBe('score 3\n')
+  expect(readFileSync(join(clone, 'job5/job.log'), 'utf8')).toBe('score 5\n')
+  expect(existsSync(`${clone}.jobs`)).toBe(false)
+})
+
+test('fuzz-rig: a job folder in both clone and .jobs throws', () => {
+  const clone = join(home(), 'cf_work/measure/1')
+  const w = researching(RIGGED)
+  fuzzRig(w)
+  expect(rigged(w.root, clone, 1)).toBeNull()
+  mkdirSync(join(clone, 'job5'))
+  writeFileSync(join(clone, 'job5/job.log'), 'new\n')
+  mkdirSync(`${clone}.jobs/job5`, { recursive: true })
+  writeFileSync(`${clone}.jobs/job5/job.log`, 'old\n')
+  expect(() => rigged(w.root, clone, 1)).toThrow()
+  expect(readFileSync(join(clone, 'job5/job.log'), 'utf8')).toBe('new\n')
+  expect(readFileSync(`${clone}.jobs/job5/job.log`, 'utf8')).toBe('old\n')
 })
 
 const PWD = '**Run:** pwd -P\n'

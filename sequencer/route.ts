@@ -18,7 +18,7 @@ export function languageFor(db: Db, plan: PlanRow, src: string, bySeat = true): 
     if (kernelPlan(plan)) return paths.some((p) => languageOfSpan(p) === 'typescript') ? null : majority(paths)
     const home = homeOf(plan)
     const own = home in BY_REPO ? majority(paths, home) ?? BY_REPO[home]?.[1] ?? null : null
-    return own ?? languageOf(src) ??(bySeat ? languageOfSeat(plan.seat) : null) ?? majority(paths)
+    return own ?? languageOf(src) ?? (bySeat ? languageOfSeat(plan.seat) : null) ?? majority(paths)
   }
   if (paths.length === 0) return languageOf(src)
   if (paths.every((p) => p.startsWith('kotlin/'))) return 'kotlin'

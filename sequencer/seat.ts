@@ -138,8 +138,7 @@ export async function fireBrief(db: Db, root: string, plan: PlanRow, step: Step,
   if (ticket !== null && ruled(root, plan.id) === null && shape(unran(ticket), ask, src, !internal(plan)) === null) return stands()
   const { fired, cut } = await written(db, root, plan, step, provider, ask, src)
   drop(root, plan.id, 'brief.refused.md')
-  if (fired.ended !== 'completed') return exited(step, fired)
-  const stop = instead(step.runs, fired.text)
+  const stop = fired.ended === 'completed' ? instead(step.runs, fired.text) : exited(step, fired)
   if (stop !== null) return stop
   const text = mended(retitled(fired.text, ask, !internal(plan)), ask, src)
   const brief = answered(root, plan, step, text, src)

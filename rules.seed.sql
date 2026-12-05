@@ -39,7 +39,7 @@ VALUES
   ('rules/registry/117-stale_cover.yaml', 'card', 'rules/registry/117-stale_cover.yaml', '428182e70a8abbc4c07172b6c74db8261768765c1db02468a1c72362a07d769c', '2026-11-30'),
   ('rules/registry/118-files_row_prose.yaml', 'card', 'rules/registry/118-files_row_prose.yaml', 'e28257764035f86963c55535e8abd0dff9cd57fa75df936bbc5bdb370435e61d', '2026-11-30'),
   ('rules/registry/118-rulings_private.yaml', 'card', 'rules/registry/118-rulings_private.yaml', '01a9686cbd79b10c3204975a3b5c05cbaedf5eba38e058d44d695d129348c89c', '2026-11-30'),
-  ('rules/registry/119-solana_board.yaml', 'card', 'rules/registry/119-solana_board.yaml', '8a72445f082ba80e3d5a8cb447e30789294a195b60120943d13d7aaef26c2785', '2026-11-30'),
+  ('rules/registry/119-solana_board.yaml', 'card', 'rules/registry/119-solana_board.yaml', 'f02e17aee6cfaf3c1829eb745e30a4a932a50d936e292a92761e6fccf7f372c0', '2026-11-30'),
   ('rules/registry/12-text_review.yaml', 'card', 'rules/registry/12-text_review.yaml', '8a3b3fc3d609a0e6deca3e6411e5f2242aa28dc7b560f1e2ea5c06b2c834342e', '2026-10-04'),
   ('rules/registry/12-writer_catchup.yaml', 'card', 'rules/registry/12-writer_catchup.yaml', '0874da2c14e5efbe2e938ab57552695b724b46618e7e452c4f2ba637f3217929', '2026-10-11'),
   ('rules/registry/12-writer_log.yaml', 'card', 'rules/registry/12-writer_log.yaml', '3995e86189488b802406786ef138d26447810c793bc979c656c6020f0407291e', '2026-10-04'),

@@ -27,7 +27,7 @@ const generator = (g: string): string[] => [
     ? '**Done when:** one board report covers every built target, or as far as the cap reached.'
     : `**Done when:** every target in \`built.txt\` has its 3 \`${g}\` repeats, or as far as the cap reached.`,
   MEASURE,
-  `1. \`node src/cli.ts solana-score --generator ${g} --targets <built.txt list> --budget 50000000 --repeats 3\`, the targets read from \`built.txt\` in the output folder. Skip any (target, repeat) row for \`${g}\` already in the folder.`,
+  `1. For each target in \`built.txt\` in the output folder, one target at a time in its order: \`node src/cli.ts solana-score --generator ${g} --targets <target> --budget 50000000 --repeats 3\`. Skip any (target, repeat) row for \`${g}\` already in the folder, and any target in \`dropped.tsv\`.`,
   ...g === 'solana-fuzz'
     ? ['2. One board report: per target and generator, catch / false_alarm / miss / broken / budget counts out of 3, tokens and cost, plus the dropped targets with their reasons from `dropped.tsv`.']
     : [],
@@ -35,13 +35,13 @@ const generator = (g: string): string[] => [
   'The board stops at a $1,000 cost cap and reports what it covered; `ours` and `ours-blind` run first, so hitting the cap only cuts `solana-fuzz`.',
 ]
 
-const ask = (title: string, stage: typeof STAGES[number], day: string): string =>
-  [`# ${title}`, '', ...stage === 'install' ? INSTALL : generator(stage), '', `**Output:** ~/cf_work/board/${day}`, ''].join('\n')
+const ask = (title: string, stage: typeof STAGES[number]): string =>
+  [`# ${title}`, '', ...stage === 'install' ? INSTALL : generator(stage), '', '**Output:** ~/cf_work/board/solana', ''].join('\n')
 
-/** Four Solana v1 board research plans per local Sunday from 22:00 while `board.weekly` is on and no earlier board plan is open. */
+/** Four Solana v1 board research plans per local night from 22:00 while `board.weekly` is on and no earlier board plan is open. */
 export function board(db: Db, root: string, now: Date): void {
   const local = new Date(now.getTime() + zone(db) * 60000)
-  if (local.getUTCDay() !== 0 || hhmm(db, now) < '22:00' || setting(db, 'board.weekly') !== '1') return
+  if (hhmm(db, now) < '22:00' || setting(db, 'board.weekly') !== '1') return
   const day = local.toISOString().slice(0, 10)
   if (plansOf(db, 'research').some((p) => p.title?.startsWith(`solana board ${day} `) === true
     || (p.title?.startsWith('solana board ') === true && p.state !== 'done' && p.state !== 'refused'))) return
@@ -54,7 +54,7 @@ export function board(db: Db, root: string, now: Date): void {
     const plan = addPlan(db, { pipe_id: pipe.id, target_id: null, template: 'research', state: 'queued', queued_at: now.toISOString(),
       lane: null, seat: LANE.research.seat, origin: null, step: 0 })
     briefed(db, plan, { title, what: null, why: null, ends: null })
-    put(root, plan, 'ask.md', ask(title, stage, day))
+    put(root, plan, 'ask.md', ask(title, stage))
     if (prev !== null) hold(db, root, plan, `waits on plan ${String(prev)}`, now, prev)
     logged(db, { plan, kind: 'filed', actor: 'board clock', outcome: 'pass', message: day, pointer: null, run: null })
     prev = plan

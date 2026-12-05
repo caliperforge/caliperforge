@@ -35,19 +35,24 @@ function research(w: World, title: string): number {
 
 const STAGES = ['install', 'ours', 'ours-blind', 'solana-fuzz']
 
-const BOARD = STAGES.map((s) => `solana board 2026-12-06 ${s}`)
+const night = (day: string): string[] => STAGES.map((s) => `solana board ${day} ${s}`)
+
+const SATURDAY = new Date('2026-12-06T04:00:00Z')
+
+const BOARD = night('2026-12-06')
 
 function chain(w: World): unknown[] {
   return planRows(w.db).map((r) => [r.title, r.state, r.waits_on])
 }
 
-test('Sunday 22:00 files four research plans, each on the last', () => {
+test('22:00 on any night files four plans, each on the last', () => {
   const w = clocked()
-  board(w.db, w.root, SUNDAY)
+  board(w.db, w.root, SATURDAY)
   const plans = allPlans(w.db)
-  expect(titles(w.db, 'research')).toEqual(BOARD)
+  const filed = night('2026-12-05')
+  expect(titles(w.db, 'research')).toEqual(filed)
   const [a, b, c] = plans.map((p) => p.id)
-  expect(chain(w)).toEqual([[BOARD[0], 'queued', null], [BOARD[1], 'blocked_on_ceo', a], [BOARD[2], 'blocked_on_ceo', b], [BOARD[3], 'blocked_on_ceo', c]])
+  expect(chain(w)).toEqual([[filed[0], 'queued', null], [filed[1], 'blocked_on_ceo', a], [filed[2], 'blocked_on_ceo', b], [filed[3], 'blocked_on_ceo', c]])
   for (const p of plans) {
     expect(p).toMatchObject({ template: 'research', lane: null, origin: null, seat: LANE.research.seat, pipe_id: pipeNamed(w.db, 'research')?.id })
     expect(kindsOf(w.db, p.id)).toEqual([{ kind: 'filed', outcome: 'pass' }])
@@ -62,6 +67,15 @@ test('a second call the same night files nothing, even after done', () => {
   for (const p of allPlans(w.db)) end(w.db, p.id, 'done')
   board(w.db, w.root, new Date('2026-12-07T05:45:00Z'))
   expect(allPlans(w.db)).toHaveLength(4)
+})
+
+test('the next night files its own chain once the last is done', () => {
+  const w = clocked()
+  board(w.db, w.root, SATURDAY)
+  for (const p of allPlans(w.db)) end(w.db, p.id, 'done')
+  board(w.db, w.root, SUNDAY)
+  board(w.db, w.root, new Date('2026-12-07T05:30:00Z'))
+  expect(titles(w.db, 'research')).toEqual([...night('2026-12-05'), ...BOARD])
 })
 
 test('an open or halted earlier board holds the Sunday board', () => {
@@ -86,8 +100,8 @@ test('a research plan that is not a board does not hold it', () => {
   expect(titles(w.db, 'research')).toEqual(['pyth lazer latency', ...BOARD])
 })
 
-test('Saturday, before 22:00 or switched off files nothing', () => {
-  const cases: [string, string][] = [['1', '2026-12-06T04:00:00Z'], ['1', '2026-12-07T03:59:00Z'], ['0', '2026-12-07T04:00:00Z']]
+test('before 22:00 or switched off files nothing', () => {
+  const cases: [string, string][] = [['1', '2026-12-07T03:59:00Z'], ['0', '2026-12-07T04:00:00Z']]
   for (const [on, at] of cases) {
     const w = clocked(on)
     board(w.db, w.root, new Date(at))
@@ -103,12 +117,15 @@ test('each stage asks a fuzz-rig measure with its own steps', () => {
   for (const part of ['solana-install', 'vault-fixture', 'built.txt', 'dropped.tsv']) expect(install.ask).toContain(part)
   generators.forEach(({ ask }, i) => {
     const g = STAGES[i + 1] ?? ''
-    for (const part of ['built.txt', `--generator ${g} `, '--budget 50000000', '--repeats 3', '$1,000', `Skip any (target, repeat) row for \`${g}\` already in the folder`]) {
+    for (const part of ['built.txt', `--generator ${g} `, '--targets <target> ', 'one target at a time', '--budget 50000000', '--repeats 3', '$1,000',
+      `Skip any (target, repeat) row for \`${g}\` already in the folder`, 'any target in `dropped.tsv`']) {
       expect(ask).toContain(part)
     }
   })
   for (const { plan, ask } of [install, ...generators]) {
     expect(ask.includes('board report')).toBe(ask.startsWith(`# ${BOARD[3] ?? ''}\n`))
+    expect(ask).toContain('\n**Output:** ~/cf_work/board/solana\n')
+    expect(ask).not.toMatch(/cf_work\/board\/\d/)
     expect(ask).toContain('caliperforge/fuzz-rig')
     expect(ask).toContain('\n**Measure:**')
     expect(rig(ask, plan)).toContain('cf_work/measure')

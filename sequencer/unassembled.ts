@@ -1,4 +1,5 @@
 import { newest, unland } from '../store/deliverables.ts'
+import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { partsOf } from '../store/parts.ts'
 import { rewind, type PlanRow } from '../store/plans.ts'
@@ -15,7 +16,8 @@ export function unassembled(db: Db, root: string, plan: PlanRow): Outcome | null
   const branch = assembling(db, plan)
   if (branch === null) return null
   const src = srcDir(root, plan.id)
-  tried(src, ['fetch', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`])
+  const fetched = tried(src, ['fetch', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`]) !== null
+  if (!fetched) logged(db, { plan: plan.id, kind: 'unassembled', actor: 'pre_review', outcome: 'pass', message: `fetching ${branch} from our fork failed: judging the checkout's own origin/${branch}`, pointer: null, run: null })
   tried(src, ['merge', '--ff-only', `origin/${branch}`])
   const lost = partsOf(db, plan.id).flatMap((p) => p.plan !== null && newest(db, p.plan)?.state === 'pushed'
     && tried(src, ['merge-base', '--is-ancestor', landedSha(db, p.plan), `origin/${branch}`]) === null ? [p.plan] : [])
@@ -26,5 +28,5 @@ export function unassembled(db: Db, root: string, plan: PlanRow): Outcome | null
   }
   const ids = lost.map(String)
   return { outcome: 'needs_ceo', spans: ['base:unassembled', ...ids.map((id) => `plan ${id}`)],
-    note: `${branch} lacks the landed commit of plan ${ids.join(', ')}; each goes back to step 3 and lands on ${branch}` }
+    note: `${branch} lacks the landed commit of plan ${ids.join(', ')}; each goes back to step 3 and lands on ${branch}${fetched ? '' : `; the fetch failed, so this is the checkout's own origin/${branch}`}` }
 }

@@ -85,12 +85,15 @@ test('the gate denies a refused write and stops the FENCEDth', () => {
 const bash = (command: string, background?: boolean): HookInput =>
   ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: background === undefined ? { command } : { command, run_in_background: background }, tool_use_id: 't', session_id: 's', transcript_path: '', cwd })
 
-test('the builder holds checks on our tree and no shell on theirs', () => {
+test('the builder holds checks on our tree, submodules on theirs', () => {
   const manifest = seat(root, 'typescript_specialist').manifest
   const ours = packet(manifest, 'p', 't', 'i', cwd, TRANSCRIPT, true)
   const theirs = packet(manifest, 'p', 't', 'i', cwd, TRANSCRIPT)
   expect(ours.tools).toContain('Bash(npm run tight)')
-  expect(theirs.tools.some((t) => t.startsWith('Bash('))).toBe(false)
+  expect(theirs.tools.filter((t) => t.startsWith('Bash('))).toEqual(['Bash(git submodule add:*)'])
+  for (const command of ['npm run tight', 'npm run test -- x.test.ts', 'npm run lint -- --fix', 'npm run typecheck']) {
+    expect(gate(theirs, bash(command))).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: 'deny' } })
+  }
   expect(gate(ours, bash('npm run test -- store/refusals.test.ts'))).toEqual({ continue: true })
   expect(gate(ours, bash('npm run lint -- --fix'))).toEqual({ continue: true })
   for (const command of ['npm install left-pad', 'npm run tight && rm -rf .', 'grep -rn x src']) {

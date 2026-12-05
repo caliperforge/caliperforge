@@ -43,7 +43,10 @@ test('the prompt says the brief\'s files are handed', () => {
 })
 
 test('the prompt names the only commands the seat may run', () => {
-  expect(seat(root, 'typescript_specialist').prompt).toContain('Those npm scripts are the only commands you may run')
+  const prompt = seat(root, 'typescript_specialist').prompt.replace(/\s+/g, ' ')
+  for (const text of ['Those npm scripts are the only commands you may run', '`git submodule add <url> <path>`',
+    '`git submodule update --init <path>`', '`git -C <path> checkout <sha>`',
+    'only when the brief lists `.gitmodules` and `<path>`', 'the index already holds it as a gitlink']) expect(prompt).toContain(text)
 })
 
 test('the prompt says every command runs in the foreground', () => {
@@ -97,6 +100,24 @@ test('D4: the seat reads refs and history, runs no other look', () => {
       hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` },
     })
   }
+})
+
+test('the gate runs a listed submodule add, refuses others', () => {
+  const { manifest, prompt } = seat(root, 'typescript_specialist')
+  expect(manifest.tools).toContain('Bash(git submodule add:*)')
+  const transcript = join(root, 'x.transcript.jsonl')
+  const ran = (fence: string[], command: string) =>
+    gate(packet(manifest, prompt, '', '', root, transcript, false, fence), { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
+  const add = 'git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui'
+  expect(ran(['.gitmodules', 'site/sky-ui'], add)).toEqual({ continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } })
+  expect(ran(['site/sky-ui'], add)).toMatchObject({
+    continue: true,
+    hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: "ruling:seat.tools refuses git submodule add for site/sky-ui: .gitmodules is not on this job's files list (cf files <plan> add .gitmodules)" },
+  })
+  expect(ran(['.gitmodules', 'site/sky-ui'], 'git log -S CAP')).toMatchObject({
+    continue: true,
+    hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'ruling:seat.tools refuses the command "git log -S CAP"' },
+  })
 })
 
 test('D2: review mode reads What to check before the profile', () => {

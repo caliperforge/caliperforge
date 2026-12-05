@@ -55,6 +55,11 @@ export function signedHead(db: Db, plan: number, digest: string): number | null 
   return row?.id ?? null
 }
 
+export function ceoHead(db: Db, plan: number, digest: string): boolean {
+  return db.prepare(`SELECT 1 FROM approvals WHERE subject_kind = 'plan' AND subject_id = ? AND subject_digest = ?
+    AND decision = 'approved' AND who = 'ceo'`).get(plan, digest) !== undefined
+}
+
 /**
  * What `hooks/pre-push` asks of a sha landing on `main`: was this head signed off? The clause is the
  * step-7 trigger's, word for word — the `ceo` row, or the gates' row on a plan that names an

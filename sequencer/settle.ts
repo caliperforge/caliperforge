@@ -22,6 +22,7 @@ import { parted } from './split.ts'
 import { executed } from './command.ts'
 import { subject } from './daily.ts'
 import { refilled } from './refill.ts'
+import { headed } from './guard.ts'
 import { WIRE, type Wire } from './push.ts'
 import { greenSince } from './base.ts'
 import { fireBrief, fireLanded, fireSeat } from './seat.ts'
@@ -216,6 +217,8 @@ function fire(db: Db, root: string, plan: PlanRow, step: Step, provider: Provide
   if (step.fires === 'brief') {
     const says = plan.target_id !== null && wire?.intake !== undefined ? vetted(db, root, plan.id, plan.target_id, wire.intake) : null
     if (says !== null) return Promise.resolve({ outcome: 'needs_ceo', spans: ['their work'], note: says })
+    const head = internal(plan) ? headed(db, root, plan, wire ?? WIRE) : null
+    if (head !== null) return Promise.resolve(head)
     refilled(db, root, plan, wire)
     return model(db, plan, step, () => fireBrief(db, root, plan, step, provider))
   }

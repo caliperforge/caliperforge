@@ -16,6 +16,7 @@ import { refusalRows, WHY } from '../../store/refusals.ts'
 import { claimed, estimate, files, pointed, references, retitled, shape, SHARED, split, STANDING, TEMPLATE, unclear, writable, type Refused } from '../brief.ts'
 import { overlong, trimmed } from '../trim.ts'
 import { counted } from '../verbatim.ts'
+import { mended } from '../mend.ts'
 import { tick } from '../index.ts'
 import { unhold } from '../hold.ts'
 import { blocked } from '../steps.ts'
@@ -171,11 +172,13 @@ const twice = fixture('ruled-ask.md')
 /** The ruled ask with each ruling again under another D row: four 5-line blocks. */
 const ruled = `${twice}${twice.slice(twice.indexOf('\n## ')).replaceAll('applies to: D', 'applies to: D1')}`
 
+const blocks = ruled.split(/^(?=## )/m).slice(1).map((s) => s.split('\n').filter((l) => /^[a-z ]+: /.test(l)).join('\n'))
+
+/** The fixture with `kept` under `## Rulings`. */
+const under = (kept: string[]): string => brief.replace('\n## Settled facts', `\n## Rulings\n\n${kept.join('\n\n')}\n\n## Settled facts`)
+
 /** A brief of `own` lines of its own, carrying the four ruling blocks under `## Rulings`. */
-const ruling = (own: number): string => {
-  const blocks = ruled.split(/^(?=## )/m).slice(1).map((s) => s.split('\n').filter((l) => /^[a-z ]+: /.test(l)).join('\n'))
-  return padded(brief.replace('\n## Settled facts', `\n## Rulings\n\n${blocks.join('\n\n')}\n\n## Settled facts`), own - 56)
-}
+const ruling = (own: number): string => padded(under(blocks), own - 56)
 
 test('ruling lines copied from the ask are not counted', () => {
   expect(counted(ruling(90), ruled)).toBe(90)
@@ -681,6 +684,49 @@ test('D2: a wrong title with another fault is refused on that', async () => {
   const { w, fired } = await misnamed((b) => b.replace('- D2 a call with no name is refused\n', ''))
   expect(fired).toMatchObject({ step: 1, outcome: 'refuse', spans: ['## Cases'] })
   expect(maybe(w.root, ID, 'issue.md')).toBeNull()
+})
+
+const unstood = (b: string): string => b.replace('- no forced push', '- no forced pushes')
+
+test('a fault the refusal spells out is fixed in one brief run', async () => {
+  const { w, fired } = await misnamed((b) => unstood(b).replace('## Files\n\n- src/hello.ts\n', '## Files\n\n- src/hello.ts (new)\n'))
+  expect(fired).toMatchObject({ step: 1, outcome: 'pass' })
+  expect(briefOf(w)).toBe(plain(w))
+  expect(runRows(w.db).filter((r) => r.seat === 'brief_writer')).toHaveLength(1)
+  expect(refusalRows(w.db, ID)).toEqual([])
+  expect(plan(w.db, ID).step).toBe(2)
+})
+
+test('a fixed reply with another fault keeps the fixed text', async () => {
+  const cut = (b: string): string => b.replace('- D2 a call with no name is refused\n', '')
+  const { w, fired } = await misnamed((b) => unstood(cut(b)))
+  expect(fired).toMatchObject({ step: 1, outcome: 'refuse', spans: ['## Cases'] })
+  expect(maybe(w.root, ID, 'brief.refused.md')).toBe(cut(plain(w)))
+})
+
+test('a missing word-for-word block ends ## Approach', () => {
+  const fixed = mended(brief, verbatim, repo)
+  expect(fixed).toBe(brief.replace('\n## Settled facts', `\n${BLOCK}\n\n## Settled facts`))
+  expect(shape(fixed, verbatim, repo)).toBeNull()
+})
+
+test('a missing ruling block is copied under ## Rulings', () => {
+  expect(mended(brief, ruled, repo)).toBe(under(blocks))
+  expect(mended(under(blocks.slice(0, 1)), ruled, repo)).toBe(under(blocks))
+  expect(shape(mended(brief, ruled, repo), ruled, repo)).toBeNull()
+})
+
+test('a reply with nothing to fix comes back byte for byte', () => {
+  for (const [reply, from] of [[brief, ask], [carrying(BLOCK, 60), verbatim], [ruling(90), ruled], [`${brief.trimEnd()}\n\`\`\`\n`, ask],
+    [`${brief.trimEnd()}\n\n---\nsigned off by the brief writer\n`, ask], [SCOREBOARD, ruled], [asks('which?'), ruled], [claims(COVERED), ruled]] as const) {
+    expect(mended(reply, from, repo)).toBe(reply)
+  }
+})
+
+test('a (new) mark stays on an absent path and is never added', () => {
+  const absent = swap(brief, '## Files', ['- sequencer/nowhere.ts (new)'])
+  expect(mended(absent, ask, repo)).toBe(absent)
+  expect(shape(mended(fixture('absent-file.md'), ask, repo), ask, repo)).toMatchObject({ span: 'sequencer/nowhere.ts' })
 })
 
 test('D1: a length-only refusal refires as a bare trim', async () => {
@@ -1215,8 +1261,8 @@ test('only brief.ts reads ## Files, and the shape check uses it', () => {
     .map((f) => relative(repo, f))
     // A live checkout carries `.cf/work/*/src`, each a copy of this tree rather than a second reader in it.
     .filter((f) => !f.startsWith('.cf/') && !f.includes('/tests/') && readFileSync(join(repo, f), 'utf8').includes('## Files'))
-  // handout.ts and seat.ts name the section in the brief writer's packet text, split.ts writes it into an assembled parent's issue, and none parses it.
-  expect(readers.sort()).toEqual(['sequencer/brief.ts', 'sequencer/handout.ts', 'sequencer/seat.ts', 'sequencer/split.ts'])
+  // handout.ts and seat.ts name the section in the brief writer's packet text, split.ts writes it into an assembled parent's issue, mend.ts drops a `(new)` from a path files() lists there, and none parses it.
+  expect(readers.sort()).toEqual(['sequencer/brief.ts', 'sequencer/handout.ts', 'sequencer/mend.ts', 'sequencer/seat.ts', 'sequencer/split.ts'])
 
   const brief = fixture('absent-file.md')
   expect(files(brief).map((f) => f.path)).toEqual([shape(brief, ask, repo)?.span])

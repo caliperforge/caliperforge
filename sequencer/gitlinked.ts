@@ -2,7 +2,7 @@ import { files, type Refused } from './brief.ts'
 
 export const GITLINK = /\bgit submodule (?:add https:\/\/github\.com\/[\w-]+\/[\w.-]+|update --init) ([\w-][\w.-]*(?:\/[\w-][\w.-]*)*)/g
 
-const NAMED = /\bsubmodule at `?([\w-][\w.-]*(?:\/[\w-][\w.-]*)*)/gi
+const NAMED = /\bsubmodule at `?(?![\da-f]{7,40}(?![\w/-]))([\w-][\w.-]*(?:\/[\w-][\w.-]*)*)/gi
 
 /** The seat.tools gate runs `git submodule add` and its pin only for a path the fence holds beside `.gitmodules`. */
 export function gitlinked(brief: string, ask: string): Refused | null {

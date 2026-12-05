@@ -1,0 +1,7 @@
+- name: director_refile_family
+  switch: { key: director.apply, value: '1' }
+  table: events
+  column: at
+  where: "kind = 'covered' AND actor = 'ticketed' AND message GLOB '*: filed' AND (SELECT count(*) FROM events a JOIN plans t ON t.origin = a.pointer WHERE a.kind = 'covered' AND a.actor = 'ticketed' AND a.message GLOB '*: filed' AND a.id < events.id AND julianday(a.at) > julianday(events.at, '-1 day') AND t.state = 'done' AND a.plan IN (SELECT events.plan UNION SELECT parent FROM parts WHERE plan = events.plan UNION SELECT plan FROM parts WHERE parent IN (events.plan, (SELECT parent FROM parts WHERE plan = events.plan))) AND (SELECT f.span FROM refusals f WHERE f.plan = events.plan AND f.blip = 0 AND julianday(f.at) <= julianday(events.at) ORDER BY f.id DESC LIMIT 1) = (SELECT g.span FROM refusals g WHERE g.plan = a.plan AND g.blip = 0 AND julianday(g.at) <= julianday(a.at) ORDER BY g.id DESC LIMIT 1)) >= 2"
+  gap: 7d
+  expected: 0

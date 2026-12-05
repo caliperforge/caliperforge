@@ -18,11 +18,11 @@ export function kernelPlan(plan: PlanRow): boolean {
   return internal(plan) && plan.target_id === null && homeOf(plan) === SELF
 }
 
-/** The branch on our fork a part of an outside plan is cut from and lands on, or null for any other plan. */
-export function assembly(db: Db, plan: PlanRow): { branch: string; fork: string } | null {
-  const part = partOf(db, plan.id)
-  const target = targetRef(db, plan.target_id)
-  return part === undefined || target === null ? null : internal(planById(db, part.parent)) ? assembly(db, planById(db, part.parent)) : { branch: `asm/${String(part.parent)}`, fork: `${FORK}/${repoName(target.repo)}` }
+/** The branch on our fork a part of an outside plan is cut from and lands on, and that plan's repo, even for a part whose own row has no target; null for any other plan. */
+export function assembly(db: Db, plan: PlanRow): { branch: string; fork: string; repo: string } | null {
+  const part = partOf(db, plan.id), parent = part === undefined ? null : planById(db, part.parent)
+  const target = parent === null || internal(parent) ? null : targetRef(db, parent.target_id)
+  return parent === null ? null : internal(parent) ? assembly(db, parent) : target === null ? null : { branch: `asm/${String(parent.id)}`, fork: `${FORK}/${repoName(target.repo)}`, repo: target.repo }
 }
 
 /** The branch an internal plan is cut from and lands on: a part's nearest outside plan's `asm/<id>`, else the one its ask's `Base:` or `**Base:**` line names, else `main`. */

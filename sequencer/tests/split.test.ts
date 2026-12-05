@@ -646,7 +646,7 @@ test('D1: an approved outside split files our parts on asm/<plan>', async () => 
   addPart(out.db, { parent: a, n: 0, url, title: 't', body: 'b' })
   const grand = plan(out.db, queuePart(out.db, plan(out.db, a), 0, url, 'machine', 'typescript_specialist'))
   expect(assembly(out.db, grand)?.branch).toBe('asm/1')
-  expect(assembly(out.db, { ...grand, target_id: null })).toBeNull()
+  expect(assembly(out.db, { ...grand, target_id: null })?.branch).toBe('asm/1')
 })
 
 test('an outside split whose asm branch send throws files no part', () => {

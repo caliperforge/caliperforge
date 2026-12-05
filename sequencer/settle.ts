@@ -33,7 +33,7 @@ import { keyLock } from './keyring.ts'
 import { languageFor } from './route.ts'
 import { unbuilt } from './rails.ts'
 import { branchOf, checkout, cloned, diffOf, internalBranch, maybe, put, ruled, srcDir, titleOf } from './workspace.ts'
-import { assembling, forkOf, homeOf, onto, upstreamOf } from './home.ts'
+import { assembling, assembly, forkOf, homeOf, onto, upstreamOf } from './home.ts'
 import { empty, rebranched, rehomed } from './rehomed.ts'
 import { seatless } from './seatless.ts'
 import { BUILDS, capped, fingerprintOf, looped, refusalText, restated, stopped, streak, STREAK } from './refusal.ts'
@@ -165,7 +165,7 @@ function treeOf(db: Db, root: string, plan: PlanRow): { repo: string; branch: st
   if (internal(plan)) {
     const branch = internalBranch(plan.id, titleOf(root, plan.id) ?? `plan ${String(plan.id)}`)
     const fork = forkOf(root, plan)
-    const repo = targetOf(db, plan)?.repo ?? fork ?? homeOf(plan)
+    const repo = targetOf(db, plan)?.repo ?? assembly(db, plan)?.repo ?? fork ?? homeOf(plan)
     return { repo, branch, from: onto(db, root, plan), source: repo === fork ? upstreamOf(root, plan) ?? undefined : undefined }
   }
   const row = targetOf(db, plan)

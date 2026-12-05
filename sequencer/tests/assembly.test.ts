@@ -29,18 +29,18 @@ const git = (cwd: string, args: string[]): string => execFileSync('git', args, {
 
 interface Assembly { w: World; fork: string; upstream: string }
 
-function part(w: World, id: number, n: number, state: PlanRow['state'] = 'queued'): void {
+function part(w: World, id: number, n: number, state: PlanRow['state'] = 'queued', target: number | null = 1): void {
   const url = `https://github.com/${SELF}/issues/${String(899 + id)}`
-  putPlan(w.db, { id, pipe_id: 1, target_id: 1, template: 'pr_path', state, queued_at: '2026-09-18T00:00:00.000Z', step: 0, retries: 0,
+  putPlan(w.db, { id, pipe_id: 1, target_id: target, template: 'pr_path', state, queued_at: '2026-09-18T00:00:00.000Z', step: 0, retries: 0,
     lane: 'machine', seat: 'typescript_specialist', origin: url })
   addPart(w.db, { parent: 1, n, url, title: 'part', body: '', plan: id })
   put(w.root, id, 'ask.md', '# hello part\n\n- **D1** add `hello()` in `src/hello.ts`\n')
 }
 
-function assembling(ci = false): Assembly {
+function assembling(ci = false, target: number | null = 1): Assembly {
   const w = world()
   end(w.db, 1, 'done')
-  part(w, ID, 0)
+  part(w, ID, 0, 'queued', target)
   const fork = join(w.root, 'remotes', FORK, 'widget')
   git(fork, ['checkout', '-q', '-b', 'asm/1'])
   writeFileSync(join(fork, 'src/asm.ts'), 'export const asm = 1\n')
@@ -192,6 +192,48 @@ test('a pinned part\'s send leaving asm/1 unmoved is base:unmoved', async () => 
   expect(sent.filter((s) => s.startsWith('close'))).toEqual([])
   expect(deliverablesOf(a.w.db, ID).filter((d) => d.state === 'pushed')).toEqual([])
   expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(tip)
+})
+
+/** Part 2 with no target of its own, its ask naming `Base: widget-12-a1`, checked out from `from` and built. */
+function untargeted(a: Assembly, from: string): string {
+  const sha = branched(a)
+  put(a.w.root, ID, 'ask.md', `${get(a.w.root, ID, 'ask.md')}\nBase: widget-12-a1\n`)
+  checkout(a.w.root, ID, 'acme/widget', 'p2-x', from)
+  built(a.w.root, ID, 'export const landed = true')
+  return sha
+}
+
+test('an untargeted part lands on asm/1 despite a Base: line', () => {
+  const a = assembling(false, null)
+  const log: string[] = []
+  const sha = untargeted(a, 'asm/1')
+  expect(onto(a.w.db, a.w.root, plan(a.w.db, ID))).toBe('asm/1')
+
+  expect(land(a.w.db, a.w.root, plan(a.w.db, ID), 1, pushing(log, a))).toMatchObject({ outcome: 'pass' })
+  const head = git(srcDir(a.w.root, ID), ['rev-parse', 'HEAD'])
+  expect(log).toEqual(['send src main:refs/heads/asm/1', `close ${SELF}#901 ${head.slice(0, 7)}`])
+  expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(head)
+  expect(git(a.fork, ['rev-parse', 'widget-12-a1'])).toBe(sha)
+})
+
+test('a part cut from its ask\'s Base branch is refused base:branch', () => {
+  const a = assembling(false, null)
+  const log: string[] = []
+  const tip = git(a.fork, ['rev-parse', 'asm/1'])
+  untargeted(a, 'widget-12-a1')
+
+  expect(land(a.w.db, a.w.root, plan(a.w.db, ID), 1, pushing(log, a))).toMatchObject({ outcome: 'refuse', spans: ['base:branch'] })
+  expect(log).toEqual([])
+  expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(tip)
+  expect(deliverablesOf(a.w.db, ID).filter((d) => d.state === 'pushed')).toEqual([])
+})
+
+test('an untargeted part is cloned from the target\'s fork', async () => {
+  const a = assembling(false, null)
+  await laps(a, 2, watched([], a.w.root, ID))
+  const src = srcDir(a.w.root, ID)
+  expect(git(src, ['config', 'cf.base'])).toBe('asm/1')
+  expect(git(src, ['remote', 'get-url', 'origin'])).toMatch(/caliperforge\/widget$/)
 })
 
 test('a Base: sha no remote holds fails the checkout', () => {

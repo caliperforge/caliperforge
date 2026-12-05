@@ -257,9 +257,9 @@ const CD = /^cd\s+(?:"([\w./ -]+)"|([\w./-]+))\s+&&\s+/
 const CLONE = /^git clone https:\/\/github\.com\/[\w-]+\/[\w.-]+ \.cf\/measure\/([\w-][\w.-]*)$/
 const MEASURED = /^git -C \.cf\/measure\/([\w-][\w.-]*) checkout [0-9a-f]{7,40}$/
 
-/** The only gh a seat holding `Bash(gh workflow run:*)` runs: one workflow on main of one of our repos, or fuzz-rig's board with its one `generator`. */
+/** The only gh a seat holding `Bash(gh workflow run:*)` runs: one workflow on main of one of our repos, or fuzz-rig's board with its `generator` and an optional `repeats`. */
 const DISPATCH = /^gh workflow run \w[\w-]*(?:\.ya?ml)? --repo caliperforge\/[\w.-]+ --ref main$/
-const BOARD = /^gh workflow run board\.yml --repo caliperforge\/fuzz-rig --ref main -f generator=(?:ours|ours-blind|solana-fuzz|stub)$/
+const BOARD = /^gh workflow run board\.yml --repo caliperforge\/fuzz-rig --ref main -f generator=(?:ours|ours-blind|solana-fuzz|stub)(?: -f repeats=[1-9]\d*)?$/
 
 /** The one `git log` option that writes a file, git-log(1) `--output=<file>`, read with the shell's quotes removed. */
 const OUTPUT = /^git log\s(?:.*\s)?--output(?:=|\s|$)/

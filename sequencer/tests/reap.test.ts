@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { type PlanRow, putPlan, terminal } from '../../store/plans.ts'
+import { addPart } from '../../store/parts.ts'
+import { end, type PlanRow, putPlan, terminal } from '../../store/plans.ts'
 import { planDir, put, reap, srcDir } from '../workspace.ts'
 import { world, type World } from './world.ts'
 
@@ -44,6 +45,18 @@ test('a walled plan keeps src/ until its suite is archived', () => {
   put(w.root, 24, 'generate.json', JSON.stringify({ suite: 'test/fizz', wall: 'the cost wall', partial: 'the cost wall' }))
   expect(reap(w.root, terminal(w.db))).toEqual([24])
   expect(existsSync(src)).toBe(false)
+})
+
+test('a done part keeps src/ until its parent finishes', () => {
+  const w = world()
+  const parent = laid(w, 40, 'queued')
+  const part = laid(w, 41, 'done')
+  addPart(w.db, { parent: 40, n: 0, url: 'https://github.com/o/r/issues/41', title: 'part', body: '', plan: 41 })
+  expect(reap(w.root, terminal(w.db))).toEqual([])
+  expect(existsSync(part)).toBe(true)
+  end(w.db, 40, 'done')
+  expect(reap(w.root, terminal(w.db)).sort()).toEqual([40, 41])
+  expect([parent, part].map((dir) => existsSync(dir))).toEqual([false, false])
 })
 
 test('a second pass over the same plans removes nothing', () => {

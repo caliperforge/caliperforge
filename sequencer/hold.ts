@@ -4,7 +4,8 @@ import { pushed } from '../store/deliverables.ts'
 import type { Db } from '../store/index.ts'
 import { returnToLane, retried, rewound } from '../store/holds.ts'
 import { reopened } from '../store/reopened.ts'
-import { clearWaitsOn, holdOn, planById, terminal } from '../store/plans.ts'
+import { over } from '../store/over.ts'
+import { clearWaitsOn, holdOn, planById } from '../store/plans.ts'
 import { WHY } from '../store/refusals.ts'
 import { type At, forward } from './forward.ts'
 import { COUNTS } from './push.ts'
@@ -41,7 +42,7 @@ export function ended(db: Db, root: string, plan: number, now: Date): void {
   const park = maybe(root, plan, PENDING)
   if (park === null) return
   const { why, on, until } = JSON.parse(park) as { why: string; on: number | null; until: string | null }
-  if (!terminal(db).includes(plan)) hold(db, root, plan, why, now, on, until === null ? null : new Date(until))
+  if (!over(db).includes(plan)) hold(db, root, plan, why, now, on, until === null ? null : new Date(until))
   drop(root, plan, PENDING)
 }
 

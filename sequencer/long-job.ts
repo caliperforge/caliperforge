@@ -8,7 +8,8 @@ import { eventsOf, logged, ofKind } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { count } from '../store/lanes.ts'
 import { alive } from '../store/leases.ts'
-import { end, needsCeo, planById, type PlanRow, terminal } from '../store/plans.ts'
+import { over } from '../store/over.ts'
+import { end, needsCeo, planById, type PlanRow } from '../store/plans.ts'
 import { slotWait } from '../store/readings.ts'
 import { labelled } from '../templates/asked.ts'
 import { work } from '../templates/research.ts'
@@ -126,7 +127,7 @@ export function jobRun(db: Db, root: string, plan: PlanRow): Ran[] {
 }
 
 export function queued(db: Db): number[] {
-  const ended = new Set(terminal(db))
+  const ended = new Set(over(db))
   const newest = new Map(ofKind(db, KIND).map((e, order) => [e.plan ?? 0, { actor: e.actor, order }]))
   return [...newest].filter(([plan, { actor }]) => actor === 'queued' && !ended.has(plan))
     .sort(([, a], [, b]) => a.order - b.order).map(([plan]) => plan)
@@ -134,7 +135,7 @@ export function queued(db: Db): number[] {
 
 export function longJobs(db: Db, root: string, now: Date): void {
   const seconds = count(db, 'research.long_job_seconds')
-  const ended = new Set(terminal(db))
+  const ended = new Set(over(db))
   const newest = new Map(ofKind(db, KIND).map((e, order) => [e.plan ?? 0, { actor: e.actor, order }]))
   for (const [plan, { actor }] of newest) {
     if (actor !== 'started') continue

@@ -286,8 +286,8 @@ export function needsCeo(db: Db, plan: PlanRow, why: string | null = null): void
 
 /** The plans whose checkout no step is coming back for. */
 export function terminal(db: Db): number[] {
-  return (db.prepare("SELECT id FROM plans WHERE state IN ('done', 'refused', 'halted')").all() as { id: number }[])
-    .map((row) => row.id)
+  return (db.prepare(`SELECT id FROM plans p WHERE state IN ('done', 'refused', 'halted') AND NOT EXISTS (SELECT 1 FROM parts JOIN plans q
+    ON q.id = parts.parent WHERE parts.plan = p.id AND q.state NOT IN ('done', 'refused', 'halted'))`).all() as { id: number }[]).map((row) => row.id)
 }
 
 export function finish(db: Db, plan: PlanRow): void {

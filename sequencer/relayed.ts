@@ -3,7 +3,8 @@ import type { Board, Gh } from '../rails/ci-green/index.ts'
 import { eventsOf, logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { allParts, partAt } from '../store/parts.ts'
-import { planById, terminal } from '../store/plans.ts'
+import { over } from '../store/over.ts'
+import { planById } from '../store/plans.ts'
 import { landed } from './landed.ts'
 import { LETTERS } from './ordered.ts'
 import { output } from './output.ts'
@@ -49,7 +50,7 @@ export function relayed(db: Db, root: string, landed: number, part: string, next
  */
 export function unrelayed(db: Db, root: string, gh: Gh): string[] {
   const parts = allParts(db)
-  const ended = new Set(terminal(db))
+  const ended = new Set(over(db))
   return parts.flatMap(({ parent, n, plan }) => {
     if (plan === null) return []
     const waiters = parts.flatMap((q) => q.parent === parent && q.after === n && q.plan !== null && !ended.has(q.plan)

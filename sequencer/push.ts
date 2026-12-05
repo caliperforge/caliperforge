@@ -429,6 +429,8 @@ export function land(db: Db, root: string, plan: PlanRow, approval: number, wire
     if (ancestor(head.dir, MAIN, sha)) throw error
     return refuse('base:stale', `${base} moved under plan ${String(plan.id)} between fetch and push; cut it again from ${base}`)
   }
+  const at = wire.at?.(head.dir, `refs/heads/${base}`) ?? sha
+  if (at !== sha) return { outcome: 'needs_ceo', spans: ['base:unmoved'], note: `${base} reads ${at === '' ? 'no commit' : at.slice(0, 12)}, not the landed ${sha.slice(0, 12)}; #${String(issue)} stays open` }
   wire.close(homeOf(plan), issue, sha, `landed on ${base} as ${sha}`)
   markPushed(db, plan.id, approval, `https://github.com/${asm?.fork ?? forkOf(root, plan) ?? homeOf(plan)}/commit/${sha}`)
   if (plan.lane === 'loupe') wire.install?.()

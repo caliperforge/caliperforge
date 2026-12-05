@@ -26,6 +26,8 @@ const MESSAGE = 'let an internal plan run\n\nadd `hello()`.\n\nthe ask asks for 
 
 const git = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
+const remote = (cwd: string, ref: string): string => git(cwd, ['ls-remote', 'origin', ref]).split('\t')[0] ?? ''
+
 const bodies = (cwd: string, range: string): string[] =>
   git(cwd, ['log', '--no-merges', '--format=%B%x00', range]).split('\0').map((m) => m.trim()).filter((m) => m !== '')
 
@@ -282,6 +284,27 @@ test('a failed push with main unmoved still throws',async () => {
   const hung = { ...wire, send: () => { throw new Error('remote hung up') } }
 
   expect(() => land(w.db, w.root, plan(w.db, ID), 1, hung)).toThrow('remote hung up')
+})
+
+test('a send that leaves the base head unmoved is refused', async () => {
+  const { w } = await AT_BATCH()
+  const sent: string[] = []
+  const unmoved = { ...watched(sent, w.root, ID), at: remote }
+
+  expect(land(w.db, w.root, plan(w.db, ID), 1, unmoved)).toMatchObject({ outcome: 'needs_ceo', spans: ['base:unmoved'] })
+  expect(sent.filter((s) => s.startsWith('close'))).toEqual([])
+  expect(deliverablesOf(w.db, ID).filter((d) => d.state === 'pushed')).toEqual([])
+})
+
+test('a send that moves the base head to the landed sha passes', async () => {
+  const { w } = await AT_BATCH()
+  const sent: string[] = []
+  const moved = { ...watched(sent, w.root, ID), at: remote, send: (dir: string) => { git(dir, ['push', 'origin', 'main']) } }
+
+  expect((await tick(w.db, w.root, stub(CARRIED), undefined, undefined, moved))[0]).toMatchObject({ step: 7, outcome: 'pass' })
+  const sha = git(srcDir(w.root, ID), ['rev-parse', 'main'])
+  expect(sent).toEqual([`close caliperforge/caliperforge#34 ${sha.slice(0, 7)}`])
+  expect(newest(w.db, ID)).toMatchObject({ state: 'pushed' })
 })
 
 test('behind main twice: rails merge it again', async () => {

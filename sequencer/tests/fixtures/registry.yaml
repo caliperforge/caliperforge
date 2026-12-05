@@ -210,7 +210,7 @@
   table: plans
   column: queued_at
   where: "template = 'research' AND title GLOB 'solana board * install'"
-  gap: 8d
+  gap: 2d
 - name: text_review
   table: runs
   column: at

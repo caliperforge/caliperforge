@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { shape, split, STANDING, unclear, wide } from '../brief.ts'
 import { tick } from '../index.ts'
-import { assembly } from '../home.ts'
+import { assembly, onto } from '../home.ts'
 import { following, languages, parted, released } from '../split.ts'
 import { inputs } from '../output.ts'
 import { built, MEASURE, misrouted, moved, rerouted, UNBUILT, WHY } from '../reroute.ts'
@@ -156,12 +156,14 @@ test('an internal split files parts, first queued, parent unbuilt', async () => 
   expect(maybe(w.root, first, 'ask.md')).not.toContain('## Output of part')
 })
 
-test('parentCarried', async () => {
+test('parentCarried', () => {
   const w = mine()
-  await briefed(w, ID, PARTS, [])
+  put(w.root, ID, 'ask.md', `${maybe(w.root, ID, 'ask.md') ?? ''}\nBase: redesign\n`)
+  parted(w.db, w.root, plan(w.db, ID), split(PARTS) ?? [], watched([], w.root, ID))
   const parts = allParts(w.db).filter((p) => p.parent === ID)
   for (const { body } of parts) expect(body).toContain('## Parent ticket\n\n# let an internal plan run')
   expect(maybe(w.root, partPlan(w, 0) ?? 0, 'ask.md')).toContain('## Parent ticket\n\n# let an internal plan run')
+  expect(maybe(w.root, partPlan(w, 0) ?? 0, 'ask.md')).toMatch(/## Parent ticket[\s\S]*\nBase: redesign\n/)
 })
 
 test('parentCut', async () => {
@@ -625,6 +627,7 @@ test('D5: a split whose parts all say none queues them at once', async () => {
 test('D1: an approved outside split files our parts on asm/<plan>', async () => {
   const out = world()
   approve(out.db, out.target)
+  put(out.root, 1, 'ask.md', `${maybe(out.root, 1, 'ask.md') ?? ''}\nBase: widget-12-a1\n**Base:** widget-12-a1\n`)
   const log: string[] = []
   await briefed(out, 1, PARTS, log)
   expect(log).toEqual([`send src ${maybe(out.root, 1, 'base.sha')?.trim() ?? ''}:refs/heads/asm/1`,
@@ -632,8 +635,12 @@ test('D1: an approved outside split files our parts on asm/<plan>', async () => 
   expect(plan(out.db, 1)).toMatchObject({ state: 'done' })
   const parts = allParts(out.db).filter((p) => p.parent === 1)
   for (const { body } of parts) expect(body).toMatch(/Internal only[\s\S]*asm\/1/)
+  for (const { body } of parts) expect(body).not.toContain('Base:')
   const a = parts[0]?.plan ?? 0
   expect(plan(out.db, a)).toMatchObject({ target_id: 1 })
+  expect(maybe(out.root, a, 'ask.md')).toContain('## Parent ticket')
+  expect(maybe(out.root, a, 'ask.md')).not.toContain('Base:')
+  expect(onto(out.db, out.root, plan(out.db, a))).toBe('asm/1')
   expect(assembly(out.db, plan(out.db, a))?.branch).toBe('asm/1')
   const url = 'https://github.com/caliperforge/caliperforge/issues/9'
   addPart(out.db, { parent: a, n: 0, url, title: 't', body: 'b' })

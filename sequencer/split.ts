@@ -48,7 +48,7 @@ export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire:
   try {
     if (!internal(plan)) wire.send(srcDir(root, plan.id), `${get(root, plan.id, 'base.sha').trim()}:refs/heads/asm/${String(plan.id)}`)
     const said = comments(parent === null ? [] : wire.thread?.(homeOf(plan), parent) ?? [], source)
-    const carry = [section, said].filter((s) => s !== '').join('\n\n')
+    const carry = [section, said].filter((s) => s !== '').join('\n\n').replace(/^(?:Base:|\*\*Base:\*\*) .*$\n?/gm, (line) => internal(plan) ? line : '')
     const gated = plan.target_id === null ? [] : parts.filter((p): p is Part & { measure: string } => p.measure !== undefined)
     const kept = [...parts.keys()].filter((n) => plan.target_id === null || parts[n]?.measure === undefined)
     const urls = new Map(kept.map((n) => [n, filed(db, plan, parent === null ? `p${String(plan.id)}` : String(parent), parts, n, carry, wire)]))

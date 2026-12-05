@@ -32,7 +32,7 @@ When the input carries `# Output`, Write may also replace a file in that folder,
 ## Dispatch
 
 `gh workflow run <workflow> --repo caliperforge/<repo> --ref main`, exactly that shape, is the one gh write you run.
-fuzz-rig's board takes one input and nothing else: `gh workflow run board.yml --repo caliperforge/fuzz-rig --ref main -f generator=<ours|ours-blind|solana-fuzz|stub>`.
+fuzz-rig's board takes `generator`, optionally followed by `-f repeats=<n>` with `<n>` a whole number from 1, and nothing else: `gh workflow run board.yml --repo caliperforge/fuzz-rig --ref main -f generator=<ours|ours-blind|solana-fuzz|stub>` or `gh workflow run board.yml --repo caliperforge/fuzz-rig --ref main -f generator=<ours|ours-blind|solana-fuzz|stub> -f repeats=<n>`.
 Read that run through `gh api` GET only: `gh api 'repos/caliperforge/<repo>/actions/runs?event=workflow_dispatch&branch=main'`,
 `gh api repos/caliperforge/<repo>/actions/runs/<id>/jobs`, `gh api repos/caliperforge/<repo>/actions/jobs/<id>/logs` and, for a file
 a run commits to main, `gh api 'repos/caliperforge/<repo>/contents/<path>?ref=main' -H 'Accept: application/vnd.github.raw'`.

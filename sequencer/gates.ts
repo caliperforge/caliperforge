@@ -56,7 +56,7 @@ interface Recipe {
   raw: Raw[]
 }
 
-const RECIPES: Record<Exclude<OutsideLanguage, 'rust'>, Recipe> = {
+export const RECIPES: Record<Exclude<OutsideLanguage, 'rust'>, Recipe> = {
   python: {
     markers: /^pyproject\.toml$/,
     install: { script: 'install', bin: 'uv', args: ['sync', '--all-extras'] },

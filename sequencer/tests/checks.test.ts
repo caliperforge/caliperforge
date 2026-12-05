@@ -470,6 +470,45 @@ test('1854 D3 no uv gate without a subproject or the file', () => {
   }
 })
 
+const GO = ['-s -l .', 'vet ./...', 'test ./...']
+
+const ADAPTER = 'adapters/typescript/adapter_test.go'
+
+const MODULE = { ...THREE, 'go.mod': 'module x\n', [ADAPTER]: '' }
+
+test('a .go diff runs go gates at its go.mod, then npm', () => {
+  const src = nested(MODULE)
+  const green = binned()
+  expect(checks(src, OWN, green.run, [], null, [ADAPTER])).toBeNull()
+  expect([green.bins.slice(0, 4), green.seen.slice(0, 3)]).toEqual([['gofmt', 'go', 'go', 'npm'], GO])
+  expect(new Set(green.cwds)).toEqual(new Set([src]))
+})
+
+test('a red go test or a printing gofmt refuses before npm', () => {
+  const red = binned('go test ./...')
+  expect(checks(nested(MODULE), OWN, red.run, [], null, [ADAPTER])).toMatchObject({ script: 'test', command: 'go test ./...', code: '1' })
+  expect(red.bins).toEqual(['gofmt', 'go', 'go'])
+  const printed: Run = (...[, , bin]) => ({ ok: true, output: bin === 'gofmt' ? `${ADAPTER}\n` : '' })
+  expect(checks(nested(MODULE), OWN, printed, [], null, [ADAPTER])).toMatchObject({ script: 'format', command: 'gofmt -s -l .' })
+})
+
+test('a nested go.mod runs go gates in its folder', () => {
+  const src = nested({ ...THREE, 'adapters/go/go.mod': 'module x\n', 'adapters/go/a.go': '' })
+  const green = binned()
+  expect(checks(src, OWN, green.run, [], null, ['adapters/go/a.go'])).toBeNull()
+  expect(green.cwds.slice(0, 3)).toEqual(GO.map(() => join(src, 'adapters/go')))
+  const red = binned('go vet ./...')
+  expect(checks(src, OWN, red.run, [], null, ['adapters/go/a.go'])).toMatchObject({ script: 'lint', command: 'go vet ./... (in adapters/go/)' })
+})
+
+test('no go gate without a go.mod above or the file', () => {
+  for (const files of [{ [ADAPTER]: '' }, { 'go.mod': 'module x\n' }]) {
+    const shell = binned()
+    expect(checks(nested({ ...THREE, ...files }), OWN, shell.run, [], null, [ADAPTER])).toBeNull()
+    expect(shell.bins.every((b) => b === 'npm')).toBe(true)
+  }
+})
+
 const SITE = profile(REPO, 'caliperforge/site')?.commands ?? {}
 
 const PAGE = { 'index.html': '<h1>hi</h1>\n', 'stats.json': '{"n": 1}\n' }

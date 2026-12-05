@@ -6,7 +6,7 @@ import type { Lease } from '../store/leases.ts'
 import type { Profile } from '../store/profile.ts'
 import { slotWait, waits, type Waited } from '../store/readings.ts'
 import { exitedOutside } from './exited.ts'
-import { checkouts, gates, type Gate, type Outside, type OutsideLanguage, unclone, waived } from './gates.ts'
+import { checkouts, gates, type Gate, type Outside, type OutsideLanguage, RECIPES, unclone, waived } from './gates.ts'
 import { free as unweigh, take } from './heavy.ts'
 import { fresh, inherited } from './inherited.ts'
 import type { Outcome } from './kind.ts'
@@ -15,6 +15,7 @@ import { contained, subprojects } from './loose.ts'
 import { malformed } from './malformed.ts'
 import { nodeTests, Package } from './node.ts'
 import { fill } from './parent.ts'
+import { home } from './recipes.ts'
 import { current } from './toolchain.ts'
 import { unfinished } from './unfinished.ts'
 
@@ -93,6 +94,8 @@ export function checks(src: string, given: Commands, run: Run = npm, narrow: str
   if (unparsed !== null) return unparsed
   const python = gated(src, subprojects(src, touched), run, [], said)
   if (python !== null) return python
+  const go = gated(src, modules(src, touched), run, [], said)
+  if (go !== null) return go
   const bin = mode(src)
   if (bin === 'xcodebuild') excluded(src)
   for (const [script, args, program = bin] of commands(src, given, narrow, touched, tests)) {
@@ -111,6 +114,13 @@ export function checks(src: string, given: Commands, run: Run = npm, narrow: str
 function syntax(src: string, flags: string[], touched: string[]): Gate[] {
   return touched.filter((path) => path.endsWith('.js') && existsSync(join(src, path)))
     .map((path) => ({ script: 'node', bin: 'node', args: [...flags, path], dir: '' }))
+}
+
+/** Our own repo's Go gates in each folder, the root included, whose `go.mod` is nearest a touched `.go`. */
+export function modules(src: string, touched: string[]): Gate[] {
+  const dirs = new Set(touched.filter((f) => f.endsWith('.go') && existsSync(join(src, f)))
+    .map((f) => home(src, f, (name) => name === 'go.mod')).filter((dir) => existsSync(join(src, dir, 'go.mod'))))
+  return [...dirs].flatMap((dir) => RECIPES.go.raw.map((r): Gate => ({ ...r, dir, language: 'go' })))
 }
 
 function faultOf(bin: Mode, output: string): { fault?: string } {

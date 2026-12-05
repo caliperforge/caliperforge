@@ -34,7 +34,7 @@ import { PROMPT, tooLong } from './prompt.ts'
 import { capped, enclosed, handover, type Handover } from './handover.ts'
 import { symbolMap } from './symbols.ts'
 import { targetOf } from './steps.ts'
-import { install, missing, mode, tools, type Mode } from './checks.ts'
+import { install, missing, mode, modules, tools, type Mode } from './checks.ts'
 import { handedBack, narrow } from './rails.ts'
 import { classify } from './delta.ts'
 import { commanded } from './command.ts'
@@ -518,8 +518,8 @@ function gated(db: Db, root: string, plan: PlanRow, src: string, diff: string): 
   const paths = parse(diff).map((f) => f.path)
   const scope = contained(src, paths) ? 'no tests: the diff sits in its python subprojects'
     : narrow(db, plan, profile(root, repoOf(db, plan) ?? '')?.rails?.checks === 'ci').length > 0 ?'the tests this plan\'s files reach' : 'the whole suite'
-  const python = subprojects(src, paths).map((g) => ({ language: 'python', dir: g.dir, command: [g.bin, ...g.args].join(' ') }))
-  return [{ language, dir: '', command: `every script the checkout names (${mode(src)}, ${scope})` }, ...python]
+  const rows = [...subprojects(src, paths), ...modules(src, paths)].map((g) => ({ language: g.language ?? 'python', dir: g.dir, command: [g.bin, ...g.args].join(' ') }))
+  return [{ language, dir: '', command: `every script the checkout names (${mode(src)}, ${scope})` }, ...rows]
 }
 
 function senior(db: Db, seat: string, plan: number): Pick<Bench, 'language'> {

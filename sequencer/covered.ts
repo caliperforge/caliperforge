@@ -4,11 +4,14 @@ import { z } from 'zod'
 import { cites as mentions } from '../cli/cites.ts'
 import { WINDOW, type Read } from '../cli/gh.ts'
 import { registered } from '../runner/rules.ts'
+import { deliverablesOf } from '../store/deliverables.ts'
 import { logged } from '../store/events.ts'
+import { filed } from '../store/family.ts'
 import type { Db } from '../store/index.ts'
-import { newestOfOrigin, type PlanRow } from '../store/plans.ts'
+import { held, newestOfOrigin, type PlanRow } from '../store/plans.ts'
 import { refusalRows } from '../store/refusals.ts'
 import { waitable } from '../store/stops.ts'
+import { landed as fixed } from './landed.ts'
 
 const Issues = z.array(z.object({ number: z.int(), title: z.string(), body: z.string(), url: z.string(),
   comments: z.array(z.object({ body: z.string() })).optional() }))
@@ -63,6 +66,20 @@ export function compared(db: Db, plan: number | null, actor: string, title: stri
   logged(db, { plan, kind: 'covered', actor, outcome: cover.verdict === 'unreplaced' ? 'refuse' : 'pass',
     message: `compared "${title}" with ${String(cover.open)} open, ${String(cover.landed)} landed, ${String(cover.names)} registry lines: ${said(cover)}`,
     pointer, run: null })
+}
+
+/** Holds the plan for the coo when two fixes filed on its family within a day for its stop's span landed and the stop came back. */
+export function thrice(db: Db, plan: PlanRow, now: Date): { outcome: 'needs_coo'; message: string } | null {
+  const fixes = filed(db, plan.id, now).flatMap((url) => {
+    const id = newestOfOrigin(db, url)?.id
+    if (id === undefined || !fixed(db, id)) return []
+    const sha = /\/commit\/([0-9a-f]{7,40})$/.exec(deliverablesOf(db, id).find((d) => d.state === 'pushed')?.evidence ?? '')?.[1]
+    return [`${url} as ${sha ?? 'no commit'}`]
+  })
+  if (fixes.length < 2) return null
+  const why = `family repeat: ${fixes.join(' and ')} landed for ${refusalRows(db, plan.id)[0]?.span ?? ''}, and the stop came back after them`
+  held(db, plan.id, 'coo', why)
+  return { outcome: 'needs_coo', message: `file: held for the coo, ${why}` }
 }
 
 export function said(cover: Cover): string {

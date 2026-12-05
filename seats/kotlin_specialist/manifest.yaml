@@ -11,3 +11,4 @@ tools:
   - Bash(./gradlew:*)
 write_paths:
   - kotlin
+  - caliperforge/keychain-diff:brief:files

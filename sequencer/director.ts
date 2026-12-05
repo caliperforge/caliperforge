@@ -19,6 +19,7 @@ import { clear, sentOnce } from '../store/refusals.ts'
 import { kin, runs, stopped, waitable, waking, type Stop } from '../store/stops.ts'
 import { pending } from '../store/transcript.ts'
 import { split, type Part } from './brief.ts'
+import { thrice } from './covered.ts'
 import { waive } from './design.ts'
 import { hold, isHeld, restart, unhold } from './hold.ts'
 import { found } from './findings.ts'
@@ -80,8 +81,7 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   const left = unasked(db, root, plan, now, post)
   if (left !== null) return left
   if (plan.wait_reason === 'token_ceiling' && sentOnce(db, plan.id)) return told(db, root, plan, now, { outcome: 'needs_coo', message: `ask_ceo: ${twice(db, plan)}` }, post)
-  const repeat = applying(db) ? repeating(db, root, plan, wire, now) : null
-  if (repeat !== null) return told(db, root, plan, now, repeat, repeat.outcome === 'pass' ? undefined : post)
+  if (applying(db)) { const repeat = thrice(db, plan, now) ?? repeating(db, root, plan, wire, now); if (repeat !== null) return told(db, root, plan, now, repeat, repeat.outcome === 'pass' ? undefined : post) }
   let { m, said } = await ask(db, root, plan, provider, tried)
   const n = failures(db, root, plan)
   const only = plan.state !== 'blocked_on_ceo' && plan.state !== 'halted' ? FULL : capStop(db, plan.id) ? CAPPED : null

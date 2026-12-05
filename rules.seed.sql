@@ -170,7 +170,7 @@ VALUES
   ('go_specialist', 'card', 'rules/roster/go_specialist.yaml', '82e7a06c787e46c9e188ac044522059a2fdbf9ae154942a60e9cd52fe5924707', '2026-09-24'),
   ('growth_lead', 'card', 'rules/roster/growth_lead.yaml', '4b6acad1d46068a2bf3fb879ebae76daceeaf3feef7aca26aadc5b63aa99f4cb', '2026-09-28'),
   ('house_generator', 'card', 'rules/roster/house_generator.yaml', '0aff8f549bffb21dd7e864789dbdeb8d4041b98a0893f9581fd7d99168380880', '2026-10-16'),
-  ('kotlin_specialist', 'card', 'rules/roster/kotlin_specialist.yaml', '084a2dd166cb89a4557e6ec71dc9182af3743b723299499f0588d0041a28e25e', '2026-09-17'),
+  ('kotlin_specialist', 'card', 'rules/roster/kotlin_specialist.yaml', '3ba7e8ea6a795e4e0f16a4ec3c73cf01370385821d37ede1563777d8d25b20b3', '2026-09-17'),
   ('lua_specialist', 'card', 'rules/roster/lua_specialist.yaml', 'd0d28b0c6602c3c49703be5ca80f084835b12305591f31cdf0175b0287153bb0', '2026-09-24'),
   ('measurer', 'card', 'rules/roster/measurer.yaml', '758c5d22363a68161186b4865c964614999f3e3ae2e74f536c32d2c81feae5cb', '2026-10-20'),
   ('outside_specialist', 'card', 'rules/roster/outside_specialist.yaml', 'dd1d8955289708786b23ae3b9e246e68285a36d10644e7500cbb48fd1684ab19', '2026-09-21'),

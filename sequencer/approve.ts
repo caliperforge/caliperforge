@@ -32,7 +32,7 @@ export function batch(db: Db, root: string, plan: PlanRow, wire?: Wire): Outcome
 }
 
 /** The commit `land` stamped on the deliverable row, which is what closes a split ticket's parent. */
-function landedSha(db: Db, plan: number): string {
+export function landedSha(db: Db, plan: number): string {
   return newest(db, plan)?.evidence.split('/').at(-1) ?? ''
 }
 

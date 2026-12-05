@@ -36,6 +36,7 @@ import { unlock } from './lock.ts'
 import { seat } from '../runner/rules.ts'
 import { broken, renumbered, strays } from './fence.ts'
 import { fenceFor, languageFor } from './route.ts'
+import { unassembled } from './unassembled.ts'
 import { diffOf, doneIds, drop, get, handedBack as handbackOf, maybe, planDir, PR_BRANCH, put, srcDir } from './workspace.ts'
 import type { Wire } from './push.ts'
 import { repoOf } from './ready.ts'
@@ -63,6 +64,8 @@ export function preReview(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   const handback = bare ? '' : handbackOf(root, plan.id)
   const diff = diffOf(root, plan.id), waived = waivers(root, plan.id, digestOf(diff))
   if (bare && filesOf(db, plan.id).length === 0) recordFiles(db, plan.id, parse(diff).map((f) => ({ path: f.path, is_new: false })))
+  const lost = unassembled(db, root, plan)
+  if (lost !== null) return lost
   const unaudited = bare || waived.has('completion-audit') ? null : completed(db, root, plan.id, handback, diff)
   if (unaudited !== null) return unaudited
   for (const [rail, run] of rest(db, root, plan, handback, diff, on).filter(([rail]) => !waived.has(rail))) {

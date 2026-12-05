@@ -149,10 +149,10 @@ test('a Base: branch at sha in a part\'s ask is its cut and branch', () => {
   expect(git(out.dir, ['config', 'cf.base'])).toBe('asm/1')
 })
 
-/** Part 2 with its ask naming `Base: widget-12-a1 at <sha>`, built and at its landing. */
-async function based(a: Assembly, wire: Wire): Promise<string> {
+/** Part 2 with its ask naming `Base: widget-12-a1 at <sha>`, or the bare branch, built and at its landing. */
+async function based(a: Assembly, wire: Wire, at = true): Promise<string> {
   const sha = branched(a)
-  put(a.w.root, ID, 'ask.md', `${get(a.w.root, ID, 'ask.md')}\nBase: widget-12-a1 at ${sha}\n`)
+  put(a.w.root, ID, 'ask.md', `${get(a.w.root, ID, 'ask.md')}\nBase: widget-12-a1${at ? ` at ${sha}` : ''}\n`)
   await laps(a, 3, wire)
   built(a.w.root, ID, 'export const landed = true')
   await laps(a, 4, wire)
@@ -161,20 +161,23 @@ async function based(a: Assembly, wire: Wire): Promise<string> {
 }
 
 test('a part naming Base: branch at sha lands on asm/1', async () => {
-  const a = assembling()
-  const log: string[] = []
-  const wire = pushing(log, a)
-  const sha = await based(a, wire)
-  const src = srcDir(a.w.root, ID)
-  expect(get(a.w.root, ID, 'base.sha').trim()).toBe(sha)
-  expect(git(src, ['config', 'cf.base'])).toBe('asm/1')
+  for (const at of [true, false]) {
+    const a = assembling()
+    const log: string[] = []
+    const wire = pushing(log, a)
+    const cut = git(a.fork, ['rev-parse', 'asm/1'])
+    const sha = await based(a, wire, at)
+    const src = srcDir(a.w.root, ID)
+    expect(get(a.w.root, ID, 'base.sha').trim()).toBe(at ? sha : cut)
+    expect(git(src, ['config', 'cf.base'])).toBe('asm/1')
 
-  await laps(a, 2, wire)
-  const head = git(src, ['rev-parse', 'HEAD'])
-  expect(plan(a.w.db, ID).state).toBe('done')
-  expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(head)
-  expect(git(a.fork, ['rev-parse', 'widget-12-a1'])).toBe(sha)
-  expect(log).toEqual(['send src main:refs/heads/asm/1', `close ${SELF}#901 ${head.slice(0, 7)}`])
+    await laps(a, 2, wire)
+    const head = git(src, ['rev-parse', 'HEAD'])
+    expect(plan(a.w.db, ID).state).toBe('done')
+    expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(head)
+    expect(git(a.fork, ['rev-parse', 'widget-12-a1'])).toBe(sha)
+    expect(log).toEqual(['send src main:refs/heads/asm/1', `close ${SELF}#901 ${head.slice(0, 7)}`])
+  }
 })
 
 test('a pinned part\'s send leaving asm/1 unmoved is base:unmoved', async () => {
@@ -261,6 +264,21 @@ test('D2 a rewound parent passes audit and authority', async () => {
   const { a } = await rewound(true)
   expect(verdict(a, 'completion-audit')).toBe('pass')
   expect(verdict(a, 'authority')).toBe('pass')
+})
+
+test('a parent whose asm lacks a part\'s landing sends it back', async () => {
+  const a = await landed()
+  const wire = watched([], a.w.root, 1)
+  await laps(a, 4, wire)
+  const src = srcDir(a.w.root, 1), cut = get(a.w.root, ID, 'base.sha').trim()
+  git(src, ['reset', '-q', '--hard', cut])
+  git(src, ['update-ref', 'refs/remotes/origin/asm/1', cut])
+  rewind(a.w.db, 1, 3)
+  const fired = await tick(a.w.db, a.w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(fired).toContainEqual(expect.objectContaining({ plan: 1, step: 3, outcome: 'needs_ceo', spans: ['base:unassembled', 'plan 2'] }))
+  expect(verdict(a, 'completion-audit')).toBeUndefined()
+  expect(newest(a.w.db, ID)?.state).not.toBe('pushed')
+  expect(plan(a.w.db, ID)).toMatchObject({ step: 3, retries: 0 })
 })
 
 test('D3 a rewound parent touching a path no part lists is refused', async () => {

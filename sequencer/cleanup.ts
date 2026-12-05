@@ -66,7 +66,7 @@ export function scratch(db: Db, root: string, now: Date): string[] {
 
 function tops(work: string, named: string, since: number): Cut[] {
   return entries(work)
-    .filter((d) => d.isDirectory() && !SPARED.has(d.name) && !named.includes(`cf_work/${d.name}`) && !recent(join(work, d.name), since))
+    .filter((d) => d.isDirectory() && !SPARED.has(d.name) && !/^out-\d+$/.test(d.name) && !named.includes(`cf_work/${d.name}`) && !recent(join(work, d.name), since))
     .map((d) => ({ name: d.name, bytes: removed(join(work, d.name)) }))
 }
 

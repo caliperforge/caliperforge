@@ -17,3 +17,9 @@ export function wrapped(src: string, dir: string): Gate[] | null {
     ...(go ? [{ script: 'test', bin: 'go', args: ['test', `./${relative(mod, dir)}/`], dir: mod }] : []),
   ]
 }
+
+/** On our own repos, the wrapper gates of each Gradle project a touched `.kt` or `.kts` sits in. */
+export function gradles(src: string, touched: string[]): Gate[] {
+  const dirs = new Set(touched.filter((f) => /\.kts?$/.test(f) && existsSync(join(src, f))).map((f) => home(src, f, (name) => name === 'build.gradle.kts')))
+  return [...dirs].flatMap((dir) => (wrapped(src, dir) ?? []).map((g): Gate => ({ ...g, language: 'kotlin' })))
+}

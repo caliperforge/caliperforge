@@ -18,6 +18,7 @@ import { fill } from './parent.ts'
 import { home } from './recipes.ts'
 import { current } from './toolchain.ts'
 import { unfinished } from './unfinished.ts'
+import { gradles } from './wrapped.ts'
 
 export type Commands = NonNullable<Profile['commands']>
 
@@ -119,11 +120,11 @@ function syntax(src: string, flags: string[], touched: string[]): Gate[] {
     .map((path) => ({ script: 'node', bin: 'node', args: [...flags, path], dir: '' }))
 }
 
-/** Our own repo's Go gates in each folder, the root included, whose `go.mod` is nearest a touched `.go`. */
+/** Our own repo's Go gates in each folder, the root included, whose `go.mod` is nearest a touched `.go`, then the `gradles` of each touched `.kt` or `.kts`. */
 export function modules(src: string, touched: string[]): Gate[] {
   const dirs = new Set(touched.filter((f) => f.endsWith('.go') && existsSync(join(src, f)))
     .map((f) => home(src, f, (name) => name === 'go.mod')).filter((dir) => existsSync(join(src, dir, 'go.mod'))))
-  return [...dirs].flatMap((dir) => RECIPES.go.raw.map((r): Gate => ({ ...r, dir, language: 'go' })))
+  return [...[...dirs].flatMap((dir) => RECIPES.go.raw.map((r): Gate => ({ ...r, dir, language: 'go' }))), ...gradles(src, touched)]
 }
 
 function faultOf(bin: Mode, output: string): { fault?: string } {

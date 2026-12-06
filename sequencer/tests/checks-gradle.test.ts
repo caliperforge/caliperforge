@@ -1,0 +1,60 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { expect, test } from 'vitest'
+import { checks, type Run } from '../checks.ts'
+
+const KT = 'adapters/kotlin/src/main/kotlin/Adapter.kt'
+
+const KEYCHAIN = { 'package.json': '{}', 'settings.gradle.kts': '', gradlew: '', 'adapters/kotlin/build.gradle.kts': '', [KT]: '' }
+
+const GRADLEW = ['./gradlew', ':adapters:kotlin:installDist check', '']
+
+function nested(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'cf-gradle-'))
+  for (const [path, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), body)
+  }
+  return dir
+}
+
+/** Every call `checks()` makes as `[bin, args, cwd]`, cwd relative to `src`; `./gradlew` exits 1 when `red`. */
+function ran(src: string, touched: string[], red = false): { failure: ReturnType<typeof checks>; calls: string[][] } {
+  const calls: string[][] = []
+  const run: Run = (args, cwd, bin = 'npm') => {
+    calls.push([bin, args.join(' '), cwd.slice(src.length + 1)])
+    return red && bin === './gradlew' ? { ok: false, code: '1', output: 'BUILD FAILED' } : { ok: true, output: '' }
+  }
+  return { failure: checks(src, {}, run, [], null, touched), calls }
+}
+
+const gradlews = (calls: string[][]): string[][] => calls.filter(([bin]) => bin === './gradlew')
+
+test('a touched .kt under a wrapper root runs its ./gradlew', () => {
+  const { failure, calls } = ran(nested(KEYCHAIN), [KT])
+  expect(failure).toBeNull()
+  expect(gradlews(calls)).toEqual([GRADLEW])
+})
+
+test('touching settings, build file and .kt runs ./gradlew once', () => {
+  expect(gradlews(ran(nested(KEYCHAIN), ['settings.gradle.kts', 'adapters/kotlin/build.gradle.kts', KT]).calls)).toEqual([GRADLEW])
+})
+
+test('a red ./gradlew fails the step and runs nothing after it', () => {
+  const { failure, calls } = ran(nested(KEYCHAIN), [KT], true)
+  expect(failure).toMatchObject({ script: 'build', command: './gradlew :adapters:kotlin:installDist check', code: '1' })
+  expect(calls).toEqual([GRADLEW])
+})
+
+test('go test runs at the root after ./gradlew', () => {
+  const src = nested({ ...KEYCHAIN, 'go.mod': 'module x\n', 'adapters/kotlin/adapter_test.go': '' })
+  expect(ran(src, [KT]).calls.slice(0, 2)).toEqual([GRADLEW, ['go', 'test ./adapters/kotlin/', '']])
+})
+
+test('no wrapper root, build file or touched .kt runs no ./gradlew', () => {
+  const without = (path: string): Record<string, string> => Object.fromEntries(Object.entries(KEYCHAIN).filter(([p]) => p !== path))
+  expect(gradlews(ran(nested(without('gradlew')), [KT]).calls)).toEqual([])
+  expect(gradlews(ran(nested(without('adapters/kotlin/build.gradle.kts')), [KT]).calls)).toEqual([])
+  expect(gradlews(ran(nested(KEYCHAIN), ['settings.gradle.kts']).calls)).toEqual([])
+})

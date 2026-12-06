@@ -18,7 +18,7 @@ import { type Desk, gh, type Read, WINDOW } from './gh.ts'
 import { LANE, LANES } from './plan.ts'
 import { CRASHED } from './watch.ts'
 
-export { actors, costs, day, halted, heldBy, open, runsOf, tickets, unpriced, verdictsOf, waits, type ByType, type Ticket } from '../store/brief.ts'
+export { actors, costs, day, halted, heldBy, open, runsOf, tail, tickets, unpriced, verdictsOf, waits, type ByType, type Ticket } from '../store/brief.ts'
 
 const Merges = z.array(z.object({ headRefName: z.string(), mergedAt: z.string() }))
 

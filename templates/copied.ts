@@ -8,7 +8,6 @@ import type { Db } from '../store/index.ts'
 import type { PlanRow } from '../store/plans.ts'
 import type { Ran } from './verified.ts'
 
-/** Each word of the ask's backticked spans that names a file inside the checkout, with its sha256. */
 function hashed(src: string, ask: string): Record<string, string> {
   const words = [...ask.matchAll(/`([^`]+)`/g)].flatMap((m) => (m[1] ?? '').split(/\s+/))
     .filter((w) => w !== '' && !w.includes('..') && !/^[/~]/.test(w) && statSync(join(src, w), { throwIfNoEntry: false })?.isFile() === true)

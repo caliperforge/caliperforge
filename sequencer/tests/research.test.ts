@@ -940,16 +940,16 @@ test('a measurer remakes its copy and drops saved output on change', async () =>
   expect(seen[1]?.prompt).not.toContain('# Measured')
   await gathered(bashed(RUN, 'cold start:\n  40 ms'))
   expect(seen[2]?.prompt).toContain('# Measured')
-  const saved = JSON.parse(runsAt[2] ?? '') as unknown[]
-  const runs = JSON.parse(maybe(w.root, 1, 'runs.json') ?? '') as unknown[]
-  expect(runs.slice(0, saved.length)).toEqual(saved)
-  expect(runs.at(-1)).toEqual({ command: RUN, output: 'cold start:\n  40 ms' })
+  expect(JSON.parse(maybe(w.root, 1, 'runs.json') ?? '')).toEqual([{ command: RUN, output: 'cold start:\n  41 ms' }, { command: RUN, output: 'cold start:\n  40 ms' }])
   const { ino, mtimeMs } = statSync(copy)
   writeFileSync(join(src, 'data/cold.csv'), '40')
   await gathered()
   expect(statSync(copy)).toMatchObject({ ino, mtimeMs })
   expect(seen[3]?.prompt).not.toContain('# Measured')
   expect(runsAt[3]).toBeNull()
+  await gathered()
+  expect(seen[4]?.prompt).toContain('# Measured')
+  expect(seen[4]?.prompt).not.toContain('40 ms')
 })
 
 const RIGGED = `${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`

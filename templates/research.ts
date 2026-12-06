@@ -212,7 +212,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   if (out !== undefined) mkdirSync(out, { recursive: true })
   const last = maybe(root, plan.id, 'answer.md')
   const kept = runs === 'measurer' && clone === null ? copied(db, root, plan, ask) : { input: '', saved: [] }
-  const input =`# Ask\n\n${askOf(root, plan)}\n\n# question.json\n\n${get(root, plan.id, 'question.json')}${
+  const input = `# Ask\n\n${askOf(root, plan)}\n\n# question.json\n\n${get(root, plan.id, 'question.json')}${
     maybe(root, plan.id, 'refusal.md')?.replace(/^/, '\n\n# Refused — fix what this names\n\n') ?? ''}${last === null ? '' : `${ruling(root, plan)}\n\n# Your last answer — repair what the ask and the refusal name, keep the rest\n\n${
     last}\n\n# Its sources, [source:n] counting from 1\n\n${get(root, plan.id, 'sources.json')}`}${runs === null ? '' : `\n\n# HEAD\n\n${headSha(clone ?? srcDir(root, plan.id))}`}${
     out === undefined ? '' : `\n\n# Output\n\n${out}`}${job ?? ''}${runs === 'measurer' ? ceiling(budget(db, plan.id)) : ''}${
@@ -220,6 +220,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const fires: Provider = runs === null ? { ...provider, fire: (packet) => provider.fire({ ...packet, idle: Number.POSITIVE_INFINITY }) } : runs === 'measurer' && clone === null ? scratched(root, plan, provider) : provider
   const draft = join(srcDir(root, plan.id), '.cf/draft.md')
   rmSync(draft, { force: true })
+  const prior = runs === 'measurer' && clone === null ? transcripts(db, plan.id, step.step).length : 0
   const fired = await ran(db, root, plan, seat, fires, input, false, true, out, clone ?? undefined)
   if (fired.ended !== 'completed') return { outcome: 'refuse', spans: [fired.stop_reason ?? 'seat.exit'], note: `${seat.runs} ${fired.ended}` }
   if (runs !== null && RUN.test(fired.text)) return launched(db, root, plan, fired.text, runs === 'measurer' ? out : undefined, clone ?? undefined)
@@ -231,8 +232,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const reply = fromDraft ? readFileSync(draft, 'utf8') : fired.text
   const sources = sourced(db, root, plan, reply, read)
   if (sources.outcome === 'refuse') return sources
-  if (runs !== null) put(root, plan.id, 'runs.json', JSON.stringify([...kept.saved, ...[...transcripts(db, plan.id, step.step).flatMap(outputs), ...jobRun(db, root, plan)]
-    .filter((r) => !kept.saved.some((s) => s.command === r.command && s.output === r.output))]))
+  if (runs !== null) put(root, plan.id, 'runs.json', JSON.stringify([...kept.saved, ...transcripts(db, plan.id, step.step).slice(prior).flatMap(outputs), ...jobRun(db, root, plan)]))
   put(root, plan.id, 'answer.md', (sources.reply ?? reply).replace(FENCE, '').trim())
   return { outcome: 'pass', spans: [], note: `${seat.runs}: answer.md written${fromDraft ? ' from .cf/draft.md, the reply had no fence' : ''}, ${sources.note}` }
 }

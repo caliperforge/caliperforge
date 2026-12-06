@@ -5,7 +5,7 @@ const RULED = /^## (?:Ruling|Answer from the director)/
 const FIELD = /^(?:applies to|instruction|files|resume at|verify): /
 
 /** Each fenced block of the ask, fence lines included; none when the ask's prose does not call its blocks word for word. */
-function fenced(ask: string): string[] {
+export function fenced(ask: string): string[] {
   const lines = ask.split('\n')
   const fences = lines.flatMap((l, i) => (l.startsWith('```') ? [i] : []))
   const blocks = fences.flatMap((open, k) => {
@@ -17,7 +17,7 @@ function fenced(ask: string): string[] {
 }
 
 /** The field lines of each ruling section of the ask. */
-function ruled(ask: string): string[] {
+export function ruled(ask: string): string[] {
   return ask.split(/^(?=## )/m).filter((s) => RULED.test(s))
     .map((s) => s.split('\n').filter((l) => FIELD.test(l)).join('\n'))
     .filter((block) => block !== '')

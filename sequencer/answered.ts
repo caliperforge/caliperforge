@@ -3,6 +3,7 @@ import type { Step } from '../templates/pr-path.ts'
 import { unclear } from './brief.ts'
 import type { Outcome } from './kind.ts'
 import { rerun } from './reproduced.ts'
+import { unpinned } from './unpinned.ts'
 import { get, maybe, move, put } from './workspace.ts'
 
 /** A question, or an outside `fails` command that exits 0 at base.sha, stops step 1; otherwise the brief to save. */
@@ -12,6 +13,11 @@ export function answered(root: string, plan: PlanRow, step: Step, text: string, 
   const run = internal(plan) ? null : rerun(text, src, get(root, plan.id, 'base.sha').trim())
   if (run?.fixed != null) return { outcome: 'needs_coo', spans: ['already fixed'], note: `${step.runs}: ${run.fixed}` }
   return run?.brief ?? text
+}
+
+export function pinned(root: string, plan: number, step: Step, ask: string): Outcome | null {
+  const pin = unpinned(ask)
+  return pin === null ? null : asking(root, plan, step, pin)
 }
 
 function asking(root: string, plan: number, step: Step, question: string): Outcome {

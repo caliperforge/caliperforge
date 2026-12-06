@@ -7,6 +7,7 @@ import { alike } from '../store/refusals.ts'
 import { built, stale } from './built.ts'
 import { compared, type Cover, covered } from './covered.ts'
 import { hold } from './hold.ts'
+import { named } from './named.ts'
 import type { Wire } from './push.ts'
 import { drop, maybe, put } from './workspace.ts'
 
@@ -14,10 +15,10 @@ const ALIKE = 3
 
 export const RESUME = 'resume.txt'
 
-/** Files a ticket in the lane its title's `lane:` token names, else machine, for a stopped job, queues it at P0 and holds the job on it; a `covered()` ticket stands in. */
+/** Files a ticket in the lane its title's `lane:` token names, else the lane of the first home the title, then the why, names, else machine, for a stopped job, queues it at P0 and holds the job on it; a `covered()` ticket stands in. */
 export function ticketed(db: Db, root: string, plan: PlanRow, title: string, body: string, why: string, wire: Wire,
   now: Date, resume?: number): string | false {
-  const lane = laneOf(title.split(/[\s,()]+/).map((name) => ({ name }))) ?? 'machine'
+  const lane = laneOf(title.split(/[\s,()]+/).map((name) => ({ name }))) ?? named(title) ?? named(why) ?? 'machine'
   const found = covered(db, root, plan, LANE[lane].home, title, body, now, wire.merged)
   const cover: Cover = found.verdict === 'landed' && stale(db, plan, found, LANE[lane].home)
     ? { verdict: 'filed', open: found.open, landed: found.landed, names: found.names } : found

@@ -1,0 +1,6 @@
+- name: outbound_pr_guard
+  table: events
+  column: at
+  where: "outcome <> 'needs_coo' AND message GLOB '* is the head of https://github.com/*; no ceo approval row for *'"
+  gap: 7d
+  expected: 0

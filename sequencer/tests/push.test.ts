@@ -197,7 +197,7 @@ test('an unsigned push onto a live PR head is refused', { timeout: 90_000 }, asy
   expect(plan(w.db, 1).step).toBe(7)
   const before = sends.length
   const live = { ...wire, heads: (...[, branch]: [string, string]) => branch === 'widget-12-a1' ? ['https://github.com/acme/widget/pull/375'] : [] }
-  expect(push(w.db, w.root, plan(w.db, 1), live)).toMatchObject({ outcome: 'refuse', spans: ['pr_head_guard'] })
+  expect(push(w.db, w.root, plan(w.db, 1), live)).toMatchObject({ outcome: 'needs_coo', spans: ['pr_head_guard'] })
   expect(push(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'refuse', spans: ['approvals'] })
   expect(sends.slice(before).filter((l) => l.startsWith('send '))).toEqual([])
 })

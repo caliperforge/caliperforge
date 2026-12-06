@@ -276,6 +276,12 @@
   where: "kind = 'director' AND message LIKE 'widen did not apply, %' AND EXISTS (SELECT 1 FROM events e WHERE e.plan = events.plan AND e.kind = 'director' AND e.message LIKE 'widen did not apply, %' AND e.id < events.id AND date(e.at) = date(events.at))"
   gap: 1d
   expected: 0
+- name: outbound_pr_guard
+  table: events
+  column: at
+  where: "outcome <> 'needs_coo' AND message GLOB '* is the head of https://github.com/*; no ceo approval row for *'"
+  gap: 7d
+  expected: 0
 - name: director_refile_family
   switch: { key: director.apply, value: '1' }
   table: events

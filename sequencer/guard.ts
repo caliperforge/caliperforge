@@ -29,7 +29,7 @@ export function guard(db: Db, root: string, plan: number, dir: string, ref: stri
   if (urls.length === 0) return null
   const sha = git(dir, ['rev-parse', `${source}^{commit}`]).trim()
   if (ceoHead(db, plan, headDigest(signedAt(root, plan, sha)))) return null
-  return { outcome: 'refuse', spans: ['pr_head_guard'], note: `${branch} is the head of ${urls.join(', ')}; no ceo approval row for ${sha.slice(0, 12)}` }
+  return { outcome: 'needs_coo', spans: ['pr_head_guard'], note: `${branch} is the head of ${urls.join(', ')}; no ceo approval row for ${sha.slice(0, 12)}` }
 }
 
 /** Step 1: an internal ask whose `Base:` branch is a live upstream PR head waits for the ceo before any brief is written. */

@@ -3,9 +3,34 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { heads } from '../guard.ts'
+import { decide, headDigest } from '../../store/approvals.ts'
+import { guard, heads } from '../guard.ts'
+import { watched, world } from './world.ts'
 
 const PR = 'https://github.com/acme/widget/pull/375'
+
+function committed(): { dir: string; sha: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'cf-guard-'))
+  execFileSync('git', ['init', '-q'], { cwd: dir })
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'one'], { cwd: dir })
+  return { dir, sha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim() }
+}
+
+test('guard holds a push onto an open PR head until the ceo signs', () => {
+  const w = world()
+  const { dir, sha } = committed()
+  const wire = { ...watched([], w.root, 1), heads: (): string[] => [PR] }
+  expect(guard(w.db, w.root, 1, dir, 'HEAD:refs/heads/topic', wire)).toEqual({ outcome: 'needs_coo', spans: ['pr_head_guard'],
+    note: `topic is the head of ${PR}; no ceo approval row for ${sha.slice(0, 12)}` })
+  decide(w.db, 'plan', 1, headDigest(sha), null)
+  expect(guard(w.db, w.root, 1, dir, 'HEAD:refs/heads/topic', wire)).toBeNull()
+})
+
+test('guard passes a push onto a branch that heads no open PR', () => {
+  const w = world()
+  const wire = { ...watched([], w.root, 1), heads: (): string[] => [] }
+  expect(guard(w.db, w.root, 1, committed().dir, 'HEAD:refs/heads/topic', wire)).toBeNull()
+})
 
 function cloneOf(origin: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'cf-guard-'))

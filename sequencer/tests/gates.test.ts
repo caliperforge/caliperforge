@@ -338,6 +338,45 @@ test('a red clippy on a harness crate refuses as lint', () => {
   expect(gated(src, gates(src, RS, [], RS.files), run)).toMatchObject({ script: 'lint', command: 'cargo clippy --all-targets -- -D warnings (in harness/keychain/)', code: '101' })
 })
 
+const KEYCHAIN = {
+  'settings.gradle.kts': '', gradlew: '', 'go.mod': 'module x\n',
+  'adapters/kotlin/build.gradle.kts': '', 'adapters/kotlin/adapter_test.go': '', 'adapters/kotlin/src/main/kotlin/Adapter.kt': '',
+}
+
+const ADAPTER = 'adapters/kotlin/src/main/kotlin/Adapter.kt'
+
+const WRAPPED = [
+  { script: 'build', bin: './gradlew', args: [':adapters:kotlin:installDist', 'check'], dir: '' },
+  { script: 'test', bin: 'go', args: ['test', './adapters/kotlin/'], dir: '' },
+]
+
+const kt = (files: Record<string, string>, listed = [ADAPTER]): ReturnType<typeof gates> => gates(nested(files), { language: 'kotlin', files: listed })
+
+test('a Gradle root above runs its wrapper, then go test', () => {
+  expect(kt(KEYCHAIN)).toEqual(WRAPPED)
+  expect(kt(KEYCHAIN, ['settings.gradle.kts', 'adapters/kotlin/build.gradle.kts', ADAPTER])).toEqual(WRAPPED)
+})
+
+test('a red ./gradlew stops before go test', () => {
+  const src = nested(KEYCHAIN)
+  const bins: string[] = []
+  const run: Run = (...[, , bin]) => {
+    bins.push(bin ?? '')
+    return bin === './gradlew' ? { ok: false, code: '1', output: 'BUILD FAILED' } : { ok: true, output: '' }
+  }
+  expect(gated(src, gates(src, { language: 'kotlin', files: [ADAPTER] }), run)).toMatchObject({ script: 'build', command: './gradlew :adapters:kotlin:installDist check', code: '1' })
+  expect(bins).toEqual(['./gradlew'])
+})
+
+const without = (path: string): Record<string, string> => Object.fromEntries(Object.entries(KEYCHAIN).filter(([p]) => p !== path))
+
+test('no wrapper root, or a root project, keeps gradle', () => {
+  expect(kt(without('gradlew'))).toEqual([{ script: 'test', bin: 'gradle', args: ['installDist', 'test'], dir: 'adapters/kotlin' }])
+  expect(kt({ 'settings.gradle.kts': '', gradlew: '', 'build.gradle.kts': '', 'src/main/kotlin/A.kt': '' }, ['src/main/kotlin/A.kt']))
+    .toEqual([{ script: 'test', bin: 'gradle', args: ['installDist', 'test'], dir: '' }])
+  expect(kt(without('adapters/kotlin/adapter_test.go'))).toEqual(WRAPPED.slice(0, 1))
+})
+
 test('D6 no lockfile: no install gate, npm runs the scripts', () => {
   expect(ts(nested({ 'ts/package.json': PACKAGE }))).toEqual([
     { script: 'lint', bin: 'npm', args: ['run', 'lint'], dir: 'ts' },

@@ -160,6 +160,18 @@ export function costs(db: Db): Cost[] {
     FROM runs WHERE ${LAST_DAY} GROUP BY provider, model ORDER BY provider, model`).all() as Cost[]
 }
 
+export interface BriefWeek { runs: number; cost: number; landed: number }
+
+const IN_WEEK = 'julianday(at) >= julianday(@now, @from) AND julianday(at) < julianday(@now, @to)'
+
+export function briefWeeks(db: Db, now: Date): BriefWeek[] {
+  const query = db.prepare(`SELECT count(*) AS runs, coalesce(sum(cost_computed_usd), 0) AS cost,
+    (SELECT count(*) FROM (SELECT max(r.at) AS at FROM plans p JOIN runs r ON r.plan = p.id WHERE p.state = 'done' GROUP BY p.id)
+      WHERE ${IN_WEEK}) AS landed
+    FROM runs WHERE seat = 'brief_writer' AND ${IN_WEEK}`)
+  return [['-7 day', '+0 day'], ['-14 day', '-7 day']].map(([from, to]) => query.get({ now: now.toISOString(), from, to }) as BriefWeek)
+}
+
 export interface Share { total: number; tail: number }
 
 export function tail(db: Db, now: Date): { week: Share; last: Share } {

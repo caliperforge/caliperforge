@@ -148,6 +148,17 @@ test('D2 internal python steps 4 and 5 log mode review, staffed', async () => {
   ])
 })
 
+test('a mostly-Rust diff staffs step 4 only by Rust', async () => {
+  const w = world()
+  checkout(w.root, 1, 'acme/widget', 'widget-12-a1')
+  built(w.root, 1, 'export const two = 2')
+  writeFileSync(join(srcDir(w.root, 1), 'src/lib.rs'), 'fn a() {}\n'.repeat(10))
+  put(w.root, 1, 'issue.md', '# hello\n\n- D1 add `hello()` in `src/hello.ts`\n')
+  const row = { ...plan(w.db, 1), origin: 'https://github.com/caliperforge/cf/issues/1' }
+  for (const step of [at(4, 'rust'), at(5)]) await fireLanded(w.db, w.root, row, step, stub(CARRIED))
+  expect(runRows(w.db).map((r) => r.staffed)).toEqual(['rust_specialist', 'typescript_specialist'])
+})
+
 function blinded(): { root: string; bench: ReturnType<typeof blind> } {
   const w = world()
   checkout(w.root, 1, 'acme/widget', 'widget-12-a1')

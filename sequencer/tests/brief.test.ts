@@ -733,6 +733,28 @@ test('an unclear reply holds for the COO and spends no retry', async () => {
     .toEqual({ held_by: 'coo', held_why: `brief_writer: ${question}` })
 })
 
+test('a latest stable pin holds unfired until the director pins it', async () => {
+  const w = mine()
+  await tick(w.db, w.root, stub(CARRIED))
+  put(w.root, ID, 'ask.md', `${askOf(w)}\nPin \`left-pad\` exactly at the latest stable on npm.\n`)
+  const packets: Packet[] = []
+  const writes = (): number => runRows(w.db).filter((r) => r.seat === 'brief_writer').length
+  const fired = (await tick(w.db, w.root, stub(CARRIED, 0, undefined, (p) => packets.push(p))))[0]
+
+  expect(fired).toMatchObject({ step: 1, outcome: 'needs_ceo', state: 'blocked_on_ceo',
+    note: holding('brief_writer: the ask pins a dependency at the latest stable') })
+  expect(maybe(w.root, ID, 'question.md')).toContain('(Pin `left-pad` exactly at the latest stable on npm.)')
+  expect(holdOf(w.db, ID)).toMatchObject({ held_by: 'coo' })
+  expect(writes()).toBe(0)
+  expect(packets.filter((p) => p.prompt.includes(TEMPLATE))).toEqual([])
+
+  put(w.root, ID, 'ask.md', `${askOf(w)}\n## Answer from the director (2026-12-05)\n\n2.60.0 at 5e055f15c287aa3df3b1909327b69b198ee9cbc3\n`)
+  returnToLane(w.db, ID, 'director')
+  expect((await tick(w.db, w.root, stub(CARRIED, 0, undefined, (p) => packets.push(p))))[0])
+    .toMatchObject({ step: 1, outcome: 'pass', note: 'brief_writer: brief written' })
+  expect(writes()).toBe(1)
+})
+
 test('D3: a claimed reply holds step 1 with its evidence', async () => {
   const w = world()
   await tick(w.db, w.root, stub(CARRIED))

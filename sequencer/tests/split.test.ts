@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import type { Packet, Provider } from '../../providers/kind.ts'
 import { shape, split, STANDING, unclear, wide } from '../brief.ts'
 import { tick } from '../index.ts'
 import { assembly, onto } from '../home.ts'
@@ -154,6 +155,47 @@ test('an internal split files parts, first queued, parent unbuilt', async () => 
   expect(allParts(w.db).find((p) => p.n === 1)).toMatchObject({ body: expect.stringContaining('After: #901') as unknown })
   expect(parts[0]?.body).not.toContain('**Question:**')
   expect(maybe(w.root, first, 'ask.md')).not.toContain('## Output of part')
+  expect(maybe(w.root, first, 'ask.md')).not.toContain("## Files the parent's brief read")
+})
+
+/** The stub, its brief writer opening `paths` in the parent's checkout. */
+function reading(w: World, paths: string[], brief: string): Provider {
+  const inner = stub(CARRIED, 0, undefined, undefined, brief)
+  const line = (path: string): string => `${JSON.stringify({ type: 'assistant',
+    message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: join(srcDir(w.root, ID), path) } }] } })}\n`
+  return { ...inner, fire: async (packet) => {
+    const fired = await inner.fire(packet)
+    if (packet.prompt.includes('# brief_writer')) appendFileSync(packet.transcript, paths.map(line).join(''))
+    return fired
+  } }
+}
+
+const READ = "\n\n## Files the parent's brief read\n\n- src/hello.ts\n"
+
+async function readSplit(): Promise<World> {
+  const w = mine()
+  await tick(w.db, w.root, stub(CARRIED), undefined, undefined, watched([], w.root, ID))
+  await tick(w.db, w.root, reading(w, ['src/hello.ts', '../../schema/0001_init.sql', 'src/hello.ts'], PARTS), undefined, undefined, watched([], w.root, ID))
+  return w
+}
+
+test("a part's ask lists the parent brief's files; one brief run", async () => {
+  const w = await readSplit()
+  const a = partPlan(w, 0) ?? 0
+  expect(maybe(w.root, a, 'ask.md')?.endsWith(READ)).toBe(true)
+  const prompts: string[] = []
+  const seen = (p: Packet): void => { if (p.prompt.includes('# brief_writer')) prompts.push(p.prompt) }
+  const once = (): ReturnType<typeof tick> => tick(w.db, w.root, stub(CARRIED, 0, undefined, seen), undefined, undefined, watched([], w.root, a))
+  const fired = [...await once(), ...await once()]
+  expect(fired.filter((f) => f.step === 1)).toMatchObject([{ plan: a, outcome: 'pass', note: 'brief_writer: brief written' }])
+  expect(prompts).toHaveLength(1)
+  expect(prompts[0]).toContain(READ)
+})
+
+test("a part queued on a landing lists the parent brief's files", async () => {
+  const w = await readSplit()
+  landing(w, 0, [])
+  expect(maybe(w.root, partPlan(w, 1) ?? 0, 'ask.md')?.endsWith(READ)).toBe(true)
 })
 
 test('parentCarried', () => {

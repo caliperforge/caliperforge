@@ -1,10 +1,12 @@
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import type { Board, Gh } from '../rails/ci-green/index.ts'
 import { eventsOf, logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { allParts, partAt } from '../store/parts.ts'
 import { over } from '../store/over.ts'
 import { planById } from '../store/plans.ts'
+import { lastTranscript } from '../store/runs.ts'
+import { opened } from '../store/transcript.ts'
 import { landed } from './landed.ts'
 import { LETTERS } from './ordered.ts'
 import { output } from './output.ts'
@@ -66,6 +68,14 @@ export function handed(db: Db, root: string, parent: number, n: number, body: st
   const plan = after === null ? null : partAt(db, parent, after)?.plan ?? null
   const folder = plan === null ? null : output(root, planById(db, plan))
   return after === null || folder === null ? body : `${body.trimEnd()}\n\n## Output of part ${LETTERS[after] ?? String(after)}\n\n- ${folder}\n`
+}
+
+/** `ask` followed by the files the parent's last brief run opened in its checkout; null for a part no brief writer reads. */
+export function preread(db: Db, root: string, parent: number | null, ask: string): string {
+  if (parent === null) return ask
+  const src = srcDir(root, parent)
+  const paths = [...new Set(opened(lastTranscript(db, parent, 1)).map((path) => relative(src, path)))].filter((path) => path !== '' && !path.startsWith('..'))
+  return paths.length === 0 ? ask : `${ask.trimEnd()}\n\n## Files the parent's brief read\n\n${paths.map((p) => `- ${p}`).join('\n')}\n`
 }
 
 function download(root: string, plan: number, run: Ran, gh: Gh): string {

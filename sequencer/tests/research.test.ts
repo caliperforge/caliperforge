@@ -142,7 +142,9 @@ test('stated D4: after quote_missing an unsourced line refuses', async () => {
 })
 
 test('check D1: a code span holding ... is one sentence', async () => {
-  expect(await checked('Build it with `pnpm install` then `pnpm --filter @ultrafuzz/cli... build` [source:1].'))
+  const quote = 'pnpm install && pnpm --filter @ultrafuzz/cli... build'
+  serve(quote)
+  expect(await checked('Build it with `pnpm install` then `pnpm --filter @ultrafuzz/cli... build` [source:1].', quoted('https://a.example/doc', quote)))
     .toEqual({ outcome: 'pass', spans: [], note: '1 sentence(s) checked against 1 url(s)' })
 })
 
@@ -199,6 +201,40 @@ test('a job log gh cannot read is a dead source', async () => {
   gh('echo "HTTP 404: Not Found" >&2\nexit 1')
   expect(await checked('Phase 5 wrote 12 rows [source:1].', quoted(JOB, 'phase 5: 12 rows')))
     .toMatchObject({ outcome: 'refuse', spans: ['research.dead_source'], note: expect.stringContaining(`dead source: ${JOB} (`) as unknown })
+})
+
+const SINCE = 'The schema moved on 2026-12-02 [source:1].'
+
+const VERSION = 'Run `cf map` on v11.2 [source:1].'
+
+test.each([
+  [SINCE, `"2026-12-02" in "${SINCE}"`],
+  [VERSION, `"cf map" in "${VERSION}", "11.2" in "${VERSION}"`],
+])('a token off its cited quote is refused: %s', async (answer, missing) => {
+  expect(await checked(answer)).toEqual({ outcome: 'refuse', spans: ['research.claim_unquoted'], note: `not in the cited quote: ${missing}` })
+})
+
+test('a date, code span and version in the quote pass', async () => {
+  const quote = 'On 2026-12-02 `cf map` shipped in v11.2.'
+  serve(quote)
+  expect(await checked('Run `cf map` on v11.2 since 2026-12-02 [source:1].', quoted('https://a.example/doc', quote)))
+    .toEqual({ outcome: 'pass', spans: [], note: '1 sentence(s) checked against 1 url(s)' })
+})
+
+test('unsourced and quote_missing refuse before claim_unquoted', async () => {
+  expect(await checked(`${SINCE} It never moves.`)).toMatchObject({ spans: ['research.unsourced'] })
+  fetched.mockResolvedValue(new Response('The cap is 4.'))
+  expect(await checked(SINCE)).toMatchObject({ spans: ['research.quote_missing'] })
+})
+
+test('a date off its quote goes back to gather unreviewed', async () => {
+  const w = researching()
+  const reply = FOUND.replace('The cap is 3 [source:1].', 'The cap is 3 since 2026-12-02 [source:1].')
+  for (let n = 0; n < 6 && !kindsOf(w.db, 1).some((e) => e.kind === 'check'); n += 1) await tick(w.db, w.root, seats(reply))
+  expect(kindsOf(w.db, 1).at(-1)).toEqual({ kind: 'check', outcome: 'refuse' })
+  expect(maybe(w.root, 1, 'refusal.md')).toContain('"2026-12-02" in "The cap is 3 since 2026-12-02 [source:1]."')
+  expect(plan(w.db, 1).step).toBe(1)
+  expect(ran(w)).toEqual(['researcher'])
 })
 
 const HTML = '<html><head><style>p { color: red }</style><SCRIPT type="x">var decoy = "The cap is 9."</script></head>'
@@ -752,7 +788,8 @@ const PROMPTED = '**23 Sep:** The cap is 3 [source:1].\n\n## Not found\n\nNo pag
   'No source says whether another cap exists.\n\n## Still unknown\n\nWhen the cap last moved.'
 
 test('prompt D3: an answer laid out as the prompt says is recorded', async () => {
-  expect(await checked(PROMPTED)).toMatchObject({ outcome: 'pass', note: '1 sentence(s) checked against 1 url(s)' })
+  serve('On 23 Sep the cap is 3.')
+  expect(await checked(PROMPTED, quoted('https://a.example/doc', '23 Sep the cap is 3.'))).toMatchObject({ outcome: 'pass', note: '1 sentence(s) checked against 1 url(s)' })
   const { w, wire } = reviewed(PROMPTED)
   expect(record(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'pass' })
   expect(readFileSync(join(findings(w), named), 'utf8'))

@@ -295,6 +295,12 @@
   where: "kind = 'gather' AND outcome = 'refuse' AND message LIKE '%where the fuzz-rig checkout is cut: use ~/cf_work/out-%'"
   gap: 14d
   expected: 0
+- name: handback_tree_moved
+  table: events
+  column: at
+  where: "kind = 'return' AND message = 'step 3 → 2' AND (SELECT c.message FROM events c WHERE c.plan = events.plan AND c.id < events.id AND c.outcome = 'escalate' ORDER BY c.id DESC LIMIT 1) LIKE 'completion-audit: cannot-be-done:%'"
+  gap: 14d
+  expected: 0
 - name: own_gradle_gate
   table: verdicts
   column: id

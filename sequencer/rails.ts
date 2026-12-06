@@ -36,6 +36,7 @@ import { unlock } from './lock.ts'
 import { seat } from '../runner/rules.ts'
 import { broken, renumbered, strays } from './fence.ts'
 import { fenceFor, languageFor } from './route.ts'
+import { stamped } from './stamped.ts'
 import { unassembled } from './unassembled.ts'
 import { diffOf, doneIds, drop, get, handedBack as handbackOf, maybe, planDir, PR_BRANCH, put, srcDir } from './workspace.ts'
 import type { Wire } from './push.ts'
@@ -66,7 +67,7 @@ export function preReview(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   const handback = bare ? '' : handbackOf(root, plan.id)
   const diff = diffOf(root, plan.id), waived = waivers(root, plan.id, digestOf(diff))
   if (bare && filesOf(db, plan.id).length === 0) recordFiles(db, plan.id, parse(diff).map((f) => ({ path: f.path, is_new: false })))
-  const unaudited = bare || waived.has('completion-audit') ? null : completed(db, root, plan.id, handback, diff)
+  const unaudited = bare || waived.has('completion-audit') ? null : completed(db, root, plan, handback, diff)
   if (unaudited !== null) return unaudited
   for (const [rail, run] of rest(db, root, plan, handback, diff, on).filter(([rail]) => !waived.has(rail))) {
     const verdict = run()
@@ -81,21 +82,19 @@ export function unbuilt(root: string, plan: number): boolean {
   return maybe(root, plan, PR_BRANCH) !== null && maybe(root, plan, 'step-2.handback.md') === null
 }
 
-function completed(db: Db, root: string, plan: number, handback: string, diff: string): Outcome | null {
-  const stop = undone(handback, judged(root, plan, diff, handback), get(root, plan, 'issue.md'))
-  if (stop.outcome !== 'pass') {
-    record(db, plan, stop, 0)
-    return { outcome: 'needs_ceo', spans: stop.spans, note: `completion-audit: ${stop.message}` }
-  }
-  const prev = maybe(root, plan, 'step-2.handback.prev.md') ?? ''
-  const ids = [...(maybe(root, plan, 'findings.md') ?? '').matchAll(/^- (G\d+) /gm)].map((m) => m[1] ?? '')
-  const first = audit(handback, [...doneIds(get(root, plan, 'issue.md')), ...ids], prev, diff)
-  record(db, plan, first, 0)
-  if (first.outcome !== 'pass') return unfinishedFirst(root, plan, named('completion-audit', first))
-  const open = [...(maybe(root, plan, 'findings.open.md') ?? '').matchAll(/^- (F\d+) /gm)].map((m) => m[1] ?? '')
+function completed(db: Db, root: string, plan: PlanRow, handback: string, diff: string): Outcome | null {
+  const stop = undone(handback, judged(root, plan.id, diff, handback), get(root, plan.id, 'issue.md'))
+  const held = stamped(db, root, plan, handback, stop)
+  if (held !== null) return held
+  const prev = maybe(root, plan.id, 'step-2.handback.prev.md') ?? ''
+  const ids = [...(maybe(root, plan.id, 'findings.md') ?? '').matchAll(/^- (G\d+) /gm)].map((m) => m[1] ?? '')
+  const first = audit(handback, [...doneIds(get(root, plan.id, 'issue.md')), ...ids], prev, diff)
+  record(db, plan.id, first, 0)
+  if (first.outcome !== 'pass') return unfinishedFirst(root, plan.id, named('completion-audit', first))
+  const open = [...(maybe(root, plan.id, 'findings.open.md') ?? '').matchAll(/^- (F\d+) /gm)].map((m) => m[1] ?? '')
   if (open.length === 0) return null
   const owed = answers(handback, open)
-  record(db, plan, owed, 0)
+  record(db, plan.id, owed, 0)
   return owed.outcome === 'pass' ? null : named('completion-audit', owed)
 }
 

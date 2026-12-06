@@ -118,6 +118,15 @@ export function runsOf(db: Db, plan: number): Record<string, string | number>[] 
   return db.prepare('SELECT id, step, seat, exit FROM runs WHERE plan = ? ORDER BY id').all(plan) as Record<string, string | number>[]
 }
 
+export interface Week { runs: number; plans: number }
+
+export function measured(db: Db, now: Date): [Week, Week] {
+  return db.prepare(`SELECT count(r.id) AS runs, count(DISTINCT r.plan) AS plans FROM (SELECT 0 AS n UNION ALL SELECT 1) w
+    LEFT JOIN runs r ON r.seat = 'measurer' AND julianday(r.at) <= julianday(@now)
+      AND CAST((julianday(@now) - julianday(r.at)) / 7 AS INTEGER) = w.n
+    GROUP BY w.n ORDER BY w.n`).all({ now: now.toISOString() }) as [Week, Week]
+}
+
 export function verdictsOf(db: Db, plan: number): Record<string, string | number | null>[] {
   return db.prepare('SELECT id, gate, step, outcome, origin_ref FROM verdicts WHERE plan = ? ORDER BY id')
     .all(plan) as Record<string, string | number | null>[]
@@ -149,6 +158,18 @@ export function costs(db: Db): Cost[] {
     sum(cache_read_tokens) AS cache_read_tokens, sum(output_tokens) AS output_tokens,
     sum(cost_computed_usd) AS computed, sum(cost_usd) AS reported
     FROM runs WHERE ${LAST_DAY} GROUP BY provider, model ORDER BY provider, model`).all() as Cost[]
+}
+
+export interface BriefWeek { runs: number; cost: number; landed: number }
+
+const IN_WEEK = 'julianday(at) >= julianday(@now, @from) AND julianday(at) < julianday(@now, @to)'
+
+export function briefWeeks(db: Db, now: Date): BriefWeek[] {
+  const query = db.prepare(`SELECT count(*) AS runs, coalesce(sum(cost_computed_usd), 0) AS cost,
+    (SELECT count(*) FROM (SELECT max(r.at) AS at FROM plans p JOIN runs r ON r.plan = p.id WHERE p.state = 'done' GROUP BY p.id)
+      WHERE ${IN_WEEK}) AS landed
+    FROM runs WHERE seat = 'brief_writer' AND ${IN_WEEK}`)
+  return [['-7 day', '+0 day'], ['-14 day', '-7 day']].map(([from, to]) => query.get({ now: now.toISOString(), from, to }) as BriefWeek)
 }
 
 export interface Share { total: number; tail: number }

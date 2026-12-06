@@ -16,6 +16,7 @@ import { underpowered } from '../store/bench.ts'
 import { directorDays } from '../store/decisions.ts'
 import { overdue, week } from '../store/drift.ts'
 import { fixes, handUps, logged, repriced } from '../store/events.ts'
+import { briefWeeks } from '../store/brief.ts'
 import { escapesWeek } from '../store/escapes.ts'
 import { holderOf, HOLDERS, overlapWaits, parked, pipeNamed } from '../store/plans.ts'
 import { biggest, hourly } from '../store/readings.ts'
@@ -23,7 +24,8 @@ import { tally } from '../store/record.ts'
 import { backfillTickets } from '../store/tickets.ts'
 import { backfill } from '../store/transcript.ts'
 import { actors, actorSection, byType, type ByType, caught, caughtSection, costs, costSection, crashes, day, fileWaits, halted, hands, healthSection, heavySection, heldBy, laneLine,
-  misses, missSection, open as openPlans, rulings, section, tail, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
+  measured, misses, missSection, open as openPlans, rulings, section, tail, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
+import { briefCostSection } from './brief-cost.ts'
 import { check, fill } from './digests.ts'
 import { directorSection, fixerLine, handUpLine } from './director.ts'
 import { decisionSection, driftSection } from './drift.ts'
@@ -33,6 +35,7 @@ import { desk, gh } from './gh.ts'
 import { greptileLine } from './greptile.ts'
 import { write as writeMap } from './map.ts'
 import { ack, line, unread } from './inbox.ts'
+import { measureLine } from './measured.ts'
 import { openingLines } from './openings.ts'
 import { outsideSection } from './outside.ts'
 import { refusalDays, refusalSection } from './refusals.ts'
@@ -240,6 +243,7 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     const d = day(handle)
     out(`last 24 h\n  ${String(d.runs)} run(s)\t${String(d.tokens)} tokens\t${d.seconds.toFixed(1)}s\n`)
     out(costSection(costs(handle), unpriced(handle)))
+    out(briefCostSection(briefWeeks(handle, new Date())))
     out(tailLine(tail(handle, new Date())))
     out(refusalSection(refusalDays(handle, new Date())))
     const now = new Date()
@@ -248,5 +252,6 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     out(directorSection(directorDays(handle, now), now))
     out(actorSection(actors(handle, now), hands(now, gh)))
     out(ticketSection(tickets(handle)))
+    out(measureLine(measured(handle, now)))
   })
 }

@@ -6,10 +6,11 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
 import { registerLanes } from '../cf-lanes.ts'
 import { registerPlans } from '../cf-plans.ts'
-import { actors, actorSection, costs, costSection, crashes, fileWaits, hands, healthSection, heavySection, heldBy, line, misses, missSection, rulings, section,
+import { actors, actorSection, costs, costSection, crashes, fileWaits, hands, healthSection, heavySection, heldBy, line, measured, misses, missSection, rulings, section,
   tail, ticketSection, tickets, unkeptLines, unpriced, waitLine, waits, caught, caughtSection } from '../brief.ts'
 import type { Answer, Desk } from '../gh.ts'
 import { greptileLine } from '../greptile.ts'
+import { measureLine } from '../measured.ts'
 import { openingLines } from '../openings.ts'
 import { outsideSection } from '../outside.ts'
 import { refusalDays, refusalSection } from '../refusals.ts'
@@ -18,6 +19,7 @@ import { benchSection } from '../underpowered.ts'
 import { directorSection, fixerLine, handUpLine } from '../director.ts'
 import { decisionSection, driftSection } from '../drift.ts'
 import { escapeSection } from '../escapes.ts'
+import { briefCostSection } from '../brief-cost.ts'
 import { CRASHED } from '../watch.ts'
 import { holder, take } from '../../sequencer/heavy.ts'
 import { hold } from '../../sequencer/hold.ts'
@@ -28,7 +30,7 @@ import type { Listed } from '../../precedents/openings.ts'
 import { record as addScore, underpowered } from '../../store/bench.ts'
 import { decided, directorDays } from '../../store/decisions.ts'
 import { addFinding, closeFinding, type Finding, overdue, week } from '../../store/drift.ts'
-import { addPrice, addRun } from '../../store/brief.ts'
+import { addPrice, addRun, briefWeeks } from '../../store/brief.ts'
 import { escapesWeek, keepEscapes } from '../../store/escapes.ts'
 import { type Event, fixes, handUps, logged, repriced } from '../../store/events.ts'
 import { record as listFiles } from '../../store/files.ts'
@@ -52,7 +54,7 @@ const SEATS: Record<number, string> = { 2: 'typescript_specialist', 4: 'code_qua
 
 function world(): Db {
   const db = fresh(schema)
-  for (const seat of [...Object.values(SEATS), 'orchestrator', 'coo_lite', 'director', 'fixer']) {
+  for (const seat of [...Object.values(SEATS), 'orchestrator', 'coo_lite', 'director', 'fixer', 'measurer']) {
     addRule(db, { id: seat, kind: 'card', path: 'seats/seat.md', content_hash: HASH, loaded_at: '2026-09-19' })
   }
   addAccount(db, { id: 1, repo: 'acme/widget', measured_at: '2026-09-19', maintainers: 2, doors: 1, last_outsider_merge: '2026-09-19',
@@ -315,6 +317,25 @@ test('tickets() reads db alone: no provider, no gh, one statement', () => {
   expect(tickets).toHaveLength(1)
   expect(seen).toHaveLength(1)
   expect(seen[0]).toContain('FROM runs r JOIN plans p')
+})
+
+test('measurer runs per plan read this week and the week before', () => {
+  const db = world()
+  plan(db, 1, 'running', null)
+  plan(db, 2, 'running', null)
+  for (const h of ['01', '02', '03']) run(db, 1, 1, `2026-09-19 ${h}:00:00`, 60, 100, 'measurer')
+  for (const h of ['01', '02', '03', '04']) run(db, 1, 1, `2026-09-10 ${h}:00:00`, 60, 100, 'measurer')
+  run(db, 2, 1, '2026-09-18 01:00:00', 60, 100, 'measurer')
+  run(db, 1, 1, '2026-09-05 12:00:00', 60, 100, 'measurer')
+  run(db, 1, 1, '2026-09-21 01:00:00', 60, 100, 'measurer')
+  run(db, 1, 1, '2026-09-19 04:00:00', 60, 100, 'fixer')
+  expect(measureLine(measured(db, NOW))).toBe('measurer runs per measure plan\tthis week 4 run(s)/2 plan(s) = 2.0' +
+    '\tweek before 4 run(s)/1 plan(s) = 4.0\n')
+})
+
+test('a week with no measurer run reads a dash, not NaN', () => {
+  expect(measureLine(measured(world(), NOW)))
+    .toBe('measurer runs per measure plan\tthis week 0 run(s)/0 plan(s) = -\tweek before 0 run(s)/0 plan(s) = -\n')
 })
 
 test('waits line counts live plans per stored reason, sorted', () => {
@@ -765,6 +786,42 @@ test('priced models get no price line; day-old runs count nowhere', () => {
 test('D4 an empty day prints none', () => {
   const db = world()
   expect(costSection(costs(db), unpriced(db))).toBe('cost last 24 h by model (0)\n  none\n')
+})
+
+function briefed(db: Db, id: number, at: string, usd: number | null): void {
+  run(db, id, 1, at, 60, 100, 'brief_writer')
+  if (usd !== null) db.exec(`UPDATE runs SET cost_computed_usd = ${String(usd)} WHERE id = last_insert_rowid()`)
+}
+
+function briefWorld(): Db {
+  const db = world()
+  addRule(db, { id: 'brief_writer', kind: 'card', path: 'seats/seat.md', content_hash: HASH, loaded_at: '2026-09-19' })
+  return db
+}
+
+test('brief_writer cost per landed ticket, this week and last', () => {
+  const db = briefWorld()
+  plan(db, 1, 'done', 25)
+  briefed(db, 1, '2026-09-18 09:00:00', 1)
+  run(db, 1, 2, '2026-09-19 09:00:00')
+  plan(db, 2, 'done', 26)
+  briefed(db, 2, '2026-09-14 09:00:00', 2)
+  plan(db, 3, 'refused', 27)
+  briefed(db, 3, '2026-09-10 09:00:00', 1.5)
+  plan(db, 4, 'done', 28)
+  briefed(db, 4, '2026-08-30 09:00:00', 9)
+  const weeks = briefWeeks(db, NOW)
+  expect(weeks).toEqual([{ runs: 2, cost: 3, landed: 2 }, { runs: 1, cost: 1.5, landed: 0 }])
+  expect(briefCostSection(weeks)).toBe('brief_writer computed cost per landed ticket, last 7 d against the 7 d before\n' +
+    '  last 7 d\t2 run(s)\t$3.00\t2 landed\t$1.50 per landed\n' +
+    '  7 d before\t1 run(s)\t$1.50\t0 landed\t- per landed\n')
+})
+
+test('an unpriced brief_writer run adds a run and $0', () => {
+  const db = briefWorld()
+  plan(db, 1, 'running', 25)
+  briefed(db, 1, '2026-09-18 09:00:00', null)
+  expect(briefWeeks(db, NOW)).toEqual([{ runs: 1, cost: 0, landed: 0 }, { runs: 0, cost: 0, landed: 0 }])
 })
 
 test('spend share over 6 runs, this week and last', () => {

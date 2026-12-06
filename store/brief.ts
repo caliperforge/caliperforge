@@ -118,6 +118,15 @@ export function runsOf(db: Db, plan: number): Record<string, string | number>[] 
   return db.prepare('SELECT id, step, seat, exit FROM runs WHERE plan = ? ORDER BY id').all(plan) as Record<string, string | number>[]
 }
 
+export interface Week { runs: number; plans: number }
+
+export function measured(db: Db, now: Date): [Week, Week] {
+  return db.prepare(`SELECT count(r.id) AS runs, count(DISTINCT r.plan) AS plans FROM (SELECT 0 AS n UNION ALL SELECT 1) w
+    LEFT JOIN runs r ON r.seat = 'measurer' AND julianday(r.at) <= julianday(@now)
+      AND CAST((julianday(@now) - julianday(r.at)) / 7 AS INTEGER) = w.n
+    GROUP BY w.n ORDER BY w.n`).all({ now: now.toISOString() }) as [Week, Week]
+}
+
 export function verdictsOf(db: Db, plan: number): Record<string, string | number | null>[] {
   return db.prepare('SELECT id, gate, step, outcome, origin_ref FROM verdicts WHERE plan = ? ORDER BY id')
     .all(plan) as Record<string, string | number | null>[]

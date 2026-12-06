@@ -87,6 +87,21 @@ function plainly(answer: string, failing: { claim: string; url: string }[]): str
   }, answer)
 }
 
+const TOKENS = [/`([^`]*)`/g, /\d{4}-\d{2}-\d{2}/g, /\d+(?:[.,]\d+)*/g]
+
+function unquoted(claims: { sentence: string }[], sources: Source[]): Outcome | null {
+  const failing = claims.filter(({ sentence }) => MARK.test(sentence)).flatMap(({ sentence }) => {
+    const quotes = [...sentence.matchAll(/\[source:(\d+)\]/g)].flatMap((m) => {
+      const s = sources[Number(m[1]) - 1]
+      return s === undefined ? [] : [flat('run' in s ? s.run.quote : s.quote)]
+    })
+    const tokens = TOKENS.reduce(({ rest, got }, re) => ({ rest: rest.replace(re, ' '), got: [...got, ...[...rest.matchAll(re)].map((m) => m[1] ?? m[0])] }),
+      { rest: sentence.replace(/\[source:\d+\]/g, '').replace(LINK, ''), got: [] as string[] }).got
+    return tokens.filter((t) => !quotes.some((q) => q.includes(t))).map((t) => `"${t}" in "${sentence}"`)
+  })
+  return failing.length > 0 ? { outcome: 'refuse', spans: ['research.claim_unquoted'], note: `not in the cited quote: ${failing.join(', ')}` } : null
+}
+
 export async function verified(ask: string, answer: string, sources: Source[], runs: Ran[], head: () => string, stated?: (answer: string) => void): Promise<Outcome> {
   if (sources.length === 0) return { outcome: 'pass', spans: [], note: 'no sources: nothing found' }
   const asked = bare(ask)
@@ -112,5 +127,7 @@ export async function verified(ask: string, answer: string, sources: Source[], r
     return { outcome: 'pass', spans: [], note: `quote not on the page again, stated plainly with its URL for ${missing.join(', ')}` }
   }
   if (missing.length > 0) return { outcome: 'refuse', spans: ['research.quote_missing'], note: `quote not on the page for ${missing.join(', ')}` }
+  const past = unquoted(claims, sources)
+  if (past !== null) return past
   return { outcome: 'pass', spans: [], note: `${String(claims.length)} sentence(s) checked against ${String(pages.size)} url(s)` }
 }

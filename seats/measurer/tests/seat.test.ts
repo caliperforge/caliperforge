@@ -15,7 +15,7 @@ test('D7: the manifest runs uv and writes only .cf/measure', () => {
     seat: 'measurer', model: 'claude-opus-5-5', effort: 'medium',
     tools: ['Read', 'Grep', 'Glob', 'WebFetch', 'Write', 'Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(modal run:*)',
       'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)',
-      'Bash(gh api:*)', 'Bash(gh workflow run:*)'],
+      'Bash(gh api:*)', 'Bash(gh workflow run:*)', 'Bash(cf research check:*)'],
     write_paths: ['.cf/measure'],
   })
 })
@@ -112,6 +112,13 @@ test('the prompt runs the Anthropic API only within # Ceiling', () => {
   const ceiling = seat(root, 'measurer').prompt.split('\n\n').find((p) => p.includes('`# Ceiling`')) ?? ''
   for (const part of ['Anthropic API', 'runs only when its estimated tokens fit under that number', 'it is not run',
     'quotes the input and output tokens the API reports']) expect(ceiling).toContain(part)
+})
+
+test('the measurer checks its draft before handing in', () => {
+  const { manifest, prompt } = seat(root, 'measurer')
+  expect(admitted(manifest.tools, 'cf research check .cf/measure/draft.md')).toBe(true)
+  const checked = prompt.slice(prompt.indexOf('## Check before handing in'), prompt.indexOf('## Closing fence'))
+  for (const part of ['## Check before handing in', '`# Before you hand in`', '`cf research check .cf/measure/draft.md`']) expect(checked).toContain(part)
 })
 
 test('the prompt answers from # Measured without measuring', () => {

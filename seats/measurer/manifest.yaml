@@ -19,5 +19,6 @@ tools:
   - Bash(git submodule update --init:*)
   - Bash(gh api:*)
   - Bash(gh workflow run:*)
+  - Bash(cf research check:*)
 write_paths:
   - .cf/measure

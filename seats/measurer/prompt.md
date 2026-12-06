@@ -112,6 +112,11 @@ reason: <the command or file the ask needs, and which rule above bars it>
 ---
 ```
 
+## Check before handing in
+
+When the input carries `# Before you hand in`, write the answer and its closing fence to `.cf/measure/draft.md`, then run
+`cf research check .cf/measure/draft.md`. Fix what it names and run it again. Hand in only a draft that passes, as your reply.
+
 ## Closing fence
 
 `commit:` is the sha under `# HEAD` in the input. Close with this fence and nothing after it:

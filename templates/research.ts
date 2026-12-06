@@ -121,20 +121,23 @@ export function sourced(db: Db, root: string, plan: PlanRow, reply: string, read
   return { outcome: 'pass', spans: [], note: `sources.json written with ${String(got.sources.length)} source(s)`, reply: got.reply }
 }
 
-function against(root: string, plan: PlanRow, answer: string, sources: Source[], stated?: (answer: string) => void): Promise<Outcome> {
-  return verified(askOf(root, plan), answer, sources, JSON.parse(maybe(root, plan.id, 'runs.json') ?? '[]') as Ran[], () => headSha(rig(askOf(root, plan), plan) ?? srcDir(root, plan.id)), stated)
+const saved = (root: string, plan: PlanRow): Ran[] => JSON.parse(maybe(root, plan.id, 'runs.json') ?? '[]') as Ran[]
+
+function against(root: string, plan: PlanRow, answer: string, sources: Source[], runs: Ran[], stated?: (answer: string) => void): Promise<Outcome> {
+  return verified(askOf(root, plan), answer, sources, runs, () => headSha(rig(askOf(root, plan), plan) ?? srcDir(root, plan.id)), stated)
 }
 
 export function check(db: Db, root: string, plan: PlanRow): Promise<Outcome> {
   const again = refusalRows(db, plan.id)[0]?.span === 'research.quote_missing'
-  return against(root, plan, get(root, plan.id, 'answer.md'), JSON.parse(get(root, plan.id, 'sources.json')) as Source[],
+  return against(root, plan, get(root, plan.id, 'answer.md'), JSON.parse(get(root, plan.id, 'sources.json')) as Source[], saved(root, plan),
     again ? (text) => put(root, plan.id, 'answer.md', text) : undefined)
 }
 
 
 export function drafted(db: Db, root: string, plan: PlanRow, reply: string, read: Read = gh): Promise<Outcome> {
   const got = vetted(db, plan, reply, read)
-  return 'outcome' in got ? Promise.resolve(got) : against(root, plan, got.reply.replace(FENCE, '').trim(), got.sources)
+  const live = outputs(pending(planDir(root, plan.id), `step-${String(steps.findIndex((s) => s.name === 'gather'))}`))
+  return 'outcome' in got ? Promise.resolve(got) : against(root, plan, got.reply.replace(FENCE, '').trim(), got.sources, [...saved(root, plan), ...live, ...jobRun(db, root, plan)])
 }
 
 const row = (name: string, step: number): Step =>
@@ -183,7 +186,7 @@ function output(ask: string, id: number): { out?: string } | { why: string } {
   return out === null ? { why: `${OUTPUT} ${named} is not a folder under ~/cf_work/` } : { out }
 }
 
-const BEFORE = '\n\n# Before you hand in\n\nWrite the answer and its closing fence to `.cf/draft.md`, run `cf research check .cf/draft.md`, fix what it names, '
+const before = (draft: string): string => `\n\n# Before you hand in\n\nWrite the answer and its closing fence to \`${draft}\`, run \`cf research check ${draft}\`, fix what it names, `
   + 'and hand in that draft only once it prints `pass`.'
 
 const ceiling = (left: { spent: number; ceiling: number } | null): string => left === null ? '' : `\n\n# Ceiling\n\n${String(left.ceiling - left.spent)}`
@@ -216,7 +219,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
     maybe(root, plan.id, 'refusal.md')?.replace(/^/, '\n\n# Refused — fix what this names\n\n') ?? ''}${last === null ? '' : `${ruling(root, plan)}\n\n# Your last answer — repair what the ask and the refusal name, keep the rest\n\n${
     last}\n\n# Its sources, [source:n] counting from 1\n\n${get(root, plan.id, 'sources.json')}`}${runs === null ? '' : `\n\n# HEAD\n\n${headSha(clone ?? srcDir(root, plan.id))}`}${
     out === undefined ? '' : `\n\n# Output\n\n${out}`}${job ?? ''}${runs === 'measurer' ? ceiling(budget(db, plan.id)) : ''}${
-    kept.input}${runs === null ? BEFORE : ''}`
+    kept.input}${runs === null ? before('.cf/draft.md') : runs === 'measurer' && clone === null ? before('.cf/measure/draft.md') : ''}`
   const fires: Provider = runs === null ? { ...provider, fire: (packet) => provider.fire({ ...packet, idle: Number.POSITIVE_INFINITY }) } : runs === 'measurer' && clone === null ? scratched(root, plan, provider, kept.measured) : provider
   const draft = join(srcDir(root, plan.id), '.cf/draft.md')
   rmSync(draft, { force: true })

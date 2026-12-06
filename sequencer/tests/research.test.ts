@@ -14,7 +14,8 @@ import { returnToLane } from '../../store/holds.ts'
 import { reader } from '../../store/metrics.ts'
 import { dropPlan, end, held, planById, planRows, putPlan } from '../../store/plans.ts'
 import { fingerprint, refusalsOf, refused, WHY } from '../../store/refusals.ts'
-import { answered, check, gather, question, record, sourced } from '../../templates/research.ts'
+import { pending } from '../../store/transcript.ts'
+import { answered, check, drafted, gather, question, record, sourced } from '../../templates/research.ts'
 import { hold } from '../hold.ts'
 import { tick } from '../index.ts'
 import { disk, longJobs } from '../long-job.ts'
@@ -859,6 +860,7 @@ test('measure D1: a Measure line fires measurer with HEAD', async () => {
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
   const [packet] = seen
   expect(packet?.prompt).toContain(`# HEAD\n\n${head}`)
+  expect(packet?.prompt).toContain('cf research check .cf/measure/draft.md')
   expect(packet?.idle).toBeUndefined()
   expect(packet?.cwd).toBe(srcDir(w.root, 1))
   expect(packet?.env).toEqual({ TMPDIR: join(srcDir(w.root, 1), '.cf/measure/1/tmp') })
@@ -867,6 +869,17 @@ test('measure D1: a Measure line fires measurer with HEAD', async () => {
   expect(ran(w)).toEqual(['measurer'])
   expect(JSON.parse(maybe(w.root, 1, 'runs.json') ?? '')).toEqual([{ command: RUN, output: 'cold start:\n  41 ms' }])
   expect(existsSync(join(srcDir(w.root, 1), '.cf/measure/suite'))).toBe(false)
+})
+
+test('a measurer draft is judged against its live run', async () => {
+  const w = researching(MEASURE)
+  const head = headed(w)
+  writeFileSync(pending(planDir(w.root, 1), 'step-1'), TRANSCRIPT)
+  expect(await drafted(w.db, w.root, plan(w.db, 1), fence(entry(head)))).toMatchObject({ outcome: 'pass' })
+  const line = "I couldn't post this on the parent issue."
+  expect(await drafted(w.db, w.root, plan(w.db, 1), fence(entry(head)).replace('[source:1].', `[source:1]. ${line}`)))
+    .toEqual({ outcome: 'refuse', spans: ['research.unsourced'], note: `no source for "${line}"` })
+  expect(ran(w)).toEqual([])
 })
 
 test('the measurer is told the tokens left under the ceiling', async () => {
@@ -998,6 +1011,7 @@ test('fuzz-rig: the measurer runs in a fresh clone of main', async () => {
   expect(headSha(clone)).toBe(sha)
   expect(packet?.prompt).toContain(`# HEAD\n\n${sha}`)
   expect(packet?.prompt).not.toContain('# cf.db\n\n')
+  expect(packet?.prompt).not.toContain('cf research check')
   expect(packet?.refuse('src/x.ts')).toBeNull()
   for (const path of [join(srcDir(w.root, 1), 'x.ts'), join(clone, '../2/x.ts')]) expect(packet?.refuse(path)).toMatchObject({ origin_ref: 'seat.write_paths' })
   expect(await check(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass' })
@@ -1521,9 +1535,10 @@ test.each([...MOVED.map((url) => url.replace(/main|master|HEAD/, '2aee380')), `h
   expect(read).not.toHaveBeenCalled()
 })
 
-const measured = (sources: (head: string) => object[]): ReturnType<typeof check> => {
+const measured = (sources: (head: string) => object[], live?: string): ReturnType<typeof check> => {
   const w = researching(MEASURE)
   const head = headed(w)
+  if (live !== undefined) writeFileSync(pending(planDir(w.root, 1), 'step-1'), live)
   put(w.root, 1, 'sources.json', JSON.stringify(sources(head)))
   put(w.root, 1, 'runs.json', JSON.stringify([{ command: RUN, output: 'cold start:\n  41 ms' }]))
   put(w.root, 1, 'answer.md', 'Cold start is 41 ms [source:1].')
@@ -1541,7 +1556,7 @@ test('measure D4: a run cite off HEAD is run_commit', async () => {
 })
 
 test.each([[RUN, '42 ms'], [`${RUN} --cold`, 'cold start: 41 ms']])('measure D5: an unrun command or quote is run_missing', async (command, quote) => {
-  expect(await measured((head) => [cite(head, quote, command)])).toEqual({ outcome: 'refuse', spans: ['research.run_missing'],
+  expect(await measured((head) => [cite(head, quote, command)], bashed(command, quote))).toEqual({ outcome: 'refuse', spans: ['research.run_missing'],
     note: `quote not in the run's output for "Cold start is 41 ms [source:1]." (${command})` })
 })
 

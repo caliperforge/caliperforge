@@ -1,22 +1,44 @@
 import Database from 'better-sqlite3'
-import { chmodSync, mkdirSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Provider } from '../providers/kind.ts'
-import { srcDir } from '../sequencer/workspace.ts'
+import { drop, headSha, maybe, srcDir } from '../sequencer/workspace.ts'
 import type { Db } from '../store/index.ts'
 import type { PlanRow } from '../store/plans.ts'
+import type { Ran } from './verified.ts'
+
+/** Each word of the ask's backticked spans that names a file inside the checkout, with its sha256. */
+function hashed(src: string, ask: string): Record<string, string> {
+  const words = [...ask.matchAll(/`([^`]+)`/g)].flatMap((m) => (m[1] ?? '').split(/\s+/))
+    .filter((w) => w !== '' && !w.includes('..') && !/^[/~]/.test(w) && statSync(join(src, w), { throwIfNoEntry: false })?.isFile() === true)
+  return Object.fromEntries([...new Set(words)].sort().map((w) => [w, createHash('sha256').update(readFileSync(join(src, w))).digest('hex')]))
+}
 
 /** The copy journals DELETE so a read-only open of it needs no `-shm`. */
-export function copied(db: Db, root: string, plan: PlanRow): string {
-  const file = join(srcDir(root, plan.id), '.cf/measure', String(plan.id), 'cf.db')
-  rmSync(file, { force: true })
-  mkdirSync(dirname(file), { recursive: true })
-  db.exec(`VACUUM INTO '${file.replaceAll("'", "''")}'`)
-  const copy = new Database(file)
-  copy.pragma('journal_mode = DELETE')
-  copy.close()
-  chmodSync(file, 0o444)
-  return `\n\n# cf.db\n\n.cf/measure/${String(plan.id)}/cf.db`
+export function copied(db: Db, root: string, plan: PlanRow, ask: string): { input: string; saved: Ran[] } {
+  const src = srcDir(root, plan.id)
+  const file = join(src, '.cf/measure', String(plan.id), 'cf.db')
+  const keyed = join(dirname(file), 'inputs.json')
+  const head = headSha(src)
+  const before = existsSync(keyed) ? readFileSync(keyed, 'utf8') : null
+  if (!existsSync(file) || (JSON.parse(before ?? '{}') as { head?: string }).head !== head) {
+    rmSync(file, { force: true })
+    mkdirSync(dirname(file), { recursive: true })
+    db.exec(`VACUUM INTO '${file.replaceAll("'", "''")}'`)
+    const copy = new Database(file)
+    copy.pragma('journal_mode = DELETE')
+    copy.close()
+    chmodSync(file, 0o444)
+  }
+  const { ino, mtimeMs } = statSync(file)
+  const inputs = JSON.stringify({ head, ino, mtime: mtimeMs, data: hashed(src, ask) })
+  const runs = maybe(root, plan.id, 'runs.json')
+  writeFileSync(keyed, inputs)
+  const input = `\n\n# cf.db\n\n.cf/measure/${String(plan.id)}/cf.db`
+  if (before === inputs && runs !== null) return { input: `${input}\n\n# Measured\n\n${runs}`, saved: JSON.parse(runs) as Ran[] }
+  drop(root, plan.id, 'runs.json')
+  return { input, saved: [] }
 }
 
 export function scratched(root: string, plan: PlanRow, provider: Provider): Provider {

@@ -501,11 +501,27 @@ test('a nested go.mod runs go gates in its folder', () => {
   expect(checks(src, OWN, red.run, [], null, ['adapters/go/a.go'])).toMatchObject({ script: 'lint', command: 'go vet ./... (in adapters/go/)' })
 })
 
+test('a bare lock runs npm ci once, before the go gates', () => {
+  const green = binned()
+  const run: Run = (...[args, cwd, bin]) => {
+    if (args[0] === 'ci') mkdirSync(join(cwd, 'node_modules'))
+    return green.run(args, cwd, bin)
+  }
+  expect(checks(nested({ ...MODULE, 'package-lock.json': '{}' }), OWN, run, [], null, [ADAPTER])).toBeNull()
+  expect(green.seen.slice(0, 4)).toEqual(['ci', ...GO])
+  expect(green.seen.filter((s) => s === 'ci')).toEqual(['ci'])
+  const red = binned('npm ci')
+  expect(checks(nested({ ...MODULE, 'package-lock.json': '{}' }), OWN, red.run, [], null, [ADAPTER]))
+    .toEqual({ script: 'ci', command: 'npm ci', code: '1', output: 'boom', tests: [], retried: false })
+  expect(red.bins).toEqual(['npm'])
+})
+
 test('no go gate without a go.mod above or the file', () => {
-  for (const files of [{ [ADAPTER]: '' }, { 'go.mod': 'module x\n' }]) {
+  for (const files of [{ [ADAPTER]: '' }, { 'go.mod': 'module x\n' }, { [ADAPTER]: '', 'package-lock.json': '{}' }]) {
     const shell = binned()
     expect(checks(nested({ ...THREE, ...files }), OWN, shell.run, [], null, [ADAPTER])).toBeNull()
     expect(shell.bins.every((b) => b === 'npm')).toBe(true)
+    expect(shell.seen.filter((s) => s === 'ci')).toEqual('package-lock.json' in files ? ['ci'] : [])
   }
 })
 

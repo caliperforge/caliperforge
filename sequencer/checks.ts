@@ -94,8 +94,11 @@ export function checks(src: string, given: Commands, run: Run = npm, narrow: str
   if (unparsed !== null) return unparsed
   const python = gated(src, subprojects(src, touched), run, [], said)
   if (python !== null) return python
-  const go = gated(src, modules(src, touched), run, [], said)
-  if (go !== null) return go
+  const go = modules(src, touched)
+  const ci = go.length > 0 && bare(src) ? run(['ci'], src) : null
+  if (ci?.ok === false) return { script: 'ci', command: 'npm ci', code: ci.code, output: tail(ci.output), tests: [], retried: false }
+  const vetted = gated(src, go, run, [], said)
+  if (vetted !== null) return vetted
   const bin = mode(src)
   if (bin === 'xcodebuild') excluded(src)
   for (const [script, args, program = bin] of commands(src, given, narrow, touched, tests)) {

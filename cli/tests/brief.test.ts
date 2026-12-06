@@ -7,12 +7,13 @@ import { fresh } from '../../checks/sqlite.ts'
 import { registerLanes } from '../cf-lanes.ts'
 import { registerPlans } from '../cf-plans.ts'
 import { actors, actorSection, costs, costSection, crashes, fileWaits, hands, healthSection, heavySection, heldBy, line, misses, missSection, rulings, section,
-  ticketSection, tickets, unkeptLines, unpriced, waitLine, waits, caught, caughtSection } from '../brief.ts'
+  tail, ticketSection, tickets, unkeptLines, unpriced, waitLine, waits, caught, caughtSection } from '../brief.ts'
 import type { Answer, Desk } from '../gh.ts'
 import { greptileLine } from '../greptile.ts'
 import { openingLines } from '../openings.ts'
 import { outsideSection } from '../outside.ts'
 import { refusalDays, refusalSection } from '../refusals.ts'
+import { tailLine } from '../tail.ts'
 import { benchSection } from '../underpowered.ts'
 import { directorSection, fixerLine, handUpLine } from '../director.ts'
 import { decisionSection, driftSection } from '../drift.ts'
@@ -764,6 +765,25 @@ test('priced models get no price line; day-old runs count nowhere', () => {
 test('D4 an empty day prints none', () => {
   const db = world()
   expect(costSection(costs(db), unpriced(db))).toBe('cost last 24 h by model (0)\n  none\n')
+})
+
+test('spend share over 6 runs, this week and last', () => {
+  const db = world()
+  const runs = (id: number, n: number, at: string, cost: number | null): void => {
+    for (let i = 0; i < n; i++) run(db, id, 2, at, 60, 100, String(SEATS[2]), cost)
+  }
+  for (const id of [1, 2, 3, 4, 5]) plan(db, id, 'running', null)
+  runs(1, 7, '2026-09-19 12:00:00', 1)
+  runs(2, 6, '2026-09-19 12:00:00', 1)
+  runs(3, 7, '2026-09-10 12:00:00', 2)
+  runs(4, 1, '2026-09-10 12:00:00', 6)
+  runs(5, 7, '2026-08-31 12:00:00', 100)
+  runs(1, 1, '2026-09-19 12:00:00', null)
+  expect(tailLine(tail(db, NOW))).toBe('spend on jobs over 6 runs\tthis week 54% of $13.00\tlast week 70% of $20.00\n')
+})
+
+test('no spend prints a dash share', () => {
+  expect(tailLine(tail(world(), NOW))).toBe('spend on jobs over 6 runs\tthis week - of $0.00\tlast week - of $0.00\n')
 })
 
 function refusal(db: Db, plan: number, at: string, span: string, note: string | null, step = 1, blip = 0): void {

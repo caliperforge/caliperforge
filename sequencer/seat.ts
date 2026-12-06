@@ -39,7 +39,7 @@ import { handedBack, narrow } from './rails.ts'
 import { classify } from './delta.ts'
 import { commanded } from './command.ts'
 import { unran } from './reproduced.ts'
-import { answered } from './answered.ts'
+import { answered, pinned } from './answered.ts'
 import { inputs } from './output.ts'
 import { looked } from './design.ts'
 import { dropped } from './dropped.ts'
@@ -125,9 +125,7 @@ function empty(root: string, plan: PlanRow, step: Step, handback: string): Outco
  */
 export async function fireBrief(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider): Promise<Outcome> {
   const ticket = maybe(root, plan.id, 'issue.md')
-  if (ticket === null && maybe(root, plan.id, 'ask.md') === null) {
-    return { outcome: 'needs_ceo', spans: ['ask.md'], note: `plan ${String(plan.id)} has no ask.md or issue.md: write the ask to ask.md, then cf retry ${String(plan.id)}` }
-  }
+  if (ticket === null && maybe(root, plan.id, 'ask.md') === null) return { outcome: 'needs_ceo', spans: ['ask.md'], note: `plan ${String(plan.id)} has no ask.md or issue.md: write the ask to ask.md, then cf retry ${String(plan.id)}` }
   const held = ruled(root, plan.id) === null || builderRan(db, plan.id) ? byHand(db, root, plan, step.runs, ticket) : null
   if (held !== null || (ticket !== null && builderRan(db, plan.id))) return held ?? stands()
   const saved = split(maybe(root, plan.id, 'split.md') ?? '')
@@ -135,6 +133,8 @@ export async function fireBrief(db: Db, root: string, plan: PlanRow, step: Step,
   const ask = askOf(root, plan.id)
   const src = srcDir(root, plan.id)
   if (ticket !== null && ruled(root, plan.id) === null && shape(unran(ticket), ask, src, !internal(plan)) === null) return stands()
+  const pin = pinned(root, plan.id, step, ask)
+  if (pin !== null) return pin
   const { fired, cut } = await written(db, root, plan, step, provider, ask, src)
   drop(root, plan.id, 'brief.refused.md')
   if (fired.ended !== 'completed') return exited(step, fired)

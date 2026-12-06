@@ -49,8 +49,8 @@ import { moded } from './moded.ts'
 import { asked, blinded, findings, left, owed } from './findings.ts'
 import { byHand } from './reroute.ts'
 import { fenceFor, languageFor } from './route.ts'
+import { staffedOn } from './reviewer.ts'
 import { languages } from './split.ts'
-import { staffed } from './staffing.ts'
 import { granted } from './standing.ts'
 import { gates, outsideLanguage } from './gates.ts'
 import { contained, subprojects } from './loose.ts'
@@ -300,11 +300,6 @@ export function recorded(db: Db, plan: number, step: number, name: string, hash:
     effort: manifest.effort, exit: fired.exit, fired, mode, staffed })
   const named = byRun(db, id, fired.transcript_path)
   if (name === 'fetcher' && searched(named)) logged(db, { plan, kind: 'fetcher.websearch', actor: 'fetcher', outcome: 'pass', message: 'WebSearch', pointer: null, run: id })
-}
-
-function staffedOn(db: Db, root: string, plan: PlanRow, step: number): string | undefined {
-  if (plan.template !== 'pr_path' && plan.template !== 'comms') return undefined
-  return staffed(root, plan.template, step, plan.template === 'pr_path' ? languageFor(db, plan, srcDir(root, plan.id)) : null)?.seat
 }
 
 function exited(step: Step, fired: Fired): Outcome {

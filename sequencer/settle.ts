@@ -31,7 +31,7 @@ import { kernel, mapOf, targetOf } from './steps.ts'
 import { fuzzes, slotted } from './night.ts'
 import { kept } from './merge.ts'
 import { keyLock } from './keyring.ts'
-import { languageFor } from './route.ts'
+import { staffedBy } from './reviewer.ts'
 import { unbuilt } from './rails.ts'
 import { branchOf, checkout, cloned, diffOf, internalBranch, maybe, put, ruled, srcDir, titleOf } from './workspace.ts'
 import { assembling, assembly, forkOf, homeOf, onto, upstreamOf } from './home.ts'
@@ -156,7 +156,7 @@ function workspace(db: Db, root: string, plan: PlanRow): { language: string | nu
     if (NETWORK.test(note)) return { language: null, failed: thrown(mapOf(plan.template).at(plan.step), note) }
     return { language: null, failed: { outcome: 'refuse', spans: [tree.repo], note: `checkout: ${note}`, blip: true } }
   }
-  return { language: languageFor(db, plan, srcDir(root, plan.id)), failed: null }
+  return { language: staffedBy(db, root, plan, plan.step), failed: null }
 }
 
 /**

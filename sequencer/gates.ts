@@ -4,6 +4,7 @@ import { loose } from './loose.ts'
 import { lockfile, nodeGates } from './node.ts'
 import { home, recipes, tested } from './recipes.ts'
 import { checkouts, steps, workflows } from './workflows.ts'
+import { wrapped } from './wrapped.ts'
 
 export { checkouts }
 
@@ -152,7 +153,7 @@ function own(src: string, outside: Outside, excused: string[]): Gate[] {
   if (outside.language === 'python' && defined === null && !existsSync(join(src, dir, 'pyproject.toml'))) return loose(src, outside.files)
   const node = outside.language === 'typescript' ? nodeGates(src, dir, home(src, join(dir, 'package.json'), lockfile), recipe.recipes) : null
   const install = node?.install ?? (recipe.install === null ? [] : [{ ...recipe.install, dir }])
-  if (defined === null) return [...install, ...(node?.raw ?? recipe.raw.map((r) => ({ ...r, dir })))]
+  if (defined === null) return [...install, ...(node?.raw ?? (outside.language === 'kotlin' ? wrapped(src, dir) : null) ?? recipe.raw.map((r) => ({ ...r, dir })))]
   const just = (script: string): Gate => ({ script, bin: 'just', args: ['--justfile', JUSTFILE, script], dir })
   const build = recipe.build?.find((r) => defined.has(r))
   return [...(defined.has('install') ? [just('install')] : install), ...(build === undefined ? [] : [just(build)]), ...recipe.recipes.map((r) => (defined.has(prefix + r) ? prefix + r : r)).filter((r) => defined.has(r)).map(just)]
@@ -163,7 +164,7 @@ function first(outside: Outside): string {
 }
 
 const EXT: Record<OutsideLanguage, RegExp> = {
-  rust: /\.rs$/, python: /\.py$/, ruby: /\.rb$/, go: /\.go$/, php: /\.php$/, lua: /\.lua$/, kotlin: /\.kts?$/, swift: /\.swift$/,
+  rust: /\.rs$/, python: /\.py$/, ruby: /\.rb$/, go: /\.go$/, php: /\.php$/, lua: /\.lua$/, kotlin: /\.kt$/, swift: /\.swift$/,
   typescript: /\.[cm]?tsx?$/,
 }
 

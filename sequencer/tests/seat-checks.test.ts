@@ -223,6 +223,21 @@ test('a ledger-rig diff touching only rig.py lists no rust row', () => {
   expect(checked(db, REPO, plan, src, RIG)).toEqual({ checks: PYTHON.join('\n') })
 })
 
+const KT = 'adapters/kotlin/src/main/kotlin/Adapter.kt'
+
+const WRAPPER = `--- a/${KT}\n+++ b/${KT}\n@@ -1,1 +1,1 @@\n+x\n`
+
+test('a green keychain-diff plan lists its gradle and go rows', () => {
+  const { db, plan } = target(['settings.gradle.kts', 'adapters/kotlin/build.gradle.kts', KT], 'pass', WRAPPER)
+  const src = mkdtempSync(join(tmpdir(), 'cf-note-'))
+  mkdirSync(join(src, 'adapters', 'kotlin', 'src', 'main', 'kotlin'), { recursive: true })
+  for (const path of ['settings.gradle.kts', 'gradlew', 'go.mod', 'adapters/kotlin/build.gradle.kts', 'adapters/kotlin/adapter_test.go', KT]) writeFileSync(join(src, path), '')
+  const keychain = { ...plan, target_id: null, origin: 'https://github.com/caliperforge/keychain-diff/issues/1' }
+  expect(checked(db, REPO, keychain, src, WRAPPER)).toEqual({
+    checks: '- kotlin | . | ./gradlew :adapters:kotlin:installDist check | pass\n- kotlin | . | go test ./adapters/kotlin/ | pass',
+  })
+})
+
 test('D6 no seat language and no gate, no section', () => {
   const { db, plan } = target(['docs/paykit-interface.md'])
   expect(checked(db, REPO, plan, paykit(), '--- a/docs/paykit-interface.md\n+++ b/docs/paykit-interface.md\n@@ -1,1 +1,1 @@\n+x\n')).toEqual({})

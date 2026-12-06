@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Read } from '../../cli/gh.ts'
-import { readOutside } from '../../providers/claude-agent-sdk/index.ts'
+import { gate, readOutside } from '../../providers/claude-agent-sdk/index.ts'
 import type { Packet, Provider } from '../../providers/kind.ts'
 import { CAP_MAX } from '../../runner/packet.ts'
 import { posts } from '../../store/desk.ts'
@@ -889,35 +889,50 @@ test('the measurer is told the tokens left under the ceiling', async () => {
   expect(plain[0]?.prompt).not.toContain('# Ceiling')
 })
 
+const unmeasured = (packet: Packet): void => {
+  for (const tool of ['Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(modal run:*)', 'Bash(node tools/cleanup-scan/run.ts:*)',
+    'Bash(node tools/lasair/run.ts:*)']) expect(packet.tools).not.toContain(tool)
+  const call = (tool_name: string, tool_input: object) => gate(packet, { hook_event_name: 'PreToolUse', tool_name, tool_input } as never)
+  expect(call('Bash', { command: 'uv run bench.py' })).toMatchObject({
+    hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('ruling:seat.tools') as string } })
+  expect(call('Bash', { command: 'gh api repos/caliperforge/caliperforge/actions/runs/1/jobs' })).toEqual({ continue: true })
+  expect(call('Read', { file_path: '.cf/measure/1/runs.json' })).toEqual({ continue: true })
+}
+
 test('a measurer on our checkout gets a read-only copy of cf.db', async () => {
   home()
   const w = researching(MEASURE)
   const head = headed(w)
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
-  const gathered = () => gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p)))
+  const gathered = (transcript = TRANSCRIPT) =>
+    gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p), transcript))
   expect(await gathered()).toMatchObject({ outcome: 'pass' })
   const copy = join(srcDir(w.root, 1), '.cf/measure/1/cf.db')
   expect(seen[0]?.prompt).toContain('# cf.db\n\n.cf/measure/1/cf.db')
+  expect(seen[0]?.tools).toContain('Bash(uv run:*)')
   expect(planById(reader(copy), 1).template).toBe('research')
   expect(reader(copy).pragma('journal_mode', { simple: true })).toBe('delete')
   expect(statSync(copy).mode & 0o222).toBe(0)
-  expect(seen[0]?.prompt).not.toContain('# Measured')
+  expect(seen[0]?.prompt).not.toContain('\n# Measured\n')
   const { ino, mtimeMs } = statSync(copy)
   const saved = maybe(w.root, 1, 'runs.json') ?? ''
   set(w.db, 'plan.token_ceiling', '1000', 'ceo', '2026-12-03')
   const left = join(srcDir(w.root, 1), '.cf/measure/1/tmp/left.log')
   writeFileSync(left, 'x')
-  expect(await gathered()).toMatchObject({ outcome: 'pass' })
+  expect(await gathered('')).toMatchObject({ outcome: 'pass' })
   expect(statSync(copy)).toMatchObject({ ino, mtimeMs })
   expect(get(reader(copy), 'plan.token_ceiling')).not.toBe('1000')
   expect(seen[1]?.prompt).toContain(`# Measured\n\n${saved}`)
   expect(existsSync(left)).toBe(false)
   expect(seen[1]?.refuse('v2/PROPOSAL_2026-12-03_cleanup-scan.md')).toMatchObject({ origin_ref: 'seat.write_paths' })
+  seen.slice(1, 2).forEach(unmeasured)
+  expect(maybe(w.root, 1, 'runs.json')).toBe(saved)
   commit(srcDir(w.root, 1), 'next')
   await gathered()
   expect(get(reader(copy), 'plan.token_ceiling')).toBe('1000')
-  expect(seen[2]?.prompt).not.toContain('# Measured')
+  expect(seen[2]?.prompt).not.toContain('\n# Measured\n')
+  expect(seen[2]?.tools).toContain('Bash(uv run:*)')
 })
 
 test('a measurer remakes its copy and drops saved output on change', async () => {
@@ -937,18 +952,18 @@ test('a measurer remakes its copy and drops saved output on change', async () =>
   rmSync(copy)
   await gathered()
   expect(existsSync(copy)).toBe(true)
-  expect(seen[1]?.prompt).not.toContain('# Measured')
+  expect(seen[1]?.prompt).not.toContain('\n# Measured\n')
   await gathered(bashed(RUN, 'cold start:\n  40 ms'))
-  expect(seen[2]?.prompt).toContain('# Measured')
+  expect(seen[2]?.prompt).toContain('\n# Measured\n')
   expect(JSON.parse(maybe(w.root, 1, 'runs.json') ?? '')).toEqual([{ command: RUN, output: 'cold start:\n  41 ms' }, { command: RUN, output: 'cold start:\n  40 ms' }])
   const { ino, mtimeMs } = statSync(copy)
   writeFileSync(join(src, 'data/cold.csv'), '40')
   await gathered()
   expect(statSync(copy)).toMatchObject({ ino, mtimeMs })
-  expect(seen[3]?.prompt).not.toContain('# Measured')
+  expect(seen[3]?.prompt).not.toContain('\n# Measured\n')
   expect(runsAt[3]).toBeNull()
   await gathered()
-  expect(seen[4]?.prompt).toContain('# Measured')
+  expect(seen[4]?.prompt).toContain('\n# Measured\n')
   expect(seen[4]?.prompt).not.toContain('40 ms')
 })
 

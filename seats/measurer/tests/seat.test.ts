@@ -114,6 +114,12 @@ test('the prompt runs the Anthropic API only within # Ceiling', () => {
     'quotes the input and output tokens the API reports']) expect(ceiling).toContain(part)
 })
 
+test('the prompt answers from # Measured without measuring', () => {
+  const measured = seat(root, 'measurer').prompt.split('\n\n').find((p) => p.includes('`# Measured`')) ?? ''
+  for (const part of ['`.cf/measure/<plan>/`', '`uv run`', '`forge`', '`medusa`', '`modal run`', '`node tools/cleanup-scan/run.ts`',
+    '`node tools/lasair/run.ts`', 'are refused']) expect(measured).toContain(part)
+})
+
 test('the prompt names a Run command for a job past one call', () => {
   const prompt = seat(root, 'measurer').prompt
   for (const part of ['## Long job', '600 s', '**Run:**', '**Output:**', '`job.log`', '`# Long job`', '`cf bench medusa <checkout> --suite <dir> --workers <n>`',

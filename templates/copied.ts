@@ -14,8 +14,10 @@ function hashed(src: string, ask: string): Record<string, string> {
   return Object.fromEntries([...new Set(words)].sort().map((w) => [w, createHash('sha256').update(readFileSync(join(src, w))).digest('hex')]))
 }
 
+const MEASURING = ['Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(modal run:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)']
+
 /** The copy journals DELETE so a read-only open of it needs no `-shm`. */
-export function copied(db: Db, root: string, plan: PlanRow, ask: string): { input: string; saved: Ran[] } {
+export function copied(db: Db, root: string, plan: PlanRow, ask: string): { input: string; saved: Ran[]; measured: boolean } {
   const src = srcDir(root, plan.id)
   const file = join(src, '.cf/measure', String(plan.id), 'cf.db')
   const keyed = join(dirname(file), 'inputs.json')
@@ -35,14 +37,15 @@ export function copied(db: Db, root: string, plan: PlanRow, ask: string): { inpu
   const runs = maybe(root, plan.id, 'runs.json')
   writeFileSync(keyed, inputs)
   const input = `\n\n# cf.db\n\n.cf/measure/${String(plan.id)}/cf.db`
-  if (before === inputs && runs !== null) return { input: `${input}\n\n# Measured\n\n${runs}`, saved: JSON.parse(runs) as Ran[] }
+  if (before === inputs && runs !== null) return { input: `${input}\n\n# Measured\n\n${runs}`, saved: JSON.parse(runs) as Ran[], measured: true }
   drop(root, plan.id, 'runs.json')
-  return { input, saved: [] }
+  return { input, saved: [], measured: false }
 }
 
-export function scratched(root: string, plan: PlanRow, provider: Provider): Provider {
+export function scratched(root: string, plan: PlanRow, provider: Provider, measured: boolean): Provider {
   const dir = join(srcDir(root, plan.id), '.cf/measure', String(plan.id), 'tmp')
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
-  return { ...provider, fire: (packet) => provider.fire({ ...packet, env: { ...packet.env, TMPDIR: dir } }) }
+  return { ...provider, fire: (packet) => provider.fire({ ...packet, env: { ...packet.env, TMPDIR: dir },
+    ...(measured ? { tools: packet.tools.filter((t) => !MEASURING.includes(t)) } : {}) }) }
 }

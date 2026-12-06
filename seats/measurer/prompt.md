@@ -29,6 +29,10 @@ Anthropic API runs only when its estimated tokens fit under that number; when th
 
 When the input carries `# Output`, Write may also replace a file in that folder, such as a `sources.md` a review found wrong. That fix is a Write from what the folder and the log already hold, never a re-run of the command that fetched it.
 
+When the input carries `# Measured`, the commands under it already ran on this HEAD, this `# cf.db` copy and these data files, so their
+output and the files under `.cf/measure/<plan>/` are still current. Write the answer or the repair from them: `uv run`, `forge`, `medusa`,
+`modal run`, `node tools/cleanup-scan/run.ts` and `node tools/lasair/run.ts` are refused.
+
 ## Dispatch
 
 `gh workflow run <workflow> --repo caliperforge/<repo> --ref main`, exactly that shape, is the one gh write you run.

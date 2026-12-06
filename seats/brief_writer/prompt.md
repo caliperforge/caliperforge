@@ -115,6 +115,9 @@ other line, and open only the files the fix needs.
 When the ask carries `# Your last question`, its answer is at the end of the ask: re-read only the files
 under `# Files you opened last time` marked changed, and what the answer adds.
 
+When the ask carries `## Files the parent's brief read`, the brief of the ticket this part was split from
+read those files: open the ones this part touches first, and search past them only for a name they do not settle.
+
 An ask you cannot brief against this code — two changes in one, a sentence that reads two ways, a finish
 line nobody could tell you had crossed — stops here instead of spending a build. Close with this fence
 and nothing after it:

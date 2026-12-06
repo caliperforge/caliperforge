@@ -1289,8 +1289,8 @@ test('only brief.ts reads ## Files, and the shape check uses it', () => {
     .map((f) => relative(repo, f))
     // A live checkout carries `.cf/work/*/src`, each a copy of this tree rather than a second reader in it.
     .filter((f) => !f.startsWith('.cf/') && !f.includes('/tests/') && readFileSync(join(repo, f), 'utf8').includes('## Files'))
-  // handout.ts and seat.ts name the section in the brief writer's packet text, split.ts writes it into an assembled parent's issue, mend.ts drops a `(new)` from a path files() lists there, and none parses it.
-  expect(readers.sort()).toEqual(['sequencer/brief.ts', 'sequencer/handout.ts', 'sequencer/mend.ts', 'sequencer/seat.ts', 'sequencer/split.ts'])
+  // handout.ts and seat.ts name the section in the brief writer's packet text, split.ts writes it into an assembled parent's issue, mend.ts drops a `(new)` from a path files() lists there, relayed.ts heads a part's ask with the parent brief's files, and none parses it.
+  expect(readers.sort()).toEqual(['sequencer/brief.ts', 'sequencer/handout.ts', 'sequencer/mend.ts', 'sequencer/relayed.ts', 'sequencer/seat.ts', 'sequencer/split.ts'])
 
   const brief = fixture('absent-file.md')
   expect(files(brief).map((f) => f.path)).toEqual([shape(brief, ask, repo)?.span])

@@ -73,6 +73,7 @@ test('the prompt says how to answer a last brief and question', () => {
   const prompt = seat(root, 'brief_writer').prompt.replace(/\s+/g, ' ')
   expect(prompt).toContain('When the ask carries `# Your last brief`, the refusal under it names what to fix: fix that, keep every other line, and open only the files the fix needs.')
   expect(prompt).toContain('When the ask carries `# Your last question`, its answer is at the end of the ask: re-read only the files under `# Files you opened last time` marked changed, and what the answer adds.')
+  expect(prompt).toContain('When the ask carries `## Files the parent\'s brief read`, the brief of the ticket this part was split from read those files: open the ones this part touches first, and search past them only for a name they do not settle.')
 })
 
 test('every builder of a changed type or signature is listed', () => {

@@ -860,7 +860,7 @@ test('measure D1: a Measure line fires measurer with HEAD', async () => {
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
   const [packet] = seen
   expect(packet?.prompt).toContain(`# HEAD\n\n${head}`)
-  expect(packet?.prompt).toContain('cf research check .cf/measure/draft.md')
+  expect(packet?.prompt).toContain('# Before you hand in\n\nWrite the answer and its closing fence to `.cf/measure/draft.md`')
   expect(packet?.idle).toBeUndefined()
   expect(packet?.cwd).toBe(srcDir(w.root, 1))
   expect(packet?.env).toEqual({ TMPDIR: join(srcDir(w.root, 1), '.cf/measure/1/tmp') })
@@ -1011,7 +1011,7 @@ test('fuzz-rig: the measurer runs in a fresh clone of main', async () => {
   expect(headSha(clone)).toBe(sha)
   expect(packet?.prompt).toContain(`# HEAD\n\n${sha}`)
   expect(packet?.prompt).not.toContain('# cf.db\n\n')
-  expect(packet?.prompt).not.toContain('cf research check')
+  expect(packet?.prompt).not.toContain('# Before you hand in\n\n')
   expect(packet?.refuse('src/x.ts')).toBeNull()
   for (const path of [join(srcDir(w.root, 1), 'x.ts'), join(clone, '../2/x.ts')]) expect(packet?.refuse(path)).toMatchObject({ origin_ref: 'seat.write_paths' })
   expect(await check(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass' })

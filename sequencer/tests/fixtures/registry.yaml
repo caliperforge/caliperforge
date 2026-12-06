@@ -295,6 +295,11 @@
   where: "kind = 'gather' AND outcome = 'refuse' AND message LIKE '%where the fuzz-rig checkout is cut: use ~/cf_work/out-%'"
   gap: 14d
   expected: 0
+- name: own_gradle_gate
+  table: verdicts
+  column: id
+  where: kind = 'review' AND outcome = 'refuse' AND message LIKE '%No gate ran for%' AND message LIKE '%.kt%'
+  expected: 0
 - name: growth_lead
   table: runs
   column: at

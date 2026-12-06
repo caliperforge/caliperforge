@@ -1,0 +1,5 @@
+- name: own_gradle_gate
+  table: verdicts
+  column: id
+  where: kind = 'review' AND outcome = 'refuse' AND message LIKE '%No gate ran for%' AND message LIKE '%.kt%'
+  expected: 0

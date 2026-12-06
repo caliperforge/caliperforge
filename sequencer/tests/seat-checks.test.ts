@@ -231,10 +231,10 @@ test('a green keychain-diff plan lists its gradle and go rows', () => {
   const { db, plan } = target(['settings.gradle.kts', 'adapters/kotlin/build.gradle.kts', KT], 'pass', WRAPPER)
   const src = mkdtempSync(join(tmpdir(), 'cf-note-'))
   mkdirSync(join(src, 'adapters', 'kotlin', 'src', 'main', 'kotlin'), { recursive: true })
-  for (const path of ['settings.gradle.kts', 'gradlew', 'go.mod', 'adapters/kotlin/build.gradle.kts', 'adapters/kotlin/adapter_test.go', KT]) writeFileSync(join(src, path), '')
+  for (const path of ['package.json', 'settings.gradle.kts', 'gradlew', 'go.mod', 'adapters/kotlin/build.gradle.kts', 'adapters/kotlin/adapter_test.go', KT]) writeFileSync(join(src, path), '')
   const keychain = { ...plan, target_id: null, origin: 'https://github.com/caliperforge/keychain-diff/issues/1' }
   expect(checked(db, REPO, keychain, src, WRAPPER)).toEqual({
-    checks: '- kotlin | . | ./gradlew :adapters:kotlin:installDist check | pass\n- kotlin | . | go test ./adapters/kotlin/ | pass',
+    checks: '- typescript | . | every script the checkout names (npm, the whole suite) | pass\n- kotlin | . | ./gradlew :adapters:kotlin:installDist check | pass\n- kotlin | . | go test ./adapters/kotlin/ | pass',
   })
 })
 

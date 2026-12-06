@@ -6,10 +6,11 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
 import { registerLanes } from '../cf-lanes.ts'
 import { registerPlans } from '../cf-plans.ts'
-import { actors, actorSection, costs, costSection, crashes, fileWaits, hands, healthSection, heavySection, heldBy, line, misses, missSection, rulings, section,
+import { actors, actorSection, costs, costSection, crashes, fileWaits, hands, healthSection, heavySection, heldBy, line, measured, misses, missSection, rulings, section,
   tail, ticketSection, tickets, unkeptLines, unpriced, waitLine, waits, caught, caughtSection } from '../brief.ts'
 import type { Answer, Desk } from '../gh.ts'
 import { greptileLine } from '../greptile.ts'
+import { measureLine } from '../measured.ts'
 import { openingLines } from '../openings.ts'
 import { outsideSection } from '../outside.ts'
 import { refusalDays, refusalSection } from '../refusals.ts'
@@ -52,7 +53,7 @@ const SEATS: Record<number, string> = { 2: 'typescript_specialist', 4: 'code_qua
 
 function world(): Db {
   const db = fresh(schema)
-  for (const seat of [...Object.values(SEATS), 'orchestrator', 'coo_lite', 'director', 'fixer']) {
+  for (const seat of [...Object.values(SEATS), 'orchestrator', 'coo_lite', 'director', 'fixer', 'measurer']) {
     addRule(db, { id: seat, kind: 'card', path: 'seats/seat.md', content_hash: HASH, loaded_at: '2026-09-19' })
   }
   addAccount(db, { id: 1, repo: 'acme/widget', measured_at: '2026-09-19', maintainers: 2, doors: 1, last_outsider_merge: '2026-09-19',
@@ -315,6 +316,25 @@ test('tickets() reads db alone: no provider, no gh, one statement', () => {
   expect(tickets).toHaveLength(1)
   expect(seen).toHaveLength(1)
   expect(seen[0]).toContain('FROM runs r JOIN plans p')
+})
+
+test('measurer runs per plan read this week and the week before', () => {
+  const db = world()
+  plan(db, 1, 'running', null)
+  plan(db, 2, 'running', null)
+  for (const h of ['01', '02', '03']) run(db, 1, 1, `2026-09-19 ${h}:00:00`, 60, 100, 'measurer')
+  for (const h of ['01', '02', '03', '04']) run(db, 1, 1, `2026-09-10 ${h}:00:00`, 60, 100, 'measurer')
+  run(db, 2, 1, '2026-09-18 01:00:00', 60, 100, 'measurer')
+  run(db, 1, 1, '2026-09-05 12:00:00', 60, 100, 'measurer')
+  run(db, 1, 1, '2026-09-21 01:00:00', 60, 100, 'measurer')
+  run(db, 1, 1, '2026-09-19 04:00:00', 60, 100, 'fixer')
+  expect(measureLine(measured(db, NOW))).toBe('measurer runs per measure plan\tthis week 4 run(s)/2 plan(s) = 2.0' +
+    '\tweek before 4 run(s)/1 plan(s) = 4.0\n')
+})
+
+test('a week with no measurer run reads a dash, not NaN', () => {
+  expect(measureLine(measured(world(), NOW)))
+    .toBe('measurer runs per measure plan\tthis week 0 run(s)/0 plan(s) = -\tweek before 0 run(s)/0 plan(s) = -\n')
 })
 
 test('waits line counts live plans per stored reason, sorted', () => {

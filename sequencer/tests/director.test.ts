@@ -1383,8 +1383,29 @@ async function throwsOnce() {
   expect(wokeRuns(db)).toHaveLength(2)
 }
 
+async function routed() {
+  const title = 'fuzz-rig: board.yml ours run 47579938129 failed'
+  for (const [ticket, why, repo, lane, pipe] of [
+    [title, 'the board run failed on caliperforge/fuzz-rig.', 'caliperforge/fuzz-rig', 'fuzzrig', 'fuzzrig'],
+    [title, 'the board run failed on caliperforge/caliperforge', 'caliperforge/caliperforge', 'machine', 'internal'],
+    [title, 'the board run failed on caliperforge/fuzz-rigged', 'caliperforge/caliperforge', 'machine', 'internal'],
+    [`${title} lane:bench`, 'the board run failed on caliperforge/fuzz-rig', LANE.bench.home, 'bench', LANE.bench.pipe],
+    [`caliperforge/caliperforge ${title}`, 'the board run failed on caliperforge/fuzz-rig', 'caliperforge/caliperforge', 'machine', 'internal'],
+  ] as const) {
+    const { db, home } = seeded('1')
+    const filed: [string, string[]][] = []
+    const wired: Wire = { ...wire(), file: (...[to, , , labels]) => { filed.push([to, labels]); return `https://github.com/${to}/issues/900` } }
+    await cooLite(db, home, row(db), stub(`---\nmove: file\nwhy: ${why}\nticket: ${ticket}\n---\n`), now, () => undefined, wired)
+    const plan = allPlans(db).find((p) => p.origin === `https://github.com/${repo}/issues/900`)
+    expect(filed).toEqual([[repo, [`lane:${lane}`, 'P0', 'fix']]])
+    expect(plan).toMatchObject({ lane, pipe_id: pipeNamed(db, pipe)?.id })
+    expect(plan7(db)?.waits_on).toBe(plan?.id)
+  }
+}
+
 describe('file', () => {
   test('a file parks the job on the filed plan', filedParks)
+  test('a file whose why names another home files on that lane', routed)
   test('a file with resume at keeps the step for the landing', filedResumes)
   test('a file whose ticketing throws is told once, not re-woken', LONG, throwsOnce)
   test('a filed job asked again an hour later stays parked', replayed)

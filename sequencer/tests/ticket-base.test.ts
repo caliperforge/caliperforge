@@ -3,6 +3,8 @@ import { writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { expect, test } from 'vitest'
 import { decide, headDigest } from '../../store/approvals.ts'
+import { eventsOf } from '../../store/events.ts'
+import { holdOf } from '../../store/holds.ts'
 import { dropPlan } from '../../store/plans.ts'
 import { tick } from '../index.ts'
 import type { Fired } from '../kind.ts'
@@ -85,9 +87,13 @@ test('a land onto a live PR head on the gates row alone is refused', { timeout: 
   const sends = log.length
 
   const landed = (await tick(w.db, w.root, stub(CARRIED), undefined, undefined, { ...pushing(log, w), heads: live('redesign') }))[0]
-  expect(landed).toMatchObject({ step: 7, outcome: 'refuse', spans: ['pr_head_guard'] })
+  expect(landed).toMatchObject({ step: 7, outcome: 'needs_coo', spans: ['pr_head_guard'] })
   expect(log.slice(sends).filter((l) => l.startsWith('send '))).toEqual([])
   expect(git(remote, ['rev-parse', 'redesign'])).toBe(before)
+  expect(plan(w.db, ID).state).toBe('blocked_on_ceo')
+  expect(holdOf(w.db, ID)?.held_by).toBe('coo')
+  expect(holdOf(w.db, ID)?.held_why).toMatch(/^redesign is the head of https:\/\/github\.com\/acme\/widget\/pull\/375; no ceo approval row for [0-9a-f]{12}$/)
+  expect(eventsOf(w.db, ID, 'batch').filter((e) => e.outcome === 'needs_coo')).toHaveLength(1)
 })
 
 test('a land onto a live PR head with a ceo row for it lands', { timeout: 90_000 }, async () => {
@@ -113,7 +119,7 @@ test('fork CI sends nothing for a branch that is a live PR head', { timeout: 90_
   expect(plan(w.db, ID).step).toBe(6)
   const sends = log.length
 
-  expect(forkCi(w.db, w.root, plan(w.db, ID), SELF, wire)).toMatchObject({ outcome: 'refuse', spans: ['pr_head_guard'] })
+  expect(forkCi(w.db, w.root, plan(w.db, ID), SELF, wire)).toMatchObject({ outcome: 'needs_coo', spans: ['pr_head_guard'] })
   expect(log.slice(sends).filter((l) => l.startsWith('send '))).toEqual([])
   expect(git(remote, ['branch', '--list', BRANCH])).toBe('')
 })

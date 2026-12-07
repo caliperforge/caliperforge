@@ -132,7 +132,7 @@ async function ticked(options: { dry?: boolean }, now: Date): Promise<void> {
   const { auth } = credential()
   process.stderr.write(`auth ${auth.kind} from ${auth.from}\n`)
   const lines: string[] = []
-  const fired = await tick(handle, root, claudeAgentSdk, now, undefined, undefined, CHAIN_MINUTES, gh, EACH, apart(fileURLToPath(import.meta.url)), lines,
+  const fired = await tick(handle, root, claudeAgentSdk, now, undefined, undefined, CHAIN_MINUTES, gh, EACH, apart(fileURLToPath(import.meta.url), handle), lines,
     mechanisms(root, 'HEAD'))
   const id = receipt(handle, upgraded(handle, root, { at: now.toISOString(), hhmm: hhmm(handle, now), dry: false,
     pipes: openPipes(handle, hhmm(handle, now)).length, fired: fired.length,

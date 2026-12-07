@@ -52,5 +52,10 @@
       echo "deps npm ci failed for lockfile $lock, back on $was" >> .cf/tick.log
     fi
   fi
-  node cli/cf.ts tick >>.cf/tick.log 2>&1 &
+  n=$(pgrep -f "$PWD/cli/cf.ts tick" | wc -l | tr -d ' ')
+  if [ "$n" -ge 2 ]; then
+    echo "tick skipped: $n ticks running" >> .cf/tick.log
+    exit 0
+  fi
+  node "$PWD/cli/cf.ts" tick >>.cf/tick.log 2>&1 &
 }

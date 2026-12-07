@@ -330,6 +330,9 @@
   where: "kind = 'rails' AND outcome = 'refuse' AND message LIKE '%ERR_MODULE_NOT_FOUND%'"
   gap: 7d
   expected: 0
+- name: tick_overlap
+  evidence: .cf/tick.log lines starting tick skipped, expected rare
+  gap: 7d
 - name: web_specialist
   table: runs
   column: at

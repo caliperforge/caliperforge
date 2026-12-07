@@ -1,0 +1,3 @@
+- name: tick_overlap
+  evidence: .cf/tick.log lines starting tick skipped, expected rare
+  gap: 7d

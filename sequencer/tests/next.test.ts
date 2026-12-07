@@ -7,7 +7,7 @@ import { addPipe, addPlan, pipeNamed, planRows, putPlan, WAIT, type PlanRow } fr
 import { at } from '../../templates/pr-path.ts'
 import { lanes, route, type Route } from '../next.ts'
 import { mapOf } from '../steps.ts'
-import { approve, plan, world, type World } from './world.ts'
+import { approve, internalPlan, plan, world, type World } from './world.ts'
 
 const NOW = new Date()
 
@@ -75,7 +75,16 @@ const TABLE: Record<string, Row> = {
     want: { wait: 'long_job', on: null },
   },
   'a target not yet approved': { state: () => stepTo(world(), 1, 1), want: { wait: 'target_approval', on: null } },
-  'a ready step with no proof': { state: () => stepTo(world(), 1, 6), want: { wait: 'ready_proof', on: null } },
+  'an outside ready step with no proof': { state: () => stepTo(world(), 1, 6), want: { fire: at(6) } },
+  'an internal ready step with no proof': {
+    state: () => {
+      const w = world()
+      internalPlan(w.db, w.root, 2)
+      return stepTo(w, 2, 6)
+    },
+    id: 2,
+    want: { wait: 'ready_proof', on: null },
+  },
   'a batch with no sign-off': { state: () => stepTo(world(), 1, 7), want: { wait: 'ceo_batch', on: null } },
   'a parked target': { state: () => world('cold'), want: { wait: 'target_parked', on: null } },
   'a build sharing a path with an older build': {
@@ -114,7 +123,13 @@ const TABLE: Record<string, Row> = {
     state: behind(7), id: 2, want: { fire: at(0) },
   },
   'a queued plan behind a running one awaiting its ready proof in a one-wide lane': {
-    state: behind(6), id: 2, want: { fire: at(0) },
+    state: () => {
+      const w = world()
+      width(w.db, 1, 1)
+      internalPlan(w.db, w.root, 2)
+      return stepTo(w, 2, 6)
+    },
+    want: { fire: at(0) },
   },
   'a plan on a second lane at cap 1': {
     state: () => {

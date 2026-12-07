@@ -23,6 +23,7 @@ import { forkCi, GRADES, headOf, holding, rehearsalBranch, title, WIRE, type Wir
 import { cloned, diffOf, FORK, get, git, headSha, MAIN, maybe, put, repoName, srcDir, tried } from './workspace.ts'
 import { unhandled } from './handled.ts'
 import { forkOf, homeOf } from './home.ts'
+import { awaited } from './awaited.ts'
 import { learned } from './learn.ts'
 import { baseMoved } from './merge.ts'
 import { stacked } from './stacked.ts'
@@ -57,7 +58,7 @@ export function readyGate(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   if (row.state === 'built' || row.diff_digest !== digestOf(diffOf(root, plan.id))) {
     return { outcome: 'pass', spans: ['ready.unproven'], rewind: 3, note: 'the head\'s bytes are not the ones senior passed; back to the rails' }
   }
-  const bare = unsigned(root, plan, repo)
+  const bare = (internal(plan) ? null : awaited(db, root, plan, row)) ?? unsigned(root, plan, repo)
   if (bare !== null) return bare
   const stack = stacked(root, plan, repo, (wire ?? WIRE).merged)
   if (stack !== null) return stack

@@ -75,10 +75,17 @@ export function blocked(db: Db, plan: PlanRow, now: Date = new Date()): Wait | n
   const step = mapOf(plan.template).at(plan.step)
   if (step.fires === 'ceo') return internal(plan) || approvedPlan(db, plan) ? null : 'ceo_batch'
   if (step.name === 'ruling') return internal(plan) || approved(db, plan) || up(db, plan) ? null : 'target_approval'
-  if (step.name === 'ready') return proven(db, plan) && waitsFor(db, plan) === null ? null : 'ready_proof'
+  if (step.name === 'ready') return unready(db, plan) ? 'ready_proof' : null
   if (target(db, plan)?.state === 'parked' && !rechecks(db, plan)) return 'target_parked'
   if (running(db, plan)) return 'long_job'
   return benchWait(db, plan, step, now) ?? (overlapping(db, plan) === null ? null : 'file_overlap')
+}
+
+/** An outside job the ready kernel can stop or hold fires: only a proven one waiting on a plan with no pull request open waits here. */
+function unready(db: Db, plan: PlanRow): boolean {
+  if (internal(plan)) return !proven(db, plan) || waitsFor(db, plan) !== null
+  const on = proven(db, plan) ? waitsFor(db, plan) : null
+  return on !== null && opened(db, on) === null
 }
 
 /** The pull request step 8 or `cf adopt` stamped is still open: the target was approved when it went up. */

@@ -1,14 +1,14 @@
 import { execFileSync } from 'node:child_process'
 import { expect, test } from 'vitest'
-import { kindsOf } from '../../store/events.ts'
+import { eventsOf, kindsOf } from '../../store/events.ts'
 import { record as recordFiles } from '../../store/files.ts'
 import { priority, width } from '../../store/lanes.ts'
-import { addPipe, needsCeo, pipeNamed, putPlan, resume } from '../../store/plans.ts'
+import { addPipe, needsCeo, pipeNamed, planRows, putPlan, resume } from '../../store/plans.ts'
 import { holder, took, waitsFor } from '../../store/slot.ts'
-import { addTarget, targetRow } from '../../store/targets.ts'
+import { addTarget, setEvidence, targetRow } from '../../store/targets.ts'
 import { tick } from '../index.ts'
 import type { Wire } from '../push.ts'
-import { put, srcDir } from '../workspace.ts'
+import { maybe, put, srcDir } from '../workspace.ts'
 import { approve, CARRIED, internalPlan, plan, runsAll, runsOn, scored, stub, watched, world, type World } from './world.ts'
 
 const SECOND = 2
@@ -62,6 +62,20 @@ test('D4: a step-3 pass while the slot is held makes no send', async () => {
   expect([plan(w.db, 1).step, plan(w.db, SECOND).step]).toEqual([6, 6])
   expect(sends(log)).toEqual([])
   expect([plan(w.db, 1).wait_reason, plan(w.db, SECOND).wait_reason]).toEqual(['ready_proof', 'ready_proof'])
+})
+
+test('a holder with a pull request open holds both on it', async () => {
+  const w = pair()
+  const pull = 'https://github.com/acme/widget/pull/375'
+  setEvidence(w.db, Number(plan(w.db, HOLDER).target_id), pull)
+  const log: string[] = []
+  await atReady(w, log)
+  for (const id of [1, SECOND]) {
+    expect(planRows(w.db).find((p) => p.id === id)).toMatchObject({ step: 6, state: 'blocked_on_ceo', waits_on: HOLDER })
+    expect(maybe(w.root, id, 'parked.md')).toContain(`waits on plan ${String(HOLDER)}`)
+    expect(eventsOf(w.db, id, 'ready').at(-1)?.message).toBe(`ready_proof: waits for plan ${String(HOLDER)}'s pull request ${pull} to merge upstream`)
+  }
+  expect(sends(log)).toEqual([])
 })
 
 test('D1 D2 D5: P0 is sent first, P1 after its verdict', async () => {

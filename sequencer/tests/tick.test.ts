@@ -1445,10 +1445,11 @@ test('a ruling after senior raises bot_clean at the tick', async () => {
   let ids = 'G11'
   const [w, lap] = await atReady(accepting(['G11', 'G12'], (sha) => ruling(sha, ids)), true)
   await lap()
-  expect(plan(w.db, 1)).toMatchObject({ step: 6, wait_reason: 'ready_proof' })
+  expect(plan(w.db, 1)).toMatchObject({ step: 6, state: 'blocked_on_ceo' })
   expect(newest(w.db, 1)?.bot_clean).toBe(0)
   ids = 'G11, G12'
   put(w.root, 1, 'rulings.md', ruling(head(srcDir(w.root, 1), ['rev-parse', 'HEAD']), ids))
+  resume(w.db, 1)
   expect((await lap())?.note).toMatch(/the COO accepted G11, G12$/)
   expect(plan(w.db, 1).step).toBe(7)
   expect(newest(w.db, 1)).toMatchObject({ state: 'ready', bot_clean: 1 })
@@ -1473,7 +1474,7 @@ test('a 4/5 or 5/5 at the head passes ready to sign-off', async () => {
   }
 })
 
-test('an open P2 at senior holds ready on ready_proof', async () => {
+test('an open P2 at senior stops ready for the director', async () => {
   const answered = CARRIED.replace(/---\n$/, '  - id: G12\n    status: done\n    pointer: src/hello.ts:1\n---\n')
   for (const grade of [
     accepting(['G11', 'G12', 'G13'], (sha) => ruling(sha, 'G11, G12')),
@@ -1481,8 +1482,12 @@ test('an open P2 at senior holds ready on ready_proof', async () => {
     accepting(['G11'], () => 'G11 overruled:\n'),
   ]) {
     const [w, lap] = await atReady(grade, true)
-    await lap()
-    expect(plan(w.db, 1)).toMatchObject({ step: 6, wait_reason: 'ready_proof' })
+    expect(await lap()).toMatchObject({ step: 6, name: 'ready', outcome: 'needs_coo', spans: ['ready_proof'] })
+    expect(planRows(w.db)[0]).toMatchObject({ step: 6, state: 'blocked_on_ceo', held_by: 'coo' })
+    expect(eventsOf(w.db, 1, 'ready').at(-1)).toMatchObject({ outcome: 'needs_coo',
+      message: expect.stringMatching(/^ready_proof: waits on the fork review \(bot_clean\)/) as unknown })
+    expect(readyVerdicts(w)).toEqual({ n: 0 })
+    expect(maybe(w.root, 1, 'greptile.asked')).toBeNull()
   }
 })
 

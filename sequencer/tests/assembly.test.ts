@@ -10,7 +10,8 @@ import { decide, digestOf } from '../../store/approvals.ts'
 import { deliverablesOf, newest, pushedRow } from '../../store/deliverables.ts'
 import { filesOf, listed } from '../../store/files.ts'
 import { addPart, partAt, partsOf } from '../../store/parts.ts'
-import { end, planRows, type PlanRow, putPlan, requeue, rewind, stampHead } from '../../store/plans.ts'
+import { eventsOf } from '../../store/events.ts'
+import { end, planRows, type PlanRow, putPlan, requeue, resume, rewind, stampHead } from '../../store/plans.ts'
 import { record, type SignalRow } from '../../store/signals.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { approve as approvePublish } from '../card.ts'
@@ -18,7 +19,7 @@ import { tick } from '../index.ts'
 import { kernelPlan, onto } from '../home.ts'
 import type { Fired } from '../kind.ts'
 import { land, type Wire } from '../push.ts'
-import { readyGate, repoOf } from '../ready.ts'
+import { repoOf } from '../ready.ts'
 import { started } from '../signals.ts'
 import { checkout, diffOf, doneIds, fetchMain, FORK, get, maybe, put, SELF, srcDir } from '../workspace.ts'
 import { built, CARRIED, plan, PR, REFUSE, stub, tip, watched, world, type World } from './world.ts'
@@ -415,13 +416,14 @@ test('D1 D2 a re-cut parent passes ready on its own rails', async () => {
     origin_kind: 'rail', origin_ref: 'authority', message: '', defect_class: 'authority' }, 0)
   const wire = watched([], a.w.root, 1)
   await laps(a, 3, wire)
-  expect(plan(a.w.db, 1)).toMatchObject({ step: 6, wait_reason: 'ready_proof' })
+  expect(plan(a.w.db, 1)).toMatchObject({ step: 6, state: 'blocked_on_ceo' })
   expect(newest(a.w.db, 1)).toMatchObject({ tests_pass: 0 })
-  expect(readyGate(a.w.db, a.w.root, plan(a.w.db, 1), wire).spans).toContain('tests:1 ready.tests')
+  expect(eventsOf(a.w.db, 1, 'ready').at(-1)?.message).toMatch(/^ready_proof: waits on the rails \(tests_pass\)/)
 
   built(a.w.root, 1, 'export const recut = true')
-  rewind(a.w.db, 1, 3)
-  await laps(a, 5, wire)
+  resume(a.w.db, 1)
+  await laps(a, 6, wire)
+  expect(eventsOf(a.w.db, 1, 'ready').some((e) => e.message.endsWith('back to the rails'))).toBe(true)
   expect(plan(a.w.db, 1)).toMatchObject({ step: 7, wait_reason: 'ceo_batch' })
   expect(verdict(a, 'authority')).toBe('pass')
   expect(verdict(a, 'ready')).toBe('pass')

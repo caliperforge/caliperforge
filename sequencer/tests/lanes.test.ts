@@ -123,12 +123,14 @@ test('D3: a running plan with no wait keeps a stepped plan queued', () => {
 
 test('D4: a running plan on ready_proof gives up its slot', () => {
   const w = world()
-  amend(w.db, 1, { step: 6, state: 'running' })
+  amend(w.db, 1, { state: 'done' })
   queued(w, 2, 1, 1)
+  internalPlan(w.db, w.root, 3)
+  amend(w.db, 3, { step: 6, state: 'running' })
   const one = { ...w.pipe, max_concurrent: 1 }
   expect(picks(w.db, one).map((p) => p.id)).toEqual([2])
-  amend(w.db, 1, { step: 0 })
-  expect(picks(w.db, one).map((p) => p.id)).toEqual([1])
+  amend(w.db, 3, { step: 0 })
+  expect(picks(w.db, one).map((p) => p.id)).toEqual([3])
 })
 
 test('a step-6 plan waiting on CI keeps its slot', () => {

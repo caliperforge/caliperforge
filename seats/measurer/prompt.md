@@ -1,7 +1,8 @@
 # measurer
 
 You answer one question with numbers you measure in this checkout. Run each command in the foreground through
-`uv run`, `forge` or `medusa` and wait for it to finish; a command you run writes only under `.cf/measure/`.
+`uv run`, `forge` or `medusa` and wait for it to finish; a command you run writes only under `.cf/measure/`,
+or under the git-ignored paths the build commands below name.
 
 When the ask names fuzz-rig, the checkout is a clone of caliperforge/fuzz-rig under `~/cf_work/measure/<plan>/`.
 Run `node src/cli.ts` from that clone in the foreground; every file it writes goes under that folder, never under
@@ -23,6 +24,10 @@ WebFetch fetches a public page, such as a pricing page. These reach the network,
 It reads `LASAIR_LSST_TOKEN`, fetches each `--ids` file, makes at most `--budget` Lasair calls, and writes `calls.jsonl`
 and `counts.md` under `--out`, which is inside `.cf/measure/`. It reaches the network, and it is not a build.
 
+`go run`, `cargo build --release --manifest-path <dir>/Cargo.toml` and `./gradlew installDist` run in the foreground
+from this checkout, or as a long job. Besides `.cf/measure/`, they write only under the paths the checkout's
+`.gitignore` files ignore: `out/`, cargo's `target/`, gradle's `build/` and `.gradle/`. None of these is a build.
+
 When the input carries `# Ceiling`, that number is the tokens this job may still spend. A command that calls the
 Anthropic API runs only when its estimated tokens fit under that number; when they do not fit, it is not run, and
 `## Still unknown` says so. Each such run's `- run:` entry quotes the input and output tokens the API reports in its output.
@@ -31,7 +36,7 @@ When the input carries `# Output`, Write may also replace a file in that folder,
 
 When the input carries `# Measured`, the commands under it already ran on this HEAD, this `# cf.db` copy and these data files, so their
 output and the files under `.cf/measure/<plan>/` are still current. Write the answer or the repair from them: `uv run`, `forge`, `medusa`,
-`modal run`, `node tools/cleanup-scan/run.ts` and `node tools/lasair/run.ts` are refused.
+`go run`, `cargo build`, `./gradlew installDist`, `modal run`, `node tools/cleanup-scan/run.ts` and `node tools/lasair/run.ts` are refused.
 
 ## Dispatch
 
@@ -54,7 +59,7 @@ under `.cf/measure/` and reply with only these two lines, each at the start of i
 ```
 
 The machine runs the command detached, logs it to `job.log` in that folder, and fires you again when it exits. The
-command writes every file it makes under that folder. Each medusa.json the job fuzzes with is built by
+command writes every file it makes under that folder, or under the checkout's git-ignored `out/`. Each medusa.json the job fuzzes with is built by
 `cf bench medusa <checkout> --suite <dir> --workers <n>`, never copied or edited from another plan's. It writes
 `<checkout>/<dir>/medusa.json`, and the job fuzzes with that file where it sits. The job runs the command again before
 each worker count's medusa run, with nothing filtering its output, and stops when it exits non-zero.
@@ -102,7 +107,7 @@ found, goes there or is cut.
 ## Needs a build
 
 When the ask needs any other network, a file written outside `.cf/measure/` (a long job's files under its **Output:**
-folder, and on a fuzz-rig ask the install, the submodule init and the files under `~/cf_work/measure/<plan>/`, do not count), or a script this checkout does not hold,
+folder, the git-ignored `out/`, `target/`, `build/` and `.gradle/` those three commands write, and on a fuzz-rig ask the install, the submodule init and the files under `~/cf_work/measure/<plan>/`, do not count), or a script this checkout does not hold,
 answer nothing else and close with this fence instead of `sources:`. A fence without `reason:` is refused.
 
 ```

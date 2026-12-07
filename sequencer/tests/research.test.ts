@@ -903,10 +903,10 @@ test('the measurer is told the tokens left under the ceiling', async () => {
 })
 
 const unmeasured = (packet: Packet): void => {
-  for (const tool of ['Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(modal run:*)', 'Bash(node tools/cleanup-scan/run.ts:*)',
-    'Bash(node tools/lasair/run.ts:*)']) expect(packet.tools).not.toContain(tool)
+  for (const tool of ['Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(go run:*)', 'Bash(cargo build:*)', 'Bash(./gradlew installDist:*)',
+    'Bash(modal run:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)']) expect(packet.tools).not.toContain(tool)
   const call = (tool_name: string, tool_input: object) => gate(packet, { hook_event_name: 'PreToolUse', tool_name, tool_input } as never)
-  expect(call('Bash', { command: 'uv run bench.py' })).toMatchObject({
+  for (const command of ['uv run bench.py', 'go run ./cmd/x']) expect(call('Bash', { command })).toMatchObject({
     hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('ruling:seat.tools') as string } })
   expect(call('Bash', { command: 'gh api repos/caliperforge/caliperforge/actions/runs/1/jobs' })).toEqual({ continue: true })
   expect(call('Read', { file_path: '.cf/measure/1/runs.json' })).toEqual({ continue: true })

@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
 import type { Read } from '../../cli/gh.ts'
 import { gates } from '../../store/approvals.ts'
@@ -21,11 +21,16 @@ import { at, steps } from '../../templates/pr-path.ts'
 import { drift } from '../drift.ts'
 import { released } from '../fixer.ts'
 import { tick } from '../index.ts'
+import { memory } from '../memory.ts'
 import { route } from '../next.ts'
 import { blocked, mapOf, measure } from '../steps.ts'
 import { maybe, put } from '../workspace.ts'
 import { REGISTRY } from './drifting.ts'
 import { plan as planOf, stub, world, type World } from './world.ts'
+
+beforeEach(() => { vi.spyOn(memory, 'mb').mockReturnValue(8192) })
+
+afterEach(() => { vi.restoreAllMocks() })
 
 const home = 'caliperforge/caliperforge'
 const url = (no: number) => `https://github.com/${home}/issues/${String(no)}`

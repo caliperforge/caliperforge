@@ -3,7 +3,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
 import { gate, readOutside, walled } from '../../providers/claude-agent-sdk/index.ts'
 import type { Fired, Packet, Provider } from '../../providers/kind.ts'
@@ -27,6 +27,7 @@ import { drift, mechanisms } from '../drift.ts'
 import { evict } from '../evict.ts'
 import { free, holder, take } from '../heavy.ts'
 import { hold, unhold } from '../hold.ts'
+import { memory } from '../memory.ts'
 import { slotted } from '../night.ts'
 import { dry, tick } from '../index.ts'
 import { route } from '../next.ts'
@@ -43,7 +44,12 @@ const NIGHT = new Date('2026-09-19T05:00:00.000Z')
 
 const AT = '2026-09-18T13:00:00.000Z'
 
-afterEach(() => { vi.unstubAllEnvs() })
+beforeEach(() => { vi.spyOn(memory, 'mb').mockReturnValue(8192) })
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
 
 function queued(db: Db, template: PlanRow['template'], step = 0): void {
   putPlan(db, { id: 1, pipe_id: Number(pipeNamed(db, 'bench')?.id), target_id: null, template, state: 'queued', queued_at: AT, step, retries: 0 })
@@ -1319,8 +1325,18 @@ test('a fuzzing step whose slot is taken does not run', () => {
   queued(db, 'bench', 2)
   take('hand', process.pid)
   const run = (): never => { throw new Error('ran') }
-  expect(slotted(planById(db, 1), mapOf('bench').at(2), run)).toMatchObject({ outcome: 'pass', held: true, spans: ['heavy_slot'], note: 'the heavy slot is taken: hand' })
+  expect(slotted(db, planById(db, 1), mapOf('bench').at(2), run)).toMatchObject({ outcome: 'pass', held: true, spans: ['heavy_slot'], note: 'the heavy slot is taken: hand' })
   expect(holder()).toMatchObject({ pid: process.pid, label: 'hand' })
+})
+
+test('a fuzzing step under the memory floor does not run', () => {
+  vi.stubEnv('HOME', mkdtempSync(join(tmpdir(), 'cf-home-')))
+  const db = fresh(schema)
+  queued(db, 'bench', 2)
+  vi.spyOn(memory, 'mb').mockReturnValue(3000)
+  const run = (): never => { throw new Error('ran') }
+  expect(slotted(db, planById(db, 1), mapOf('bench').at(2), run)).toMatchObject({ outcome: 'pass', held: true, spans: ['heavy_slot'] })
+  expect(holder()).toBeNull()
 })
 
 test('D3 a root medusa.json that does not parse is refused', () => {

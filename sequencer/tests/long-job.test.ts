@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Provider } from '../../providers/kind.ts'
-import { allEvents, eventsOf } from '../../store/events.ts'
+import { allEvents, eventsOf, ofKind } from '../../store/events.ts'
 import { holdOf } from '../../store/holds.ts'
 import { set } from '../../store/lanes.ts'
 import { dropPlan, end, putPlan } from '../../store/plans.ts'
@@ -14,6 +14,7 @@ import { free, holder, take } from '../heavy.ts'
 import { unhold } from '../hold.ts'
 import { tick } from '../index.ts'
 import { disk, exited, launched, longJobs } from '../long-job.ts'
+import { memory } from '../memory.ts'
 import { route } from '../next.ts'
 import { rule } from '../rule.ts'
 import { get, headSha, maybe, put, srcDir } from '../workspace.ts'
@@ -31,6 +32,7 @@ const cited = (head: string, quote: string): string =>
 
 beforeEach(() => {
   vi.spyOn(disk, 'gb').mockReturnValue(60)
+  vi.spyOn(memory, 'mb').mockReturnValue(8192)
 })
 
 afterEach(() => {
@@ -317,6 +319,21 @@ test('a queued job under 50 GB free is held when the slot frees', () => {
   expect(holder()).toBeNull()
 })
 
+test('a long job under the memory floor stays queued, then starts', () => {
+  const dir = home()
+  const w = researching()
+  vi.spyOn(memory, 'mb').mockReturnValue(3000)
+  launched(w.db, w.root, plan(w.db, 1), '**Run:** echo 1\n', join(dir, 'job'), mkdtempSync(join(tmpdir(), 'cf-cwd-')))
+  expect(maybe(w.root, 1, 'queued.json')).not.toBeNull()
+  expect(maybe(w.root, 1, 'job.json')).toBeNull()
+  expect(plan(w.db, 1)).toMatchObject({ state: 'queued', retries: 0 })
+  longJobs(w.db, w.root, new Date())
+  expect(eventsOf(w.db, 1, 'long_job').map((e) => e.actor)).toEqual(['queued'])
+  vi.spyOn(memory, 'mb').mockReturnValue(8192)
+  longJobs(w.db, w.root, new Date())
+  expect(eventsOf(w.db, 1, 'long_job').map((e) => e.actor)).toEqual(['queued', 'started'])
+})
+
 test('a queued job records its heavy slot wait once', () => {
   const dir = home()
   const w = researching()
@@ -379,6 +396,18 @@ test('a heavy slot with a dead pid is cleared and taken', () => {
   expect(readFileSync(join(lock, 'pid'), 'utf8')).toBe(`${String(pid)}\n`)
   expect(readFileSync(join(lock, 'label'), 'utf8')).toBe('plan 1: echo measured\n')
   expect(eventsOf(w.db, 1, 'long_job')).toEqual([{ actor: 'started', outcome: 'pass', message: 'echo measured' }])
+})
+
+test('take is refused under host.min_free_mb and allowed over it', () => {
+  home()
+  const w = researching()
+  vi.spyOn(memory, 'mb').mockReturnValue(3000)
+  expect(take('hand', process.pid, new Date(), undefined, w.db)).toBe(false)
+  expect(holder()).toBeNull()
+  expect(ofKind(w.db, 'memory_wait')).toHaveLength(1)
+  vi.spyOn(memory, 'mb').mockReturnValue(4096)
+  expect(take('hand', process.pid, new Date(), undefined, w.db)).toBe(true)
+  expect(holder()).toMatchObject({ pid: process.pid, label: 'hand' })
 })
 
 test.each([

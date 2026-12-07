@@ -18,9 +18,9 @@ export function benchWait(db: Db, plan: PlanRow, step: Step, now: Date): 'bench_
 }
 
 /** A fuzzing step runs inside the tick, so the tick's own pid holds the slot until it returns. */
-export function slotted(plan: PlanRow, step: Step, run: () => Outcome): Outcome {
+export function slotted(db: Db, plan: PlanRow, step: Step, run: () => Outcome): Outcome {
   if (!fuzzes(plan, step)) return run()
-  if (!take(`plan ${String(plan.id)}: bench ${step.name}`)) {
+  if (!take(`plan ${String(plan.id)}: bench ${step.name}`, process.pid, new Date(), undefined, db)) {
     return { outcome: 'pass', held: true, spans: ['heavy_slot'], note: `the heavy slot is taken: ${holder()?.label ?? ''}` }
   }
   try {

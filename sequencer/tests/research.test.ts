@@ -19,6 +19,7 @@ import { answered, check, drafted, gather, question, record, sourced } from '../
 import { hold } from '../hold.ts'
 import { tick } from '../index.ts'
 import { disk, longJobs } from '../long-job.ts'
+import { memory } from '../memory.ts'
 import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
 import { output } from '../output.ts'
@@ -63,6 +64,7 @@ beforeEach(() => {
   fetched = vi.fn<typeof fetch>(() => Promise.resolve(new Response('The cap\n  is 3.')))
   vi.stubGlobal('fetch', fetched)
   vi.spyOn(disk, 'gb').mockReturnValue(60)
+  vi.spyOn(memory, 'mb').mockReturnValue(8192)
 })
 
 afterEach(() => {

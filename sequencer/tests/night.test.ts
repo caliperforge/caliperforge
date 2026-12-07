@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
 import { eventsOf } from '../../store/events.ts'
 import type { Db } from '../../store/index.ts'
@@ -9,6 +9,7 @@ import { amend, dial, enable, hours } from '../../store/lanes.ts'
 import { held, take } from '../../store/leases.ts'
 import { dropPipes, pipeNamed, planById, putPlan, type PlanRow } from '../../store/plans.ts'
 import { dry, lap, tick } from '../index.ts'
+import { memory } from '../memory.ts'
 import { route } from '../next.ts'
 import { mapOf } from '../steps.ts'
 import { stub } from './world.ts'
@@ -18,6 +19,10 @@ const NIGHT = new Date('2026-09-19T05:00:00.000Z')
 const DAY = new Date('2026-09-18T21:00:00.000Z')
 
 const AT = '2026-09-18T13:00:00.000Z'
+
+beforeEach(() => { vi.spyOn(memory, 'mb').mockReturnValue(8192) })
+
+afterEach(() => { vi.restoreAllMocks() })
 
 function closed(steps: number[], template: PlanRow['template'] = 'bench'): Db {
   const db = fresh(join(import.meta.dirname, '../../schema'))

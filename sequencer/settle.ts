@@ -230,7 +230,7 @@ function fire(db: Db, root: string, plan: PlanRow, step: Step, provider: Provide
     return standing === null ? model(db, plan, step, () => fireLanded(db, root, plan, step, provider)) : Promise.resolve(standing)
   }
   if (step.name === 'check') return check(db, root, plan)
-  return Promise.resolve(slotted(plan, step, () => kernel(db, root, plan, wire, read)))
+  return Promise.resolve(slotted(db, plan, step, () => kernel(db, root, plan, wire, read)))
 }
 
 const SEATS: Partial<Record<PlanRow['template'], Record<string, typeof grow>>> = {

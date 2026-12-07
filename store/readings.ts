@@ -15,6 +15,11 @@ export function spell(db: Db): { started: string; lowest: number } | undefined {
   return db.prepare('SELECT started, lowest FROM memory_spells WHERE ended IS NULL').get() as { started: string; lowest: number } | undefined
 }
 
+export function lastSpell(db: Db): { started: string; ended: string | null; lowest: number } | undefined {
+  return db.prepare('SELECT started, ended, lowest FROM memory_spells ORDER BY started DESC LIMIT 1').get() as
+    { started: string; ended: string | null; lowest: number } | undefined
+}
+
 export function addSpell(db: Db, started: string, lowest: number): void {
   db.prepare('INSERT INTO memory_spells (started, lowest) VALUES (?, ?)').run(started, lowest)
 }

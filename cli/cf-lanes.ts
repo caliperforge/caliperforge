@@ -19,7 +19,7 @@ import { fixes, handUps, logged, repriced } from '../store/events.ts'
 import { briefWeeks } from '../store/brief.ts'
 import { escapesWeek } from '../store/escapes.ts'
 import { holderOf, HOLDERS, overlapWaits, parked, pipeNamed } from '../store/plans.ts'
-import { biggest, hourly } from '../store/readings.ts'
+import { biggest, hourly, lastSpell } from '../store/readings.ts'
 import { tally } from '../store/record.ts'
 import { backfillTickets } from '../store/tickets.ts'
 import { backfill } from '../store/transcript.ts'
@@ -36,6 +36,7 @@ import { greptileLine } from './greptile.ts'
 import { write as writeMap } from './map.ts'
 import { ack, line, unread } from './inbox.ts'
 import { measureLine } from './measured.ts'
+import { memorySection } from './memory.ts'
 import { openingLines } from './openings.ts'
 import { outsideSection } from './outside.ts'
 import { refusalDays, refusalSection } from './refusals.ts'
@@ -225,7 +226,7 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     out(staffingSection(unstaffed(root)))
     out(laneLine(lanes(handle, hhmm(handle))))
     out(waitLine(waits(handle)) + fileWaits(overlapWaits(handle)))
-    out(heavySection(holder(), queued(handle), new Date()))
+    out(heavySection(holder(), queued(handle), new Date()) + memorySection(lastSpell(handle)))
     const since = new Date(Date.now() - 86_400_000).toISOString()
     const bytes = Number(handle.pragma('page_count', { simple: true })) * Number(handle.pragma('page_size', { simple: true }))
     out(healthSection(hourly(handle, since), crashes(handle, since), bytes, biggest(handle)))

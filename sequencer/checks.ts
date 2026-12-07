@@ -15,6 +15,7 @@ import { contained, subprojects } from './loose.ts'
 import { malformed } from './malformed.ts'
 import { nodeTests, Package } from './node.ts'
 import { fill } from './parent.ts'
+import { bare, primed } from './primed.ts'
 import { home } from './recipes.ts'
 import { current } from './toolchain.ts'
 import { unfinished } from './unfinished.ts'
@@ -88,7 +89,7 @@ function project(src: string): string | null {
  */
 export function checks(src: string, given: Commands, run: Run = npm, narrow: string[] = [], outside: Outside | null = null, touched: string[] = [], minutes?: number, said?: (line: string) => void, tests?: string[]): Failure | null {
   fill(src)
-  if (outside !== null) { excluded(src, checkouts(src).map((c) => `${c.path}/`)); unclone(src); try { return gated(src, gates(src, outside, given.excused, touched), run, given.excused ?? [], said) } finally { unclone(src) } }
+  if (outside !== null) { excluded(src, checkouts(src).map((c) => `${c.path}/`)); unclone(src); try { const list = gates(src, outside, given.excused, touched); return (outside.ours === true ? primed(src, list, run) : null) ?? gated(src, list, run, given.excused ?? [], said) } finally { unclone(src) } }
   const parsed = given.node === undefined ? null : gated(src, syntax(src, given.node, touched), run)
   if (parsed !== null) return parsed
   const unparsed = given.json === true ? malformed(src, touched) : null
@@ -96,8 +97,8 @@ export function checks(src: string, given: Commands, run: Run = npm, narrow: str
   const python = gated(src, subprojects(src, touched), run, [], said)
   if (python !== null) return python
   const go = modules(src, touched)
-  const ci = go.length > 0 && bare(src) ? run(['ci'], src) : null
-  if (ci?.ok === false) return { script: 'ci', command: 'npm ci', code: ci.code, output: tail(ci.output), tests: [], retried: false }
+  const unprimed = primed(src, go, run)
+  if (unprimed !== null) return unprimed
   const vetted = gated(src, go, run, [], said)
   if (vetted !== null) return vetted
   const bin = mode(src)
@@ -296,10 +297,6 @@ export function own(src: string, listed: string[], touched: string[]): string[] 
   return [...new Set([...listed.filter((path) => path.endsWith('.test.ts')), ...named])].filter((path) => existsSync(join(src, path)))
 }
 
-export function bare(src: string): boolean {
-  return existsSync(join(src, 'package-lock.json')) && !existsSync(join(src, 'node_modules'))
-}
-
 /** Our own checkout gets its dependencies before the builder fires, so the checks it may run have something to run. */
 export function install(src: string, run: Run = npm): void {
   if (bare(src)) run(['ci', '--include=dev'], src)
@@ -314,7 +311,7 @@ function read(src: string): Record<string, string> | null {
 
 const NOISE = 'Code=4097 "connection to service named com.apple.linkd.autoShortcut"'
 
-function tail(output: string): string {
+export function tail(output: string): string {
   return output.split('\n').filter((line) => !line.includes(NOISE)).slice(-TAIL).join('\n')
 }
 

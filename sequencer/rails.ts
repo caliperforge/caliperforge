@@ -20,7 +20,7 @@ import type { Db } from '../store/index.ts'
 import { digestOf } from '../store/approvals.ts'
 import { ratchetRules } from '../store/lanes.ts'
 import { busy } from '../store/now.ts'
-import { laneOff, type PlanRow } from '../store/plans.ts'
+import { internal, laneOff, type PlanRow } from '../store/plans.ts'
 import { profile, type Profile } from '../store/profile.ts'
 import { slotWait } from '../store/readings.ts'
 import { rebuilt } from '../store/runs.ts'
@@ -149,7 +149,7 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
     try {
       const diff = diffOf(root, plan.id)
       const failed = clocked(db, plan.id, ran, () => (guide.length > 0 ? gated(srcDir(root, plan.id), guide, noted(db, plan.id), [], (line) => { heard.push(line) }) : checks(srcDir(root, plan.id), commands, noted(db, plan.id), outside === null ? files : [],
-        outside === null ? null : { language: outside, files: filesOf(db, plan.id).map((f) => f.path), ...(base === undefined ? {} : { base }), ...ruled(root, plan.id) },
+        outside === null ? null : { language: outside, files: filesOf(db, plan.id).map((f) => f.path), ...(base === undefined ? {} : { base }), ...ruled(root, plan.id), ...(internal(plan) && plan.target_id === null ? { ours: true as const } : {}) },
         parse(diff).map((f) => f.path), finishes.minutes, (line) => { heard.push(line) }, ci === null ? undefined : own(srcDir(root, plan.id), filesOf(db, plan.id).map((f) => f.path), parse(diff).map((f) => f.path)))) ?? finish(srcDir(root, plan.id), finishes.entries, noted(db, plan.id), finishes.minutes))
       if (failed?.fault !== undefined) return faulted(db, root, plan, failed.fault)
       if (failed?.capped === true) { put(root, plan.id, 'step-3.capped', ''); return capped(failed, alone) }

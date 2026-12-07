@@ -24,6 +24,7 @@ export interface Outside {
   base?: string
   /** A ruling's cargo args, one list per command, which replace the crate-wide `cargo test`. */
   tests?: string[][]
+  ours?: true
 }
 
 export interface Gate {

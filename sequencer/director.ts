@@ -319,8 +319,8 @@ function waiving(db: Db, root: string, plan: PlanRow, m: z.infer<typeof Said>): 
 }
 
 function parked(db: Db, root: string, plan: PlanRow, m: z.infer<typeof Said>, now: Date): boolean {
-  const on = /\bplan (\d+)\b/.exec(m.why)?.[1]
-  if (on !== undefined && waitable(db, Number(on), plan.id)) hold(db, root, plan.id, m.why, now, Number(on), null)
+  const on = [...m.why.matchAll(/\bplan (\d+)\b/g)].map((n) => Number(n[1])).find((n) => waitable(db, n, plan.id))
+  if (on !== undefined) hold(db, root, plan.id, m.why, now, on, null)
   else hold(db, root, plan.id, m.why, now, null, new Date(m.until ?? ''))
   return true
 }

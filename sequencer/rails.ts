@@ -195,7 +195,7 @@ export function narrow(db: Db, plan: PlanRow, ci = false): string[] {
   return ci || rebuilt(db, plan.id) ? filesOf(db, plan.id).map((f) => f.path) : []
 }
 
-const noted = (db: Db, plan: number): Run => (args, cwd, bin, cap) => npm(args, cwd, bin, cap, (doing, detail) => { busy(db, plan, doing, detail) }, undefined, slotWait(db, 'heavy_slot', `plan ${String(plan)}`))
+const noted = (db: Db, plan: number): Run => (args, cwd, bin, cap) => npm(args, cwd, bin, cap, (doing, detail) => { busy(db, plan, doing, detail) }, undefined, slotWait(db, 'heavy_slot', `plan ${String(plan)}`), db)
 
 /** The roster and seat files a fill reads are the builder's, so their typo refuses this plan where a throw takes the lap. */
 function unfilled(db: Db, plan: number, src: string): Outcome | null {

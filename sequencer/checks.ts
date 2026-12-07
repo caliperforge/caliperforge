@@ -324,11 +324,11 @@ function heavy(bin: string, args: string[]): boolean {
   return HEAVY.includes(name)
 }
 
-function weighed(bin: string, args: string[], note?: Note, waited?: Waited): boolean {
+function weighed(bin: string, args: string[], note?: Note, waited?: Waited, db?: Db): boolean {
   if (!heavy(bin, args)) return false
   const command = `${bin} ${args.join(' ')}`
   let since: Date | undefined
-  while (!take(`check: ${command}`)) {
+  while (!take(`check: ${command}`, process.pid, new Date(), undefined, db)) {
     if (since === undefined) {
       since = new Date()
       note?.('waiting for the heavy slot', command)
@@ -343,9 +343,9 @@ function weighed(bin: string, args: string[], note?: Note, waited?: Waited): boo
  * A command the cap killed leaves no status, and that is the failure it is recorded as. A program that never
  * started has no output at all, so the spawn error is what the builder reads.
  */
-export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.includes(bin) ? XCODE_CAP : CAP, note?: Note, env?: NodeJS.ProcessEnv, waited?: Waited): Ran {
+export function npm(args: string[], cwd: string, bin = 'npm', cap = LONG.includes(bin) ? XCODE_CAP : CAP, note?: Note, env?: NodeJS.ProcessEnv, waited?: Waited, db?: Db): Ran {
   const command = `${bin} ${args.join(' ')}`
-  const weighs = weighed(bin, args, note, waited)
+  const weighs = weighed(bin, args, note, waited, db)
   note?.('checks', command)
   try {
     const done = spawnSync(bin, args, { cwd, encoding: 'utf8', timeout: cap, maxBuffer: MAX,

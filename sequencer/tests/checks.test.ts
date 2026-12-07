@@ -7,7 +7,7 @@ import { unread } from '../../cli/inbox.ts'
 import { checked } from '../../rails/checks/index.ts'
 import { addRun } from '../../store/brief.ts'
 import { decisions } from '../../store/decisions.ts'
-import { runRows } from '../../store/events.ts'
+import { ofKind, runRows } from '../../store/events.ts'
 import { filesOf, listed, record } from '../../store/files.ts'
 import { addRule, type Db } from '../../store/index.ts'
 import { dropPlan, pipeOf } from '../../store/plans.ts'
@@ -20,6 +20,7 @@ import { ruled, ruledTest } from '../cited.ts'
 import { ciFeatures, formatLine, type Outside } from '../gates.ts'
 import { take } from '../heavy.ts'
 import { tick } from '../index.ts'
+import { memory } from '../memory.ts'
 import { capped, faulted, narrow, offline } from '../rails.ts'
 import { recipes } from '../recipes.ts'
 import { streak } from '../refusal.ts'
@@ -1927,6 +1928,30 @@ test('a heavy check hears its own wait, not another caller\'s', async () => {
     expect(seconds).toBeGreaterThanOrEqual((began + 1500 - Date.parse(since)) / 1000)
   } finally {
     holder.kill()
+  }
+})
+
+test('a heavy check waits under host.min_free_mb, runs over it', () => {
+  const home = mkdtempSync(join(tmpdir(), 'cf-heavy-'))
+  vi.stubEnv('HOME', home)
+  const bin = mkdtempSync(join(tmpdir(), 'cf-bin-'))
+  writeFileSync(join(bin, 'cargo'), '#!/bin/sh\ncat "$HOME/cf_v2/.cf/heavy.lock/pid"\n', { mode: 0o755 })
+  const w = world()
+  const mb = vi.spyOn(memory, 'mb').mockReturnValueOnce(3000).mockReturnValue(8192)
+  try {
+    const seen: string[][] = []
+    const waited: [string, number][] = []
+    const cargo = `${join(bin, 'cargo')} build-sbf`
+    expect(npm(['build-sbf'], tmpdir(), join(bin, 'cargo'), undefined, (doing, detail) => void seen.push([doing, detail]), undefined,
+      (since, seconds) => void waited.push([since, seconds]), w.db)).toEqual({ ok: true, output: `${String(process.pid)}\n` })
+    expect(seen).toEqual([['waiting for the heavy slot', cargo], ['checks', cargo]])
+    expect(mb).toHaveBeenCalledTimes(2)
+    expect(waited).toHaveLength(1)
+    expect(waited[0]?.[1]).toBeGreaterThanOrEqual(1)
+    expect(ofKind(w.db, 'memory_wait')).toHaveLength(1)
+    expect(existsSync(join(home, 'cf_v2/.cf/heavy.lock'))).toBe(false)
+  } finally {
+    mb.mockRestore()
   }
 })
 

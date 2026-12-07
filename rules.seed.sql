@@ -58,6 +58,7 @@ VALUES
   ('rules/registry/129-own_gradle_gate.yaml', 'card', 'rules/registry/129-own_gradle_gate.yaml', '2128f4a73031205494beea357cc8aaacf5a89e330c7d9c1388151c235bf15f4e', '2026-12-06'),
   ('rules/registry/13-growth_lead.yaml', 'card', 'rules/registry/13-growth_lead.yaml', '10f2bc921dfca48c19d8785b4d9e22589f4cff4106898c02dcd82334146a84bd', '2026-10-04'),
   ('rules/registry/130-npm_ci_before_go.yaml', 'card', 'rules/registry/130-npm_ci_before_go.yaml', 'd4cf9f221d7bb565e9202b617fc995e07f7aecf2cfa981ab0203da5d3e7ee93b', '2026-12-07'),
+  ('rules/registry/131-memory_wait.yaml', 'card', 'rules/registry/131-memory_wait.yaml', 'b05e29fa244e11a5f2cdcb1ff6238b6ef6cd73eaa695f276955667e8f784aeb7', '2026-12-07'),
   ('rules/registry/131-tick_overlap.yaml', 'card', 'rules/registry/131-tick_overlap.yaml', 'a3037aa7eddfdd31bf8dda1e348332307c060fc2520824971fe8396549e797be', '2026-12-07'),
   ('rules/registry/14-web_specialist.yaml', 'card', 'rules/registry/14-web_specialist.yaml', '01d3bd111786bd34680cee256a90965a461f897db7dc8ec99a7041ea63aab779', '2026-10-04'),
   ('rules/registry/16-go_specialist.yaml', 'card', 'rules/registry/16-go_specialist.yaml', '32fc8ef01b468557067bf1257f3891070111dac4e54ccb421cb40ac68a8c47e0', '2026-10-04'),

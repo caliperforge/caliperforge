@@ -11,6 +11,18 @@ export function addReading(db: Db, r: HealthReading): void {
     .run(r.at, r.reading, r.cause, r.value, r.detail)
 }
 
+export function spell(db: Db): { started: string; lowest: number } | undefined {
+  return db.prepare('SELECT started, lowest FROM memory_spells WHERE ended IS NULL').get() as { started: string; lowest: number } | undefined
+}
+
+export function addSpell(db: Db, started: string, lowest: number): void {
+  db.prepare('INSERT INTO memory_spells (started, lowest) VALUES (?, ?)').run(started, lowest)
+}
+
+export function keepSpell(db: Db, started: string, lowest: number, ended: string | null): void {
+  db.prepare('UPDATE memory_spells SET lowest = min(lowest, ?), ended = ? WHERE started = ?').run(lowest, ended, started)
+}
+
 export function readingsSince(db: Db, reading: string, since: string): HealthReading[] {
   return db.prepare(`SELECT at, reading, cause, value, detail FROM health_readings
     WHERE reading = ? AND at >= ? ORDER BY at`).all(reading, since) as HealthReading[]

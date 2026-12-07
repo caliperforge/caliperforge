@@ -330,6 +330,14 @@
   where: "kind = 'rails' AND outcome = 'refuse' AND message LIKE '%ERR_MODULE_NOT_FOUND%'"
   gap: 7d
   expected: 0
+- name: memory_wait
+  switch: { key: host.min_free_mb }
+  evidence: memory_wait events, one per spell under host.min_free_mb; expected rare
+  table: events
+  column: at
+  where: "kind = 'memory_wait'"
+  gap: 7d
+  expected: 0
 - name: tick_overlap
   evidence: .cf/tick.log lines starting tick skipped, expected rare
   gap: 7d

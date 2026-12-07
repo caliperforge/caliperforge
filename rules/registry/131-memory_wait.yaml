@@ -1,0 +1,8 @@
+- name: memory_wait
+  switch: { key: host.min_free_mb }
+  evidence: memory_wait events, one per spell under host.min_free_mb; expected rare
+  table: events
+  column: at
+  where: "kind = 'memory_wait'"
+  gap: 7d
+  expected: 0

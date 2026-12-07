@@ -4,13 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
-import { registerLanes } from '../cf-lanes.ts'
+import { registerLanes, registerSession } from '../cf-lanes.ts'
 import { registerPlans } from '../cf-plans.ts'
 import { actors, actorSection, costs, costSection, crashes, fileWaits, hands, healthSection, heavySection, heldBy, line, measured, misses, missSection, rulings, section,
   tail, ticketSection, tickets, unkeptLines, unpriced, waitLine, waits, caught, caughtSection } from '../brief.ts'
 import type { Answer, Desk } from '../gh.ts'
 import { greptileLine } from '../greptile.ts'
 import { measureLine } from '../measured.ts'
+import { memorySection } from '../memory.ts'
 import { openingLines } from '../openings.ts'
 import { outsideSection } from '../outside.ts'
 import { refusalDays, refusalSection } from '../refusals.ts'
@@ -38,12 +39,14 @@ import { holdOf } from '../../store/holds.ts'
 import { addRule, type Db, spied } from '../../store/index.ts'
 import { keep } from '../../store/merges.ts'
 import { held, holdOn, needsCeo, parked, planById, type PlanRow, putPlan, waiting } from '../../store/plans.ts'
-import { addReading, hourly } from '../../store/readings.ts'
+import { addReading, addSpell, hourly, keepSpell, lastSpell } from '../../store/readings.ts'
 import { putRecord, tally } from '../../store/record.ts'
 import { record } from '../../store/signals.ts'
 import { addAccount, addTarget } from '../../store/targets.ts'
 import { recordListing } from '../../store/tickets.ts'
 import { receipt } from '../../store/ticks.ts'
+
+vi.mock('../gh.ts', async (importOriginal) => ({ ...await importOriginal<object>(), gh: () => [] }))
 
 const schema = join(import.meta.dirname, '../../schema')
 
@@ -719,6 +722,31 @@ test('heavy slot: holder and age, live queued plans oldest first', () => {
 test('a free slot and an empty queue print free and none', () => {
   home()
   expect(heavySection(holder(), queued(world()), NOW)).toBe('heavy slot free\nwaiting for the heavy slot (0)\n  none\n')
+})
+
+const CLOSED = 'last memory wait\t2026-12-07T10:00:00.000Z\tto 2026-12-07T10:05:00.000Z\tlowest 2500 MB\n'
+
+test('memory wait: last spell, an open one waiting, or none', () => {
+  const db = world()
+  expect(memorySection(lastSpell(db))).toBe('last memory wait\tnone\n')
+  addSpell(db, '2026-12-07T09:00:00.000Z', 1800)
+  keepSpell(db, '2026-12-07T09:00:00.000Z', 1800, '2026-12-07T09:02:00.000Z')
+  addSpell(db, '2026-12-07T10:00:00.000Z', 2600)
+  expect(memorySection(lastSpell(db))).toBe('last memory wait\t2026-12-07T10:00:00.000Z\tstill waiting\tlowest 2600 MB\n')
+  keepSpell(db, '2026-12-07T10:00:00.000Z', 2500, '2026-12-07T10:05:00.000Z')
+  expect(memorySection(lastSpell(db))).toBe(CLOSED)
+})
+
+test('cf brief prints the memory line after the heavy slot', async () => {
+  home()
+  const db = world()
+  addSpell(db, '2026-12-07T10:00:00.000Z', 2500)
+  keepSpell(db, '2026-12-07T10:00:00.000Z', 2500, '2026-12-07T10:05:00.000Z')
+  const printed: string[] = []
+  const cf = new Command()
+  registerSession(cf, { root: join(import.meta.dirname, '../..'), db: () => db, out: (text: string) => { printed.push(text) } })
+  await cf.parseAsync(['brief'], { from: 'user' })
+  expect(printed).toContain(`heavy slot free\nwaiting for the heavy slot (0)\n  none\n${CLOSED}`)
 })
 
 test('runs/usage: tokens by type, null cache write 0, same totals', () => {

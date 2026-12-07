@@ -155,21 +155,27 @@ test('D1-D4 only a network hold left unresumed 2h is seen', () => {
   expect(states([2, '2026-10-02 11:00:00'])).toMatchObject([{ name: 'offline_hold', state: 'seen' }])
 })
 
-test('measure_output_kept quiet on a step-2 pass within the hour', () => {
+test('measure_output_kept quiet on a pass in the hour or long_job', () => {
   const kept = REGISTRY.filter((e) => e.name === 'measure_output_kept')
-  const states = (pass: [number, string, string] | null): string[] => {
+  const states = (after: [number, string, string | null, string][]): string[] => {
     const d = db()
     putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
     logged(d, { plan: 1, kind: 'check', actor: 'tick', outcome: 'refuse', pointer: null, run: null,
       message: "quote not in the run's output for x" }, '2026-10-02 10:00:00')
-    if (pass !== null) logged(d, { plan: pass[0], kind: 'check', actor: 'tick', outcome: 'pass', message: 'm', pointer: pass[1], run: null }, pass[2])
+    for (const [plan, kind, pointer, at] of after) logged(d, { plan, kind, actor: 'tick', outcome: 'pass', message: 'm', pointer, run: null }, at)
     return drift(d, kept, NOW).map((r) => r.state)
   }
-  expect(states([1, 'step-2', '2026-10-02 10:05:00'])).toEqual([])
-  expect(states(null)).toEqual(['seen'])
-  expect(states([2, 'step-2', '2026-10-02 10:05:00'])).toEqual(['seen'])
-  expect(states([1, 'step-2', '2026-10-02 11:30:00'])).toEqual(['seen'])
-  expect(states([1, 'step-1', '2026-10-02 10:05:00'])).toEqual(['seen'])
+  expect(states([[1, 'check', 'step-2', '2026-10-02 10:05:00']])).toEqual([])
+  expect(states([])).toEqual(['seen'])
+  expect(states([[2, 'check', 'step-2', '2026-10-02 10:05:00']])).toEqual(['seen'])
+  expect(states([[1, 'check', 'step-2', '2026-10-02 11:30:00']])).toEqual(['seen'])
+  expect(states([[1, 'check', 'step-1', '2026-10-02 10:05:00']])).toEqual(['seen'])
+  expect(states([[1, 'long_job', null, '2026-10-02 10:02:35'], [1, 'long_job', null, '2026-10-02 11:36:48'],
+    [1, 'check', 'step-2', '2026-10-02 11:45:59']])).toEqual([])
+  expect(states([[1, 'long_job', null, '2026-10-02 10:02:35']])).toEqual(['seen'])
+  expect(states([[2, 'long_job', null, '2026-10-02 10:02:35'], [1, 'check', 'step-2', '2026-10-02 11:45:59']])).toEqual(['seen'])
+  expect(states([[1, 'check', 'step-2', '2026-10-02 11:30:00'], [1, 'long_job', null, '2026-10-02 11:36:48']])).toEqual(['seen'])
+  expect(states([[1, 'long_job', null, '2026-10-02 10:02:35'], [2, 'check', 'step-2', '2026-10-02 11:45:59']])).toEqual(['seen'])
 })
 
 test('D3 D4 a repeat ci.unrun on one sha is seen', () => {

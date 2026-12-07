@@ -180,7 +180,7 @@
 - name: measure_output_kept
   table: events
   column: at
-  where: "kind = 'check' AND outcome = 'refuse' AND message LIKE 'quote not in the run''s output%' AND NOT EXISTS (SELECT 1 FROM events p WHERE p.plan = events.plan AND p.kind = 'check' AND p.outcome = 'pass' AND p.pointer = 'step-2' AND julianday(p.at) BETWEEN julianday(events.at) AND julianday(events.at, '+1 hour'))"
+  where: "kind = 'check' AND outcome = 'refuse' AND message LIKE 'quote not in the run''s output%' AND NOT EXISTS (SELECT 1 FROM events p WHERE p.plan = events.plan AND p.kind = 'check' AND p.outcome = 'pass' AND p.pointer = 'step-2' AND julianday(p.at) BETWEEN julianday(events.at) AND julianday(events.at, '+1 hour')) AND NOT EXISTS (SELECT 1 FROM events l WHERE l.plan = events.plan AND l.kind = 'long_job' AND l.id > events.id AND l.id < (SELECT min(q.id) FROM events q WHERE q.plan = events.plan AND q.kind = 'check' AND q.outcome = 'pass' AND q.pointer = 'step-2' AND q.id > events.id))"
   gap: 14d
   expected: 0
 - name: heavy_slot

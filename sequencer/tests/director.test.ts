@@ -1538,7 +1538,7 @@ async function fullPipe() {
   }
 }
 
-const ON_8 = '---\nmove: park\nwhy: parts it reads in plan 8 have not landed\nuntil: 2026-10-01T00:00:00.000Z\n---\n'
+const ON_8 = '---\nmove: park\nwhy: plan 7 reads parts plan 8 has not landed\nuntil: 2026-10-01T00:00:00.000Z\n---\n'
 
 function withPlan8(state: 'queued' | 'done') {
   const seed = seeded('1')
@@ -2116,6 +2116,29 @@ async function parkedBy() {
   }
 }
 
+async function sleepsOnPlan() {
+  const { db, home } = wokeSeeded()
+  blocked(db, home)
+  putPlan(db, { id: 8, pipe_id: 99, target_id: null, template: 'pr_path', state: 'queued', queued_at: '2026-09-24', step: 2, retries: 0,
+    lane: 'machine', seat: 'typescript_specialist', origin: 'https://github.com/caliperforge/caliperforge/issues/140' })
+  hold(db, home, 7, 'plan 7 reads parts plan 8 has not landed', new Date('2026-09-24T13:59:00.400Z'), 8)
+  lookAt(db, 'park: plan 7 reads parts plan 8 has not landed', '2026-09-24 13:59:00')
+  const note = maybe(home, 7, 'parked.md')
+  const fires: string[] = []
+  await woke(db, home, wokeStub(ASK_CEO, fires), day, () => undefined)
+  expect(fires).toEqual([])
+  expect(maybe(home, 7, 'orchestrator.md')).toBeNull()
+  expect(maybe(home, 7, 'parked.md')).toBe(note)
+  expect(plan7(db)).toMatchObject({ state: 'blocked_on_ceo', waits_on: 8 })
+  db.exec("UPDATE plans SET state = 'done' WHERE id = 8")
+  pushedRow(db, { plan: 8, step: 6, seat: 'typescript_specialist', diff_digest: 'e'.repeat(64),
+    evidence: 'https://github.com/caliperforge/caliperforge/pull/2' }, gates(db, 8, 'e'.repeat(64)))
+  await woke(db, home, wokeStub(ASK_CEO, fires), day, () => undefined)
+  expect(plan7(db)).toMatchObject({ waits_on: null })
+  expect(plan7(db)?.state).not.toBe('blocked_on_ceo')
+  expect(maybe(home, 7, 'parked.md')).toBeNull()
+}
+
 describe('wake rules', () => {
   test('a stop wakes the director once until the stop changes', onStop)
   test('a held, parked, leased or night over_cap plan is not woken', LONG, unwoken)
@@ -2124,6 +2147,7 @@ describe('wake rules', () => {
   test('an unchanged P1 stop is re-asked hourly in its pipe\'s window', LONG, looks)
   test('an over_cap wait wakes by day at P1 only', overCapWakes)
   test('only a stop the director parked itself is woken', LONG, parkedBy)
+  test('a park on an open plan sleeps until it lands', sleepsOnPlan)
 })
 
 function checked() {

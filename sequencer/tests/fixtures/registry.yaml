@@ -324,6 +324,12 @@
   where: "kind = 'gather' AND CAST(substr(message, instr(message, 'refused, ') + 9) AS INTEGER) >= 120000 AND plan IN (SELECT id FROM plans WHERE title GLOB 'growth *')"
   gap: 7d
   expected: 0
+- name: npm_ci_before_go
+  table: events
+  column: at
+  where: "kind = 'rails' AND outcome = 'refuse' AND message LIKE '%ERR_MODULE_NOT_FOUND%'"
+  gap: 7d
+  expected: 0
 - name: web_specialist
   table: runs
   column: at

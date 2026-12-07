@@ -516,6 +516,33 @@ test('a bare lock runs npm ci once, before the go gates', () => {
   expect(red.bins).toEqual(['npm'])
 })
 
+const LOCKED = { ...MODULE, 'package-lock.json': '{}', gradlew: '' }
+
+test("our outside go runs npm ci first; a stranger's never", () => {
+  const ours: Outside = { language: 'go', files: [ADAPTER], ours: true }
+  const green = binned()
+  const run: Run = (...[args, cwd, bin]) => {
+    if (args[0] === 'ci') mkdirSync(join(cwd, 'node_modules'))
+    return green.run(args, cwd, bin)
+  }
+  expect(checks(nested(LOCKED), OWN, run, [], ours, [ADAPTER])).toBeNull()
+  expect(green.seen).toEqual(['ci', ...GO])
+  const theirs = binned()
+  expect(checks(nested(LOCKED), OWN, theirs.run, [], { language: 'go', files: [ADAPTER] }, [ADAPTER])).toBeNull()
+  expect(theirs.seen).toEqual(GO)
+  const red = binned('npm ci')
+  expect(checks(nested(LOCKED), OWN, red.run, [], ours, [ADAPTER]))
+    .toEqual({ script: 'ci', command: 'npm ci', code: '1', output: 'boom', tests: [], retried: false })
+  expect(red.bins).toEqual(['npm'])
+})
+
+test('our own bare Gradle checkout runs npm ci before ./gradlew', () => {
+  const src = nested({ 'package-lock.json': '{}', 'settings.gradle.kts': '', gradlew: '', 'kotlin/build.gradle.kts': '', 'kotlin/src/Runner.kt': '' })
+  const shell = binned()
+  expect(checks(src, OWN, shell.run, [], { language: 'kotlin', files: ['kotlin/src/Runner.kt'], ours: true }, ['kotlin/src/Runner.kt'])).toBeNull()
+  expect([shell.bins, shell.seen[0]]).toEqual([['npm', './gradlew'], 'ci'])
+})
+
 test('no go gate without a go.mod above or the file', () => {
   for (const files of [{ [ADAPTER]: '' }, { 'go.mod': 'module x\n' }, { [ADAPTER]: '', 'package-lock.json': '{}' }]) {
     const shell = binned()

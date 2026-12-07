@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 import { checks, type Run } from '../checks.ts'
+import type { Outside } from '../gates.ts'
 
 const KT = 'adapters/kotlin/src/main/kotlin/Adapter.kt'
 
@@ -20,13 +21,13 @@ function nested(files: Record<string, string>): string {
 }
 
 /** Every call `checks()` makes as `[bin, args, cwd]`, cwd relative to `src`; `./gradlew` exits 1 when `red`. */
-function ran(src: string, touched: string[], red = false): { failure: ReturnType<typeof checks>; calls: string[][] } {
+function ran(src: string, touched: string[], red = false, outside: Outside | null = null): { failure: ReturnType<typeof checks>; calls: string[][] } {
   const calls: string[][] = []
   const run: Run = (args, cwd, bin = 'npm') => {
     calls.push([bin, args.join(' '), cwd.slice(src.length + 1)])
     return red && bin === './gradlew' ? { ok: false, code: '1', output: 'BUILD FAILED' } : { ok: true, output: '' }
   }
-  return { failure: checks(src, {}, run, [], null, touched), calls }
+  return { failure: checks(src, {}, run, [], outside, touched), calls }
 }
 
 const gradlews = (calls: string[][]): string[][] => calls.filter(([bin]) => bin === './gradlew')
@@ -57,4 +58,31 @@ test('no wrapper root, build file or touched .kt runs no ./gradlew', () => {
   expect(gradlews(ran(nested(without('gradlew')), [KT]).calls)).toEqual([])
   expect(gradlews(ran(nested(without('adapters/kotlin/build.gradle.kts')), [KT]).calls)).toEqual([])
   expect(gradlews(ran(nested(KEYCHAIN), ['settings.gradle.kts']).calls)).toEqual([])
+})
+
+const GO = 'cmd/keychain-diff/main.go'
+
+const MODULE = { ...KEYCHAIN, 'go.mod': 'module x\n', 'adapters/kotlin/adapter_test.go': '', [GO]: '' }
+
+const OURS: Outside = { language: 'go', files: [GO], ours: true }
+
+test('our own go plan installs Go-tested Gradle projects first', () => {
+  const { failure, calls } = ran(nested(MODULE), [GO], false, OURS)
+  expect(failure).toBeNull()
+  expect(calls).toEqual([['gofmt', '-s -l .', ''], ['go', 'vet ./...', ''], ['./gradlew', ':adapters:kotlin:installDist', ''], ['go', 'test ./...', '']])
+})
+
+test('a red installDist fails as build and runs no go test', () => {
+  const { failure, calls } = ran(nested(MODULE), [GO], true, OURS)
+  expect(failure).toMatchObject({ script: 'build', command: './gradlew :adapters:kotlin:installDist', code: '1' })
+  expect(calls.at(-1)).toEqual(['./gradlew', ':adapters:kotlin:installDist', ''])
+})
+
+test("a stranger's go plan runs no ./gradlew", () => {
+  expect(gradlews(ran(nested(MODULE), [GO], false, { language: 'go', files: [GO] }).calls)).toEqual([])
+})
+
+test('no wrapper root or no Go test in the project, no installDist', () => {
+  const without = (path: string): Record<string, string> => Object.fromEntries(Object.entries(MODULE).filter(([p]) => p !== path))
+  for (const path of ['gradlew', 'settings.gradle.kts', 'adapters/kotlin/adapter_test.go']) expect(gradlews(ran(nested(without(path)), [GO], false, OURS).calls)).toEqual([])
 })

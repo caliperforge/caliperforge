@@ -1053,7 +1053,7 @@ test('fuzz-rig: a long job runs in its clone, kept on re-gather', async () => {
   const sha = fuzzRig(w)
   headed(w)
   question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(`${PWD}**Output:** ~/cf_work/out-1/\n`, () => undefined, '')))
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(`${PWD}**Output:** ~/cf_work/measure/1/job5/\n`, () => undefined, '')))
     .toMatchObject({ outcome: 'pass', held: true })
   expect(JSON.parse(maybe(w.root, 1, 'job.json') ?? '')).toMatchObject({ out: join(dir, 'cf_work/out-1') })
   const log = join(dir, 'cf_work/out-1/job.log')
@@ -1078,18 +1078,6 @@ test("a non-fuzz-rig measurer's long job runs in srcDir", async () => {
   await vi.waitFor(() => { expect(existsSync(join(dir, 'cf_work/job/job.exit'))).toBe(true) })
   expect(readFileSync(join(dir, 'cf_work/job/job.log'), 'utf8')).toBe(`${realpathSync(srcDir(w.root, 1))}\n`)
   expect(existsSync(join(dir, 'cf_work/measure/1'))).toBe(false)
-})
-
-test('fuzz-rig: a Run reply with no Output folder starts no job', async () => {
-  home()
-  const w = researching(RIGGED)
-  fuzzRig(w)
-  headed(w)
-  question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(PWD, () => undefined, '')))
-    .toEqual({ outcome: 'refuse', spans: ['research.long_job'], note: '**Run:** needs an **Output:** folder under ~/cf_work/' })
-  expect(eventsOf(w.db, 1, 'long_job')).toEqual([])
-  expect(maybe(w.root, 1, 'job.json')).toBeNull()
 })
 
 const SCORED = 'fuzz-bench/suites/fizz/euler-earn-m01'

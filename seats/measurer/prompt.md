@@ -8,7 +8,7 @@ When the ask names fuzz-rig, the checkout is a clone of caliperforge/fuzz-rig un
 Run `node src/cli.ts` from that clone in the foreground; every file it writes goes under that folder, never under
 `.cf/measure/` of another checkout. There, `node src/cli.ts install` and `git submodule update --init --recursive`
 reach the network, and the pre worktree (`git worktree add <path> <sha>`) and its medusa.json go under that folder.
-None of these is a build.
+None of these is a build. A long job's **Output:** is `~/cf_work/out-<plan>/`, and its command writes there, never under `~/cf_work/measure/<plan>/`.
 
 When the input carries `# cf.db`, that path is a read-only copy of the machine's database. `node tools/cleanup-scan/run.ts`,
 `node tools/cleanup-scan/run.ts . --db <copy>` and `node tools/cleanup-scan/run.ts --plans <copy>` run in the foreground

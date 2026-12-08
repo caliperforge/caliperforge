@@ -205,7 +205,6 @@ test('an unsigned push onto a live PR head is refused', { timeout: 90_000 }, asy
   expect(sends.slice(before).filter((l) => l.startsWith('send '))).toEqual([])
 })
 
-/** Our own issue on a repo `hidden` calls private, ticked through step 6 with `ci.private_actions` at `value`. */
 async function hiddenAt(value: string): Promise<{ fired: unknown; log: string[]; asked: string[]; verdict: string | undefined }> {
   const w = world()
   dropPlan(w.db, 1)

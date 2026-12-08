@@ -1061,7 +1061,7 @@ test('a change request on a built plan writes a new brief', async () => {
   put(w.root, ID, 'issue.md', stale)
 
   expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'pass', note: 'brief_writer: brief written' })
-  expect(briefOf(w)).not.toBe(stale)
+  expect(briefOf(w)).not.toContain('change no code')
   expect(maybe(w.root, ID, 'ask.briefed.md')).toBe(askOf(w))
   expect(rulings(w.db, w.root)).toBe('')
   advance(w.db, plan(w.db, ID), 1)
@@ -1078,12 +1078,15 @@ test('a comment or director answer keeps a built plan\'s brief', async () => {
 })
 
 test('a change request drops the rulings above it from the ask', async () => {
-  const w = await built(`${ANSWER}\n${words(review('CHANGES_REQUESTED'))}`)
+  const comment = words({ ...review('COMMENTED'), body: 'rename the flag too' })
+  const w = await built(`${ANSWER}\n${comment}\n${words(review('CHANGES_REQUESTED'))}`)
   const packets: Packet[] = []
 
   const fired = (await tick(w.db, w.root, stub(CARRIED, 0, undefined, (p) => packets.push(p))))[0]
   expect(fired).toMatchObject({ step: 1, outcome: 'pass', note: 'brief_writer: brief written' })
-  expect(packets.map((p) => p.prompt).join('\n')).not.toContain('change no code')
+  const prompt = packets.map((p) => p.prompt).join('\n')
+  expect(prompt).toContain('rename the flag too')
+  expect(prompt).not.toContain('change no code')
   expect(briefOf(w)).not.toContain('change no code')
 })
 

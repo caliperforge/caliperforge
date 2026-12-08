@@ -114,7 +114,7 @@ export function requested(added: string): boolean {
 export function overruled(ask: string): string {
   const at = lastRequest(ask)
   if (at === undefined) return ask
-  return `${ask.slice(0, at).split(/^(?=## )/m).filter((s) => !RULED.test(s)).join('')}${ask.slice(at)}`
+  return `${ask.slice(0, at).split(/^(?=## |\S+ on \S+#\d+ \()/m).filter((s) => !RULED.test(s)).join('')}${ask.slice(at)}`
 }
 
 /** A signal older than the plan is recorded, never replayed (ruling `signals.pre_adoption`). */

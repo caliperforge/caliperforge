@@ -1505,8 +1505,9 @@ test('#204 rust tests take CI features, less services, per crate', () => {
 
 const SDKS = ['sdk-v2', 'sdk-v3', 'sdk-v4']
 
-function keychain(lines: string[]): string {
+function keychain(lines: string[], files: Record<string, string> = {}): string {
   return nested({
+    ...files,
     'Cargo.toml': '[package]\nname = "solana-keychain"\n\n[features]\nsdk-v2 = []\nsdk-v3 = []\nsdk-v4 = []\nunsafe-debug = []\nintegration-tests = []\n',
     '.github/workflows/test.yml': `jobs:\n  test:\n    steps:\n${lines.map((l) => `      - run: ${l}\n`).join('')}`,
   })
@@ -1833,8 +1834,8 @@ test('a red ruled clippy refuses as lint, named by folder', () => {
 
 const UNGATED: Ran = { ok: false, code: '101', output: 'error: Must enable one of sdk-v2, sdk-v3, or sdk-v4 feature.\n  |     compile_error!("Must enable one of sdk-v2, sdk-v3, or sdk-v4 feature.");\n' }
 
-function committed(): { src: string; base: string; worktrees: () => number } {
-  const src = keychain(PER_SDK)
+function committed(files: Record<string, string> = {}): { src: string; base: string; worktrees: () => number } {
+  const src = keychain(PER_SDK, files)
   const git = (args: string[]): string => spawnSync('git', args, { cwd: src, encoding: 'utf8' }).stdout.trim()
   git(['init', '-q'])
   git(['add', '-A'])
@@ -1878,6 +1879,59 @@ test('a red cargo test without compile_error! skips base', () => {
   const { run, cwds } = trees(src, red, red)
   expect(checks(src, {}, run, [], { language: 'rust', files: ['src/lib.rs'], base })?.base).toBeUndefined()
   expect(cwds).toEqual([src])
+})
+
+const HELPERS = 'crates/mcp/src/helpers.rs'
+
+/** `cargo fmt` is red in `src` naming `head` and anywhere else naming `base`, each by its absolute path; null is green. */
+function formats(src: string, head: string[] | null, base: string[] | null): { run: Run; cwds: string[] } {
+  const cwds: string[] = []
+  const run: Run = (args, cwd) => {
+    if (args[0] !== 'fmt') return OK
+    cwds.push(cwd)
+    const files = cwd === src ? head : base
+    return files === null ? OK : { ok: false, code: '1', output: files.map((f) => `Diff in ${join(cwd, f)}:28:\n`).join('') }
+  }
+  return { run, cwds }
+}
+
+function formatted(run: Run, src: string, base: string | undefined, touched: string[], heard: string[] = []): ReturnType<typeof checks> {
+  return checks(src, {}, run, [], { language: 'rust', files: ['src/lib.rs'], ...(base === undefined ? {} : { base }) }, touched, undefined, (line) => { heard.push(line) })
+}
+
+test('fmt red outside the diff and at base passes, said', () => {
+  const { src, base, worktrees } = committed({ [HELPERS]: '' })
+  const heard: string[] = []
+  expect(formatted(formats(src, [HELPERS, HELPERS], [HELPERS]).run, src, base, ['src/lib.rs'], heard)).toBeNull()
+  expect(heard).toEqual([`cargo fmt --all -- --check: ${HELPERS} already fail at base ${base.slice(0, 12)}, outside the diff`])
+  expect(worktrees()).toBe(1)
+})
+
+test('fmt red in a touched file refuses without a base run', () => {
+  const { src, base } = committed({ [HELPERS]: '' })
+  const { run, cwds } = formats(src, [HELPERS], [HELPERS])
+  expect(formatted(run, src, base, [HELPERS])).toMatchObject({ script: 'format', output: `Diff in ${join(src, HELPERS)}:28:\n` })
+  expect(cwds).toEqual([src])
+})
+
+test('fmt red outside the diff refuses unless base names it', () => {
+  const { src, base, worktrees } = committed({ [HELPERS]: '', 'src/other.rs': '' })
+  for (const there of [null, ['src/other.rs']]) {
+    const { run, cwds } = formats(src, [HELPERS], there)
+    expect(formatted(run, src, base, ['src/lib.rs'])).toMatchObject({ script: 'format', output: `Diff in ${join(src, HELPERS)}:28:\n` })
+    expect(cwds).toHaveLength(2)
+  }
+  expect(worktrees()).toBe(1)
+  expect(formatted(formats(src, [HELPERS], [HELPERS]).run, src, 'f'.repeat(40), ['src/lib.rs'])).toMatchObject({ script: 'format' })
+})
+
+test('fmt red with no Diff in line or no base skips base', () => {
+  const { src, base } = committed({ [HELPERS]: '' })
+  const bare = formats(src, [], [])
+  expect(formatted(bare.run, src, base, ['src/lib.rs'])).toMatchObject({ script: 'format' })
+  const unbased = formats(src, [HELPERS], [HELPERS])
+  expect(formatted(unbased.run, src, undefined, ['src/lib.rs'])).toMatchObject({ script: 'format' })
+  expect([...bare.cwds, ...unbased.cwds]).toEqual([src, src])
 })
 
 /** The heavy slot under a stubbed HOME, held by a spawned node that frees it 1500 ms after it starts, and a bin dir of `scripts`. */

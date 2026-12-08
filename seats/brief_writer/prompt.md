@@ -26,6 +26,10 @@ When the ask carries a ruling (a `## Answer from the director` or `## Ruling` se
 the `applies to`, `instruction`, `files`, `resume at` and `verify` lines -- under `## Rulings`, after
 `## Approach`, exactly as the ask writes it, one block per ruling.
 
+When the ask ends with a maintainer's `(review, CHANGES_REQUESTED, …)` words, write What, Why, When it ends
+and every `D` row from what the review asks, and quote its ask in **When it ends:**. Carry no line of the
+ask above the review that it contradicts.
+
 Every row under `## Files` and `## Tests` names one file, by its path from the checkout root: never a
 folder (`sequencer/tests/`), never an absolute path, never a path starting `../`.
 

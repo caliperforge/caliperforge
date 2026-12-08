@@ -63,7 +63,7 @@ export interface Wire {
   review: (fork: string, branch: string) => void
   greptile?: (fork: string) => Installation
   heard?: (fork: string) => string | null
-  actions?: (fork: string) => boolean
+  actions?: (fork: string, own: boolean) => boolean
   hidden?: (repo: string) => boolean
   dispatch?: (fork: string, file: string, branch: string) => void
   file: (repo: string, title: string, body: string, labels: string[]) => string
@@ -184,21 +184,22 @@ function unsent(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire): 
 function unfired(db: Db, root: string, plan: PlanRow, repo: string, head: Head, on: At, wire: Wire): { stop: Outcome | null } | null {
   const manual = fired(head.dir, on.branch, [...touched(root, plan.id), 'greptile.json']) ? null : dispatchable(head.dir)
   if (manual?.length === 0) { freed(db, plan.id); unrun(db, root, plan.id, head.sha); return { stop: checked(db, root, plan, repo, UNRUN) } }
-  const dark = disabled(db, root, plan.id, head.sha, on.fork, wire)
+  const dark = disabled(db, root, plan.id, head.sha, on.fork, internal(plan), wire)
   if (dark === null && manual !== null) started(root, plan.id, manual, on.sha, (file) => { wire.dispatch?.(on.fork, file, on.branch) })
   return dark === null ? null : { stop: dark }
 }
 
 /** Only an "on" is kept against the head, so a fork still off is asked again after `cf return`. */
-function disabled(db: Db, root: string, plan: number, sha: string, fork: string, wire: Wire): Outcome | null {
+function disabled(db: Db, root: string, plan: number, sha: string, fork: string, own: boolean, wire: Wire): Outcome | null {
   if (maybe(root, plan, ACTIONS) === sha) return null
-  if (wire.actions?.(fork) ?? true) {
+  if (wire.actions?.(fork, own) ?? true) {
     put(root, plan, ACTIONS, sha)
     return null
   }
   freed(db, plan)
-  return { outcome: 'needs_ceo', spans: ['fork.actions'],
-    note: `${fork} has Actions off for its workflows: enable them at https://github.com/${fork}/actions, then cf return ${String(plan)}` }
+  return { outcome: 'needs_ceo', spans: ['fork.actions'], note: own
+    ? `${fork} has Actions disabled: enable them at https://github.com/${fork}/settings/actions, then cf return ${String(plan)}`
+    : `${fork} has Actions off for its workflows: enable them at https://github.com/${fork}/actions, then cf return ${String(plan)}` }
 }
 
 function refused(at: string, verdict: Verdict, failed: ReturnType<typeof red>): Outcome {

@@ -122,20 +122,25 @@ test('a director run speaks if its event lands before other seats', () => {
 
 test('D1-D6 a fork left with Actions off a day is seen', () => {
   const off = REGISTRY.filter((e) => e.name === 'fork_actions_off')
-  const states = (after: [number, string, string] | null, at: string | null = '2026-10-02 10:00:00', now = NOW): string[] => {
+  const OLD = 'caliperforge/widget has Actions off for its workflows: enable them at x, then cf return 3'
+  const NEW = 'caliperforge/widget has Actions disabled: enable them at x, then cf return 3'
+  const states = (after: [number, string, string] | null, at: string | null = '2026-10-02 10:00:00', now = NOW, plan = 3, message = OLD): string[] => {
     const d = db()
     putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
-    logged(d, { plan: 1, kind: 'ready', actor: 'tick', outcome: 'escalate', pointer: null, run: null,
-      message: 'caliperforge/widget has Actions off for its workflows: enable them at x, then cf return 1' }, at)
+    putPlan(d, { id: 3, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+    logged(d, { plan, kind: 'ready', actor: 'tick', outcome: 'escalate', pointer: null, run: null, message }, at)
     if (after !== null) logged(d, { plan: after[0], kind: after[1], actor: 'ceo', outcome: 'pass', message: 'm', pointer: null, run: null }, after[2])
     return drift(d, off, now).map((r) => r.state)
   }
   expect(drift(db(), off, NOW)).toEqual([])
-  expect(states([1, 'return', '2026-10-02 12:00:00'])).toEqual([])
-  expect(states([1, 'ready', '2026-10-02 12:00:00'])).toEqual([])
-  expect(states(null)).toEqual(['seen'])
-  expect(states([1, 'return', '2026-10-04 10:00:00'])).toEqual(['seen'])
-  expect(states([2, 'return', '2026-10-02 12:00:00'])).toEqual(['seen'])
+  for (const [plan, message] of [[3, OLD], [1, NEW]] as const) {
+    expect(states([plan, 'return', '2026-10-02 12:00:00'], undefined, NOW, plan, message)).toEqual([])
+    expect(states([plan, 'ready', '2026-10-02 12:00:00'], undefined, NOW, plan, message)).toEqual([])
+    expect(states(null, undefined, NOW, plan, message)).toEqual(['seen'])
+    expect(states([plan, 'return', '2026-10-04 10:00:00'], undefined, NOW, plan, message)).toEqual(['seen'])
+    expect(states([2, 'return', '2026-10-02 12:00:00'], undefined, NOW, plan, message)).toEqual(['seen'])
+  }
+  expect(states(null, undefined, NOW, 1)).toEqual([])
   expect(states(null, null, new Date())).toEqual([])
 })
 

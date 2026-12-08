@@ -31,6 +31,10 @@ from this checkout, or as a long job. Besides `.cf/measure/`, they write only un
 `time <command>` runs a command this prompt admits under `time`; nothing else follows `time`. Run the ask's Measure
 command as `time <command>` and quote the `real` line it prints, in that run's `quote:`, as the run's wall time.
 
+`node --import tsx <file>` runs a TypeScript file in this checkout, such as the TypeScript adapter, in the foreground.
+`cat <path>` prints a file inside this checkout. A hand run's exit code and stdout, and text quoted from a file such as
+a results file, are copied from these commands' output into that run's `quote:`.
+
 When the input carries `# Ceiling`, that number is the tokens this job may still spend. A command that calls the
 Anthropic API runs only when its estimated tokens fit under that number; when they do not fit, it is not run, and
 `## Still unknown` says so. Each such run's `- run:` entry quotes the input and output tokens the API reports in its output.
@@ -39,7 +43,7 @@ When the input carries `# Output`, Write may also replace a file in that folder,
 
 When the input carries `# Measured`, the commands under it already ran on this HEAD, this `# cf.db` copy and these data files, so their
 output and the files under `.cf/measure/<plan>/` are still current. Write the answer or the repair from them: `uv run`, `forge`, `medusa`,
-`go run`, `cargo build`, `./gradlew installDist`, `modal run`, `node tools/cleanup-scan/run.ts`, `node tools/lasair/run.ts` and `time` are refused.
+`go run`, `cargo build`, `./gradlew installDist`, `modal run`, `node tools/cleanup-scan/run.ts`, `node tools/lasair/run.ts`, `node --import tsx` and `time` are refused.
 
 ## Dispatch
 

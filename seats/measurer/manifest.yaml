@@ -18,11 +18,13 @@ tools:
   - Bash(node src/cli.ts:*)
   - Bash(node tools/cleanup-scan/run.ts:*)
   - Bash(node tools/lasair/run.ts:*)
+  - Bash(node --import tsx:*)
   - Bash(git worktree add:*)
   - Bash(git submodule update --init:*)
   - Bash(gh api:*)
   - Bash(gh workflow run:*)
   - Bash(cf research check:*)
   - Bash(time:*)
+  - Bash(cat:*)
 write_paths:
   - .cf/measure

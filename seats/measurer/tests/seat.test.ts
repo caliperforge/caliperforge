@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { check } from '../../../cli/digests.ts'
-import { gate } from '../../../providers/claude-agent-sdk/index.ts'
+import { gate, readOutside } from '../../../providers/claude-agent-sdk/index.ts'
 import { admitted } from '../../../providers/kind.ts'
 import { packet, refuse } from '../../../runner/index.ts'
 import { rules, seat } from '../../../runner/rules.ts'
@@ -14,8 +14,8 @@ test('D7: the manifest runs uv and writes only .cf/measure', () => {
   expect(seat(root, 'measurer').manifest).toEqual({
     seat: 'measurer', model: 'claude-opus-5-5', effort: 'medium',
     tools: ['Read', 'Grep', 'Glob', 'WebFetch', 'Write', 'Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(go run:*)', 'Bash(cargo build:*)',
-      'Bash(./gradlew installDist:*)', 'Bash(modal run:*)', 'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)',
-      'Bash(gh api:*)', 'Bash(gh workflow run:*)', 'Bash(cf research check:*)', 'Bash(time:*)'],
+      'Bash(./gradlew installDist:*)', 'Bash(modal run:*)', 'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(node --import tsx:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)',
+      'Bash(gh api:*)', 'Bash(gh workflow run:*)', 'Bash(cf research check:*)', 'Bash(time:*)', 'Bash(cat:*)'],
     write_paths: ['.cf/measure'],
   })
 })
@@ -62,6 +62,23 @@ test('the gate admits go run, cargo build and gradlew installDist', () => {
   }
 })
 
+test('the gate runs node --import tsx and cat inside the checkout', () => {
+  const { manifest, prompt } = seat(root, 'measurer')
+  const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'), true)
+  const ran = (command: string) => gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
+  const denied = (reason: unknown) => ({ continue: true, hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: reason } })
+  for (const command of ['node --import tsx adapters/ts/adapter.ts', 'cat out/run-100/results.json', 'time node --import tsx adapters/ts/adapter.ts']) {
+    expect(ran(command)).toEqual({ continue: true })
+  }
+  for (const [command, path] of [['cat ~/.ssh/id_rsa', join(homedir(), '.ssh/id_rsa')], ['cat ../x', '../x'], ['cat "../x"', '../x'], ['cat out/x ../y', '../y'],
+    ['time cat ../x', '../x']] as const) {
+    expect(ran(command)).toMatchObject(denied(readOutside(root, 'Read', { file_path: path })))
+  }
+  for (const command of ['node', 'node scripts/x.ts', 'cat a > b', 'cat {..,out}/x', 'cat .*/x']) {
+    expect(ran(command)).toMatchObject(denied(expect.stringContaining('ruling:seat.tools')))
+  }
+})
+
 test('runs fuzz-rig\'s CLI and the cleanup scan, no other node', () => {
   const tools = seat(root, 'measurer').manifest.tools
   for (const command of ['node src/cli.ts run --suite suite --workers 4', 'node tools/cleanup-scan/run.ts',
@@ -102,7 +119,8 @@ test('D2: the prompt runs forge and medusa', () => {
   const prompt = seat(root, 'measurer').prompt
   for (const part of ['`uv run`', '`forge`', '`medusa`', '`node src/cli.ts`', 'fuzz-rig', '`~/cf_work/measure/<plan>/`', '`~/cf_work/out-<plan>/`','`node tools/cleanup-scan/run.ts`',
     '`node tools/cleanup-scan/run.ts . --db <copy>`', '`node tools/cleanup-scan/run.ts --plans <copy>`', '`# cf.db`', '`$TMPDIR`',
-    '`node tools/lasair/run.ts`', '`LASAIR_LSST_TOKEN`', '`--budget`', '`time <command>`', '`real`']) expect(prompt).toContain(part)
+    '`node tools/lasair/run.ts`', '`LASAIR_LSST_TOKEN`', '`--budget`', '`time <command>`', '`real`', '`node --import tsx <file>`', '`cat <path>`',
+    'A hand run\'s exit code and stdout, and text quoted from a file such as\na results file, are copied from these commands\' output']) expect(prompt).toContain(part)
 })
 
 test('D3: the prompt answers needs_build for network or writes', () => {
@@ -139,7 +157,7 @@ test('the measurer checks its draft before handing in', () => {
 test('the prompt answers from # Measured without measuring', () => {
   const measured = seat(root, 'measurer').prompt.split('\n\n').find((p) => p.includes('`# Measured`')) ?? ''
   for (const part of ['`.cf/measure/<plan>/`', '`uv run`', '`forge`', '`medusa`', '`go run`', '`cargo build`', '`./gradlew installDist`', '`modal run`',
-    '`node tools/cleanup-scan/run.ts`', '`node tools/lasair/run.ts`', '`time`', 'are refused']) expect(measured).toContain(part)
+    '`node tools/cleanup-scan/run.ts`', '`node tools/lasair/run.ts`', '`node --import tsx`', '`time`', 'are refused']) expect(measured).toContain(part)
 })
 
 test('the prompt says the go, cargo and gradle runs are no build', () => {

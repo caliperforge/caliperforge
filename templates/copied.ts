@@ -14,7 +14,7 @@ function hashed(src: string, ask: string): Record<string, string> {
   return Object.fromEntries([...new Set(words)].sort().map((w) => [w, createHash('sha256').update(readFileSync(join(src, w))).digest('hex')]))
 }
 
-const MEASURING = ['Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(go run:*)', 'Bash(cargo build:*)', 'Bash(./gradlew installDist:*)', 'Bash(modal run:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(time:*)']
+const MEASURING = ['Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(go run:*)', 'Bash(cargo build:*)', 'Bash(./gradlew installDist:*)', 'Bash(modal run:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(time:*)', 'Bash(node --import tsx:*)']
 
 /** The copy journals DELETE so a read-only open of it needs no `-shm`. */
 export function copied(db: Db, root: string, plan: PlanRow, ask: string): { input: string; saved: Ran[]; measured: boolean } {

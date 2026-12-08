@@ -72,6 +72,7 @@ function fix(db: Db, signal: SignalRow, parent: PlanRow, root: string, wire: Wir
 
 function asked(db: Db, signal: SignalRow, plan: number, root: string | undefined, step: number, found: string[], direct = true): void {
   clear(db, plan)
+  logged(db, { plan, kind: 'reopened', actor: signal.kind, outcome: 'pass', message: `${signal.repo}#${String(signal.pr)}`, pointer: null, run: null })
   if (!direct) needsCeo(db, planById(db, plan))
   if (root === undefined) return
   put(root, plan, 'refusal.md', `${words(signal)}${found.length === 0 ? '' : `\n${found.join('\n')}\n`}`)
@@ -81,6 +82,7 @@ function asked(db: Db, signal: SignalRow, plan: number, root: string | undefined
 /** An adopted plan holds only `issue.md`, so its ask starts from that. */
 function reasked(db: Db, signal: SignalRow, plan: number, root: string | undefined, read: Read): void {
   clear(db, plan)
+  logged(db, { plan, kind: 'reopened', actor: signal.kind, outcome: 'pass', message: `${signal.repo}#${String(signal.pr)}`, pointer: null, run: null })
   if (root === undefined) return
   put(root, plan, 'ask.md', `${(maybe(root, plan, 'ask.md') ?? maybe(root, plan, 'issue.md') ?? '').trimEnd()}\n\n${words(signal)}${threads(db, signal, plan, read)}`)
   inbox(root, signal, plan, BRIEF_STEP, 'brief', signal.body ?? '')

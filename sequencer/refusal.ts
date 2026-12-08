@@ -2,6 +2,7 @@ import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import type { PlanRow } from '../store/plans.ts'
 import { briefsInRow, BUILD, fingerprint, refusalRows, WHY, type Why } from '../store/refusals.ts'
+import { sinceResumed } from '../store/resumed.ts'
 import type { Step } from '../templates/pr-path.ts'
 import type { Outcome } from './kind.ts'
 import { maybe, move, put } from './workspace.ts'
@@ -27,9 +28,9 @@ function sourceOf(step: number, span: string | null, note: string | null): strin
     ?? /^([a-z_-]+)\b/.exec(note ?? '')?.[1] ?? `step ${String(step)}`
 }
 
-/** The source of the plan's newest refusal past the build, and how many in a row it refused, cleared or not. */
+/** The source of the plan's newest refusal past the build, and how many in a row it refused since the plan last resumed, cleared or not. */
 export function streak(db: Db, plan: number): { source: string; n: number } | null {
-  const past = refusalRows(db, plan).filter((r) => r.step > BUILD).map((r) => sourceOf(r.step, r.span, r.note))
+  const past = sinceResumed(db, plan).filter((r) => r.step > BUILD).map((r) => sourceOf(r.step, r.span, r.note))
   const n = past.findIndex((s) => s !== past[0])
   return past[0] === undefined ? null : { source: past[0], n: n === -1 ? past.length : n }
 }

@@ -183,7 +183,7 @@ export function blipped(db: Db, plan: number, step: number): Why {
   return (run === -1 ? rows.length : run) + 1 >= BLIPS ? 'blips' : 'again'
 }
 
-const SENT = (actors: string): string => `coalesce((SELECT max(julianday(e.at)) FROM events e WHERE e.plan = ?
+export const SENT = (actors: string): string => `coalesce((SELECT max(julianday(e.at)) FROM events e WHERE e.plan = ?
   AND e.kind IN ('return', 'retry') AND e.actor IN (${actors})), 0)`
 
 /**

@@ -188,6 +188,17 @@ test('D2 greptile scores in a row are one streak past the build', () => {
   expect(streak(w.db, 1)).toEqual({ source: 'greptile', n: 3 })
 })
 
+test('a reopening signal starts the streak over', () => {
+  const w = world()
+  for (let n = 0; n < 6; n += 1) refuse(w, 3, 'checks:test', 'npm run test exit 1')
+  w.db.exec("UPDATE refusals SET at = '2026-11-01 10:00:00'")
+  logged(w.db, { plan: 1, kind: 'reopened', actor: 'review', outcome: 'pass', message: 'acme/widget#7', pointer: null, run: null }, '2026-11-02 00:00:00')
+  refuse(w, 3, 'checks:format', 'npm run format exit 1')
+  expect(streak(w.db, 1)).toEqual({ source: 'checks', n: 1 })
+  logged(w.db, { plan: 1, kind: 'retry', actor: 'coo', outcome: 'pass', message: 'step 3', pointer: null, run: null })
+  expect(streak(w.db, 1)).toBeNull()
+})
+
 test('D3 identifiers, tight, identifiers make no streak', () => {
   const w = world()
   for (const rail of ['identifiers', 'tight', 'identifiers']) refuse(w, 3, 'src/hello.ts:1', `${rail}: hello`)

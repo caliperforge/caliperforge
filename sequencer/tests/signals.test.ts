@@ -59,6 +59,7 @@ test('D4 a read that throws leaves the ask as the words', () => {
   expect(get(w.root, 1, 'ask.md')).toBe(`${ASK}\n${words(row)}`)
   expect(plan(w.db, 1).step).toBe(1)
   expect(ofKind(w.db, 'swallowed')).toEqual([{ plan: 1, kind: 'swallowed', actor: 'review', outcome: 'pass', message: 'gh: rate limited' }])
+  expect(ofKind(w.db, 'reopened')).toEqual([{ plan: 1, kind: 'reopened', actor: 'review', outcome: 'pass', message: 'acme/widget#7' }])
 })
 
 const HEAD = 'a'.repeat(40)
@@ -96,6 +97,7 @@ test('a 5/5 bot review writes nothing', () => {
   expect(step).toBeUndefined()
   expect(maybe(w.root, 1, 'refusal.md')).toBeNull()
   expect(asked(w)).toEqual([])
+  expect(ofKind(w.db, 'reopened')).toEqual([])
 })
 
 test('D5 a comment, COMMENTED review or bot review reads nothing', () => {

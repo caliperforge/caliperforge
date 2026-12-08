@@ -18,7 +18,7 @@ it('0154 keeps plans rows, views, triggers and indexes', () => {
     VALUES (1, 'pr_path', 'blocked_on_ceo', '2026-12-04', 3, 'fuzzrig', 'typescript_specialist',
       'https://github.com/caliperforge/fuzz-rig/issues/1', 't', 'ceo', 'why', '2026-12-11')`).run()
   const before = db.prepare('SELECT * FROM plans').all()
-  expect(migrate(db, join(root, 'schema'))).toEqual(['0154_keychaindiff_lane.sql', '0155_memory_floor.sql'])
+  expect(migrate(db, join(root, 'schema'))).toEqual(['0154_keychaindiff_lane.sql', '0155_memory_floor.sql', '0156_ci_private_actions.sql'])
   expect(migrate(db, join(root, 'schema'))).toEqual([])
   expect(db.prepare('SELECT * FROM plans').all()).toEqual(before)
   expect(() => db.prepare('SELECT * FROM outcomes').all()).not.toThrow()

@@ -190,8 +190,9 @@ async function shoot(browser: Browser, base: string, out: string, shot: Shot): P
     await page.goto(`${base}/${shot.screen}`, { waitUntil: 'load' })
     const path = join(out, 'design', `${shot.screen.replaceAll('/', '_')}.${String(shot.width)}.${shot.scheme}.png`)
     // headless Chromium under load answers Page.captureScreenshot with "Unable to capture screenshot" now and then
-    const take = (): Promise<Buffer> => page.screenshot({ path, fullPage: true })
-    const png = await take().catch(take)
+    const take = (left: number): Promise<Buffer> => page.screenshot({ path, fullPage: true })
+      .catch(async (e: unknown) => { if (left === 0) throw e; await page.waitForTimeout(1000); return take(left - 1) })
+    const png = await take(2)
     const found = await page.evaluate<Found>(DEFECTS)
     const at = (rule: string, text = ''): string => `${shot.screen} ${rule} ${String(shot.width)} ${shot.scheme}${text === '' ? '' : ` ${text}`}`
     const spans = [

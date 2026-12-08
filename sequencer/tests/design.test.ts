@@ -74,11 +74,11 @@ browsed('a screenshot that throws once is retaken', async () => {
   expect(readdirSync(join(out, 'design'))).toHaveLength(4)
 })
 
-browsed('a screenshot that throws twice rejects the capture', async () => {
+browsed('a screenshot that throws thrice rejects the capture', async () => {
   const spy = await screenshot()
-  spy.mockImplementationOnce(unable).mockImplementationOnce(unable)
+  spy.mockImplementationOnce(unable).mockImplementationOnce(unable).mockImplementationOnce(unable)
   await expect(run('<h1>Plans</h1>')).rejects.toThrow(/Unable to capture screenshot/)
-  expect(spy.mock.calls).toHaveLength(2)
+  expect(spy.mock.calls).toHaveLength(3)
 })
 
 browsed('D4 console.error and clipped text refuse', async () => {

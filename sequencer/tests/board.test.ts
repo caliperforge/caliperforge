@@ -133,6 +133,22 @@ test('each stage asks a fuzz-rig measure with its own steps', () => {
   }
 })
 
+test('install retries an older-commit drop, skips one at HEAD', () => {
+  const w = clocked()
+  board(w.db, w.root, SUNDAY)
+  const [install, ...generators] = allPlans(w.db).map((plan) => maybe(w.root, plan.id, 'ask.md') ?? '')
+  for (const part of ['`dropped.tsv` row whose third tab-separated field is the clone\'s `git rev-parse HEAD`',
+    'a row with another commit or no third field is retried', 'removing its `dropped.tsv` row',
+    'tab-separated target, first error line and the clone\'s HEAD commit, in place of its earlier row',
+    'or a `dropped.tsv` row\'s third field is not the clone\'s `git rev-parse HEAD`']) {
+    expect(install).toContain(part)
+  }
+  for (const ask of generators) {
+    expect(ask).toContain('and any target in `dropped.tsv`.')
+    expect(ask).not.toContain('HEAD')
+  }
+})
+
 test('a tick files the board plans in a chain', async () => {
   const w = clocked()
   await tick(w.db, w.root, stub(''), SUNDAY)

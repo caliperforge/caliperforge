@@ -297,9 +297,9 @@ export function own(src: string, listed: string[], touched: string[]): string[] 
   return [...new Set([...listed.filter((path) => path.endsWith('.test.ts')), ...named])].filter((path) => existsSync(join(src, path)))
 }
 
-/** Our own checkout gets its dependencies before the builder fires, so the checks it may run have something to run. */
-export function install(src: string, run: Run = npm): void {
-  if (bare(src)) run(['ci', '--include=dev'], src)
+/** Our own checkout gets its dependencies before the builder or the measurer fires, so the checks it may run have something to run. */
+export function install(src: string, run: Run = npm): Ran | null {
+  return bare(src) ? run(['ci', '--include=dev'], src) : null
 }
 
 function read(src: string): Record<string, string> | null {

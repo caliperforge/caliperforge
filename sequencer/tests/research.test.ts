@@ -873,6 +873,35 @@ test('measure D1: a Measure line fires measurer with HEAD', async () => {
   expect(existsSync(join(srcDir(w.root, 1), '.cf/measure/suite'))).toBe(false)
 })
 
+test('a measurer runs npm ci first only where a lockfile sits bare', async () => {
+  home()
+  for (const locked of [true, false]) {
+    const w = researching(MEASURE)
+    const head = headed(w)
+    if (locked) writeFileSync(join(srcDir(w.root, 1), 'package-lock.json'), '{}')
+    question(w.root, plan(w.db, 1))
+    const order: string[] = []
+    const run = (args: string[], cwd: string): { ok: true; output: string } => {
+      order.push(`${args.join(' ')} ${cwd}`)
+      return { ok: true, output: '' }
+    }
+    await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), () => order.push('fire')), undefined, run)
+    expect(order).toEqual([...locked ? [`ci --include=dev ${srcDir(w.root, 1)}`] : [], 'fire'])
+  }
+})
+
+test('a measurer whose npm ci fails is refused unfired', async () => {
+  home()
+  const w = researching(MEASURE)
+  const head = headed(w)
+  writeFileSync(join(srcDir(w.root, 1), 'package-lock.json'), '{}')
+  question(w.root, plan(w.db, 1))
+  const run = (): { ok: false; code: string; output: string } => ({ ok: false, code: '1', output: 'npm error missing tsx' })
+  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), () => undefined), undefined, run))
+    .toEqual({ outcome: 'refuse', spans: ['measure.install'], note: 'npm ci exited 1: npm error missing tsx' })
+  expect(ran(w)).toEqual([])
+})
+
 test('a measurer draft is judged against its live run', async () => {
   const w = researching(MEASURE)
   const head = headed(w)

@@ -29,5 +29,9 @@ test('a test failure carries the first failing test as its origin', () => {
 })
 
 test('no failure passes with no span and no origin', () => {
-  expect(checked(null, DIFF)).toMatchObject({ outcome: 'pass', spans: [], origin_kind: null, origin_ref: null })
+  expect(checked(null, DIFF)).toMatchObject({ outcome: 'pass', spans: [], origin_kind: null, origin_ref: null, message: 'every script the checkout names exits zero' })
+})
+
+test('a pass carries each line it heard in its message', () => {
+  expect(checked(null, DIFF, ['cargo fmt: a.rs already fail at base'])).toMatchObject({ outcome: 'pass', message: 'every script the checkout names exits zero; cargo fmt: a.rs already fail at base' })
 })

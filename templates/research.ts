@@ -27,7 +27,7 @@ import { labelled, measured as ownMeasure, said, unasked } from './asked.ts'
 import { copied, scratched } from './copied.ts'
 import { folderOf, work } from './folder.ts'
 import { DEFAULT_BUILDER, type Step } from './pr-path.ts'
-import { rig, rigged } from './rig.ts'
+import { jobOut, rig, rigged } from './rig.ts'
 import { planted } from './rooted.ts'
 import { ruling } from './ruling.ts'
 import { unbuilt } from './unbuilt.ts'
@@ -226,7 +226,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const prior = runs === 'measurer' && clone === null ? transcripts(db, plan.id, step.step).length : 0
   const fired = await ran(db, root, plan, seat, fires, input, false, true, out, clone ?? undefined)
   if (fired.ended !== 'completed') return { outcome: 'refuse', spans: [fired.stop_reason ?? 'seat.exit'], note: `${seat.runs} ${fired.ended}` }
-  if (runs !== null && RUN.test(fired.text)) return launched(db, root, plan, fired.text, runs === 'measurer' ? out : undefined, clone ?? undefined)
+  if (runs !== null && RUN.test(fired.text)) return launched(db, root, plan, fired.text, runs === 'measurer' ? out ?? (clone === null ? undefined : jobOut(plan.id)) : undefined, clone ?? undefined)
   const [, needs, why = ''] = NEEDS.exec(fired.text) ?? []
   if (runs !== null && needs === 'needs_build' && why.trim() === '') return { outcome: 'refuse', spans: [`${seat.runs}.reason`], note: `${seat.runs}: needs_build has no reason: line` }
   if ((runs === null && needs === 'needs_run') || (runs === 'measurer' && out !== undefined && needs === 'needs_build')) return gathering(db, root, plan, step, provider, read, true, runs !== null)

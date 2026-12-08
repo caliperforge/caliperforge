@@ -176,7 +176,7 @@ export function forkCi(db: Db, root: string, plan: PlanRow, repo: string, wire: 
 
 function unsent(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire): { stop: Outcome | null } | null {
   if (internal(plan) && (assembly(db, plan) !== null || !workflows(srcDir(root, plan.id)))) return { stop: checked(db, root, plan, repo) }
-  if (internal(plan) && setting(db, PRIVATE) === '0' && (wire.hidden?.(repo) ?? false)) return { stop: checked(db, root, plan, repo, `${repo} is private and ${PRIVATE} is 0`) }
+  if (internal(plan) && setting(db, PRIVATE) === '0' && (wire.hidden?.(repo) ?? false)) return { stop: checked(db, root, plan, repo, `${repo} is private and ${PRIVATE} is 0`, []) }
   const holder = waitsFor(db, plan)
   return holder === null ? null : { stop: { outcome: 'pass', held: true, spans: ['fork.slot'], note: `waits for plan ${String(holder)}'s fork CI` } }
 }
@@ -341,12 +341,11 @@ function events(on: unknown): string[] | null {
  * host at this head, stand as it. Our own branch lands on `main` from the checkout. An outside repo with no
  * workflows, or none that runs on its branch, comes here too, after its branch is sent.
  */
-function checked(db: Db, root: string, plan: PlanRow, repo: string, because?: string): Outcome | null {
+function checked(db: Db, root: string, plan: PlanRow, repo: string, because?: string, owes = owed(root, plan.id).map((o) => o.file)): Outcome | null {
   const passed = passing(db, plan.id, 'gate', 'pre_review')
   const sha = headOf(root, plan.id).sha
   const asm = assembly(db, plan)
   const why = because ?? (asm === null ? `${repo} runs no workflows` : `fork CI runs once on ${asm.branch}, at the parent's step 6`)
-  const owes = owed(root, plan.id).map((o) => o.file)
   if (owes.length > 0) return { outcome: 'needs_ceo', spans: owes, note: `${owes.join(', ')}: only a workflow run shows these green, and ${why}` }
   const verdict: Verdict = {
     outcome: passed ? 'pass' : 'refuse',

@@ -205,7 +205,7 @@ test('an unsigned push onto a live PR head is refused', { timeout: 90_000 }, asy
   expect(sends.slice(before).filter((l) => l.startsWith('send '))).toEqual([])
 })
 
-async function hiddenAt(value: string): Promise<{ fired: unknown; log: string[]; asked: string[]; verdict: string | undefined }> {
+async function hiddenAt(value: string, handback = CARRIED): Promise<{ fired: unknown; log: string[]; asked: string[]; verdict: string | undefined }> {
   const w = world()
   dropPlan(w.db, 1)
   ours(w.root)
@@ -216,8 +216,8 @@ async function hiddenAt(value: string): Promise<{ fired: unknown; log: string[];
   const listed = runsOn(w.root, 2)
   const wire: Wire = { ...watched(log, w.root, 2, (args) => { log.push(`runs ${args.join(' ')}`); return listed(args) }),
     hidden: (repo) => { asked.push(repo); return true } }
-  for (let at = 0; at < 6; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
-  const fired = (await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire))[0]
+  for (let at = 0; at < 6; at += 1) await tick(w.db, w.root, stub(handback), undefined, undefined, wire)
+  const fired = (await tick(w.db, w.root, stub(handback), undefined, undefined, wire))[0]
   return { fired, log, asked, verdict: lastCi(w.db, 2)?.message }
 }
 
@@ -227,6 +227,13 @@ test('a private own repo at 0 passes step 6 with no send', async () => {
   expect(verdict).toMatch(/is private and ci\.private_actions is 0/)
   expect(log.filter((l) => l.startsWith('send ') || l.startsWith('runs '))).toEqual([])
   expect(asked).toEqual(['caliperforge/caliperforge'])
+})
+
+test('a private repo at 0 stands on checks for a ci-owed workflow', async () => {
+  const { fired, log, verdict } = await hiddenAt('0', CARRIED.replace(/D2\n {4}status: done\n {4}pointer: \S+/, 'D2\n    status: ci\n    pointer: .github/workflows/ci.yml'))
+  expect(fired).toMatchObject({ plan: 2, step: 6, name: 'ready', outcome: 'pass' })
+  expect(verdict).toMatch(/is private and ci\.private_actions is 0/)
+  expect(log.filter((l) => l.startsWith('send ') || l.startsWith('runs '))).toEqual([])
 })
 
 test('a private own repo at 1 sends and waits on its runs', async () => {

@@ -935,7 +935,8 @@ test('the measurer is told the tokens left under the ceiling', async () => {
 
 const unmeasured = (packet: Packet): void => {
   for (const tool of ['Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(go run:*)', 'Bash(cargo build:*)', 'Bash(./gradlew installDist:*)',
-    'Bash(modal run:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(time:*)']) expect(packet.tools).not.toContain(tool)
+    'Bash(modal run:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(time:*)', 'Bash(node --import tsx:*)']) expect(packet.tools).not.toContain(tool)
+  expect(packet.tools).toContain('Bash(cat:*)')
   const call = (tool_name: string, tool_input: object) => gate(packet, { hook_event_name: 'PreToolUse', tool_name, tool_input } as never)
   for (const command of ['uv run bench.py', 'go run ./cmd/x', 'time go run ./cmd/x']) expect(call('Bash', { command })).toMatchObject({
     hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('ruling:seat.tools') as string } })

@@ -6,6 +6,7 @@ import { credential } from '../credential.ts'
 import { admitted, bare, type CostWall, type Fired, type Miss, type Packet, type Provider } from '../kind.ts'
 import { allow } from './allow.ts'
 import { asked, WRITES, wroteOutside } from './asked.ts'
+import { catted } from './cat.ts'
 import { ghWrite } from './gh.ts'
 import { cut, sealed } from './offline.ts'
 import { judged, real } from './read.ts'
@@ -250,7 +251,10 @@ function ran(listed: Packet, args: unknown): SyncHookJSONOutput {
     return dir !== undefined && packet.refuse(`.cf/measure/${dir}`) === null ? { continue: true } : refused
   }
   if (packet.tools.includes('Bash(git worktree add:*)') && /^git(?:\s|$)/.test(rest)) return rigged(packet, rest) ? allow() : refused
-  return admitted(packet.tools, rest) && !OUTPUT.test(rest.replace(/['"\\]/g, '')) && (!/^aws(?:\s|$)/.test(rest) || UNSIGNED.test(rest)) ? { continue: true } : refused
+  if (!admitted(packet.tools, rest) || OUTPUT.test(rest.replace(/['"\\]/g, '')) || (/^aws(?:\s|$)/.test(rest) && !UNSIGNED.test(rest))) return refused
+  const paths = catted(rest)
+  const away = paths?.map((path) => readOutside(packet.cwd, 'Read', { file_path: path }, packet.reads)).find((reason) => reason !== null)
+  return paths === null ? refused : away === undefined ? { continue: true } : deny(away)
 }
 
 /** `cd <cwd> && ` moves nowhere, so what follows it is judged alone; a folder bash would expand is never stripped. */

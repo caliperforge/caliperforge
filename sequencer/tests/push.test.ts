@@ -11,12 +11,13 @@ import { profile } from '../../store/profile.ts'
 import { lastCi } from '../../store/ready.ts'
 import { setEvidence } from '../../store/targets.ts'
 import { tick } from '../index.ts'
+import type { Fired } from '../kind.ts'
 import { owed } from '../owed.ts'
 import { forkCi, messageOf, push, sent, type Wire } from '../push.ts'
 import { resent } from '../resent.ts'
-import { get, put, srcDir } from '../workspace.ts'
+import { get, put, SELF, srcDir } from '../workspace.ts'
 import { GREPTILED, RULED, THEIR_RULE } from './bases.ts'
-import { approve, CARRIED, internalPlan, ours, plan, runsOn, stub, tip, watched, world } from './world.ts'
+import { approve, built, CARRIED, internalPlan, ours, plan, runsOn, stub, tip, watched, world, type World } from './world.ts'
 
 const SOURCE = 'https://github.com/acme/widget/pull/3#discussion_r1'
 const OURS = { rule: `f (${SOURCE})`, scope: ['src/hello.ts'] }
@@ -191,6 +192,48 @@ test('a round with no done G row commits messageOf, logged once', { timeout: 90_
   expect(eventsOf(w.db, 1, 'push.message_fallback')).toEqual([{ actor: 'push', outcome: 'pass', message: 'no done G row in step-2.handback.md' }])
 })
 
+/** Laps plan `id` until step 6 fires, its wire's `actions` answering `on`: that firing, and each ask. */
+async function sixth(w: World, id: number, on: boolean, line?: string): Promise<{ fired: Fired | undefined; asks: [string, boolean][] }> {
+  const asks: [string, boolean][] = []
+  const log = watched([], w.root, id)
+  const wire: Wire = { ...log, actions: (fork, own) => { asks.push([fork, own]); return on }, send: (dir, ref) => {
+    log.send(dir, ref)
+    execFileSync('git', ['push', '-q', 'origin', ref], { cwd: dir })
+  } }
+  let fired: Fired | undefined
+  for (let at = 0; at < 20 && fired === undefined; at += 1) {
+    if (at === 3 && line !== undefined) built(w.root, id, line)
+    fired = (await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)).find((f) => f.plan === id && f.step === 6)
+  }
+  return { fired, asks }
+}
+
+test('an internal plan is asked whether Actions are enabled', { timeout: 90_000 }, async () => {
+  const internalAt = async (on: boolean): ReturnType<typeof sixth> => {
+    const w = world()
+    dropPlan(w.db, 1)
+    ours(w.root)
+    internalPlan(w.db, w.root, 2)
+    return sixth(w, 2, on, 'export const landed = true')
+  }
+  const enabled = await internalAt(true)
+  expect(enabled.asks).toEqual([[SELF, true]])
+  expect(enabled.fired?.spans).not.toContain('fork.actions')
+  const disabled = await internalAt(false)
+  expect(disabled.asks).toEqual([[SELF, true]])
+  expect(disabled.fired).toMatchObject({ outcome: 'needs_ceo', spans: ['fork.actions'],
+    note: `${SELF} has Actions disabled: enable them at https://github.com/${SELF}/settings/actions, then cf return 2` })
+})
+
+test('an outside plan is asked for its fork\'s workflows', { timeout: 90_000 }, async () => {
+  const w = world()
+  approve(w.db, w.target)
+  const { fired, asks } = await sixth(w, 1, false)
+  expect(asks).toEqual([['caliperforge/widget', false]])
+  expect(fired).toMatchObject({ outcome: 'needs_ceo', spans: ['fork.actions'],
+    note: 'caliperforge/widget has Actions off for its workflows: enable them at https://github.com/caliperforge/widget/actions, then cf return 1' })
+})
+
 test('an unsigned push onto a live PR head is refused', { timeout: 90_000 }, async () => {
   const w = world()
   approve(w.db, w.target)
@@ -205,7 +248,7 @@ test('an unsigned push onto a live PR head is refused', { timeout: 90_000 }, asy
   expect(sends.slice(before).filter((l) => l.startsWith('send '))).toEqual([])
 })
 
-async function hiddenAt(value: string): Promise<{ fired: unknown; log: string[]; asked: string[]; verdict: string | undefined }> {
+async function hiddenAt(value: string, handback = CARRIED): Promise<{ fired: unknown; log: string[]; asked: string[]; verdict: string | undefined }> {
   const w = world()
   dropPlan(w.db, 1)
   ours(w.root)
@@ -216,8 +259,8 @@ async function hiddenAt(value: string): Promise<{ fired: unknown; log: string[];
   const listed = runsOn(w.root, 2)
   const wire: Wire = { ...watched(log, w.root, 2, (args) => { log.push(`runs ${args.join(' ')}`); return listed(args) }),
     hidden: (repo) => { asked.push(repo); return true } }
-  for (let at = 0; at < 6; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
-  const fired = (await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire))[0]
+  for (let at = 0; at < 6; at += 1) await tick(w.db, w.root, stub(handback), undefined, undefined, wire)
+  const fired = (await tick(w.db, w.root, stub(handback), undefined, undefined, wire))[0]
   return { fired, log, asked, verdict: lastCi(w.db, 2)?.message }
 }
 
@@ -227,6 +270,13 @@ test('a private own repo at 0 passes step 6 with no send', async () => {
   expect(verdict).toMatch(/is private and ci\.private_actions is 0/)
   expect(log.filter((l) => l.startsWith('send ') || l.startsWith('runs '))).toEqual([])
   expect(asked).toEqual(['caliperforge/caliperforge'])
+})
+
+test('a private repo at 0 stands on checks for a ci-owed workflow', async () => {
+  const { fired, log, verdict } = await hiddenAt('0', CARRIED.replace(/D2\n {4}status: done\n {4}pointer: \S+/, 'D2\n    status: ci\n    pointer: .github/workflows/ci.yml'))
+  expect(fired).toMatchObject({ plan: 2, step: 6, name: 'ready', outcome: 'pass' })
+  expect(verdict).toMatch(/is private and ci\.private_actions is 0/)
+  expect(log.filter((l) => l.startsWith('send ') || l.startsWith('runs '))).toEqual([])
 })
 
 test('a private own repo at 1 sends and waits on its runs', async () => {

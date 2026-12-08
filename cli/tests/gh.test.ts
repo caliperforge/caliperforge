@@ -210,13 +210,19 @@ test('D4 selected listing failing for another reason throws', () => {
   expect(() => installed(FORK, read)).toThrow('HTTP 502')
 })
 
-test('D5 actions reads the fork\'s registered workflows', () => {
+test('D5 actions reads fork workflows, our own repo\'s permission', () => {
   const calls: string[][] = []
   const count = (n: number): Read => (args) => { calls.push(args); return { total_count: n } }
-  expect(actions(FORK, count(0))).toBe(false)
-  expect(actions(FORK, count(2))).toBe(true)
+  expect(actions(FORK, false, count(0))).toBe(false)
+  expect(actions(FORK, false, count(2))).toBe(true)
   expect(calls).toEqual([['api', `repos/${FORK}/actions/workflows`], ['api', `repos/${FORK}/actions/workflows`]])
-  expect(() => actions(FORK, () => ({ workflows: [] }))).toThrow()
+  expect(() => actions(FORK, false, () => ({ workflows: [] }))).toThrow()
+  calls.length = 0
+  const permit = (enabled: boolean): Read => (args) => { calls.push(args); return { enabled, allowed_actions: 'all' } }
+  expect(actions(FORK, true, permit(true))).toBe(true)
+  expect(actions(FORK, true, permit(false))).toBe(false)
+  expect(calls).toEqual([['api', `repos/${FORK}/actions/permissions`], ['api', `repos/${FORK}/actions/permissions`]])
+  expect(() => actions(FORK, true, () => ({ total_count: 0 }))).toThrow()
 })
 
 test('heard dates the newest Greptile post on the fork', () => {

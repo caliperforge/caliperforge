@@ -60,6 +60,7 @@ import { fold } from './handled.ts'
 import { COMMIT, commitMessage } from './push.ts'
 import { carried, cloned, diffOf, diffSince, doneIds, drop, get, headSha, holds, MAIN, maybe, merging, move, narrowing, planDir, put, ruled, rulings, snapshot, srcDir } from './workspace.ts'
 import { kernelPlan } from './home.ts'
+import { overruled, requested } from './signals.ts'
 import { added } from './dependencies.ts'
 import { live, lived } from './live.ts'
 import { READ, SERVER, server, vendored } from './upstream.ts'
@@ -122,16 +123,16 @@ function empty(root: string, plan: PlanRow, step: Step, handback: string): Outco
  * Step 1. The seat's reply is the brief, and the machine is what saves it: everything downstream reads
  * `issue.md` and so works from the brief; only the builder also gets what ask.md gained since (`ruled`). A plan a builder has already run on keeps
  * the ticket it was built against, whatever its shape, and a brief that still passes stands, so the
- * contract the reviewers read does not move under them between rebuild rounds.
+ * contract the reviewers read does not move under them between rebuild rounds. A maintainer's change request is the exception.
  */
 export async function fireBrief(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider): Promise<Outcome> {
   const ticket = maybe(root, plan.id, 'issue.md')
   if (ticket === null && maybe(root, plan.id, 'ask.md') === null) return { outcome: 'needs_ceo', spans: ['ask.md'], note: `plan ${String(plan.id)} has no ask.md or issue.md: write the ask to ask.md, then cf retry ${String(plan.id)}` }
   const held = ruled(root, plan.id) === null || builderRan(db, plan.id) ? byHand(db, root, plan, step.runs, ticket) : null
-  if (held !== null || (ticket !== null && builderRan(db, plan.id))) return held ?? stands()
+  if (held !== null || (ticket !== null && builderRan(db, plan.id) && !requested(ruled(root, plan.id) ?? ''))) return held ?? stands()
   const saved = split(maybe(root, plan.id, 'split.md') ?? '')
   if (saved !== null) return splitting(step, saved)
-  const ask = askOf(root, plan.id)
+  const ask = overruled(askOf(root, plan.id))
   const src = srcDir(root, plan.id)
   if (ticket !== null && ruled(root, plan.id) === null && shape(unran(ticket), ask, src, !internal(plan)) === null) return stands()
   const pin = pinned(root, plan.id, step, ask)
@@ -156,7 +157,7 @@ export async function fireBrief(db: Db, root: string, plan: PlanRow, step: Step,
   if (over !== null) return { outcome: 'refuse', spans: ['brief.wide'], note: `${step.runs}: ${over}, so answer with the split fence` }
   briefed(db, plan.id, human(text))
   put(root, plan.id, 'issue.md', brief)
-  put(root, plan.id, 'ask.briefed.md', ask)
+  put(root, plan.id, 'ask.briefed.md', get(root, plan.id, 'ask.md'))
   const message = commitMessage(root, plan)
   if (message !== null) put(root, plan.id, COMMIT, message)
   drop(root, plan.id, 'refusal.md')

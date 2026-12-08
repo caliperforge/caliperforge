@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { walk } from '../../checks/tree.ts'
+import { rulings } from '../../cli/brief.ts'
 import { MAP } from '../../cli/map.ts'
 import { row } from '../../precedents/lookup.ts'
 import { distilled, keep, type Precedent, type Source } from '../../precedents/store.ts'
@@ -13,10 +14,12 @@ import { holdOf, release, retried, returnToLane } from '../../store/holds.ts'
 import { get, priority } from '../../store/lanes.ts'
 import { advance, briefed, dropPlan, end, needsCeo, requeue, retry, titles } from '../../store/plans.ts'
 import { refusalRows, WHY } from '../../store/refusals.ts'
-import { claimed, estimate, files, pointed, references, retitled, shape, SHARED, split, STANDING, TEMPLATE, unclear, writable, type Refused } from '../brief.ts'
+import type { SignalRow } from '../../store/signals.ts'
+import { claimed, estimate, files, pointed, references, retitled, section, shape, SHARED, split, STANDING, TEMPLATE, unclear, writable, type Refused } from '../brief.ts'
 import { overlong, trimmed } from '../trim.ts'
 import { counted } from '../verbatim.ts'
 import { mended } from '../mend.ts'
+import { words } from '../signals.ts'
 import { tick } from '../index.ts'
 import { unhold } from '../hold.ts'
 import { blocked } from '../steps.ts'
@@ -1036,6 +1039,59 @@ test('D5: a built plan with issue.md keeps the brief standing', async () => {
   advance(w.db, plan(w.db, ID), 1)
 
   expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'pass', note: 'the brief stands' })
+})
+
+const review = (state: string): SignalRow => ({ id: 1, repo: 'acme/widget', pr: 7, kind: 'review', author: 'maintainer',
+  at: '2026-12-01T00:00:00.000Z', external_id: 'PRR_1', score: null, plan: ID, body: 'keep the old name', state, head: null })
+
+const ANSWER = '## Answer from the director (2026-11-30)\n\napplies to: plan 2\ninstruction: change no code\n'
+
+async function built(added: string): Promise<World> {
+  const w = mine()
+  for (let at = 0; at < 2; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  await tick(w.db, w.root, stub(CARRIED, 1))
+  advance(w.db, plan(w.db, ID), 1)
+  put(w.root, ID, 'ask.md', `${askOf(w)}\n${added}`)
+  return w
+}
+
+test('a change request on a built plan writes a new brief', async () => {
+  const w = await built(words(review('CHANGES_REQUESTED')))
+  const stale = `${briefOf(w)}\n${ANSWER}`
+  put(w.root, ID, 'issue.md', stale)
+
+  expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'pass', note: 'brief_writer: brief written' })
+  expect(briefOf(w)).not.toBe(stale)
+  expect(maybe(w.root, ID, 'ask.briefed.md')).toBe(askOf(w))
+  expect(rulings(w.db, w.root)).toBe('')
+  advance(w.db, plan(w.db, ID), 1)
+  expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'pass', note: 'the brief stands' })
+  expect(runRows(w.db).filter((r) => r.step === 1)).toHaveLength(2)
+})
+
+test('a comment or director answer keeps a built plan\'s brief', async () => {
+  for (const added of [words(review('COMMENTED')), ANSWER]) {
+    const w = await built(added)
+    expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'pass', note: 'the brief stands' })
+    expect(runRows(w.db).filter((r) => r.step === 1)).toHaveLength(1)
+  }
+})
+
+test('a change request drops the rulings above it from the ask', async () => {
+  const w = await built(`${ANSWER}\n${words(review('CHANGES_REQUESTED'))}`)
+  const packets: Packet[] = []
+
+  const fired = (await tick(w.db, w.root, stub(CARRIED, 0, undefined, (p) => packets.push(p))))[0]
+  expect(fired).toMatchObject({ step: 1, outcome: 'pass', note: 'brief_writer: brief written' })
+  expect(packets.map((p) => p.prompt).join('\n')).not.toContain('change no code')
+  expect(briefOf(w)).not.toContain('change no code')
+})
+
+test('a ruling below a change request is still carried', async () => {
+  const w = await built(`${words(review('CHANGES_REQUESTED'))}\n${ANSWER}`)
+
+  expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'pass', note: 'brief_writer: brief written' })
+  expect(section(briefOf(w), '## Rulings')).toContain('applies to: plan 2\ninstruction: change no code')
 })
 
 const STOPPED = `step 1 brief refused\n\n# Stopped\n\n${WHY.shared}.\n`

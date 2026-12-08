@@ -98,6 +98,25 @@ export function words(signal: SignalRow): string {
   return `${signal.author} on ${signal.repo}#${String(signal.pr)} (${signal.kind}${signal.state === null ? '' : `, ${signal.state}`}, ${signal.at}):\n\n${said}\n\nspans:\n  - pr:${String(signal.pr)}\n`
 }
 
+const REQUESTED = /^\S+ on \S+#\d+ \(review, CHANGES_REQUESTED, [^)\n]*\):$/gm
+
+const RULED = /^## (?:Ruling|Answer from the director)/
+
+function lastRequest(text: string): number | undefined {
+  return [...text.matchAll(REQUESTED)].at(-1)?.index
+}
+
+export function requested(added: string): boolean {
+  return lastRequest(added) !== undefined
+}
+
+/** The ask less every ruling written above its last change request, which the maintainer's words overrule. */
+export function overruled(ask: string): string {
+  const at = lastRequest(ask)
+  if (at === undefined) return ask
+  return `${ask.slice(0, at).split(/^(?=## )/m).filter((s) => !RULED.test(s)).join('')}${ask.slice(at)}`
+}
+
 /** A signal older than the plan is recorded, never replayed (ruling `signals.pre_adoption`). */
 function older(db: Db, signal: SignalRow, plan: number): boolean {
   return Date.parse(signal.at) < Date.parse(planById(db, plan).queued_at)

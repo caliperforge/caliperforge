@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isMap, isScalar, isSeq, parseDocument } from 'yaml'
 import { amendIssue } from '../cli/amend.ts'
-import { actions, closeIssue, commentIssue, describePr, dispatch, fileIssue, gh, installed, issueComments, forward, openPr, prNumber, rehearse, review, unrehearse, type Installation, type IssueComment, type Read } from '../cli/gh.ts'
+import { actions, closeIssue, commentIssue, describePr, dispatch, fileIssue, gh, hidden, installed, issueComments, forward, openPr, prNumber, rehearse, review, unrehearse, type Installation, type IssueComment, type Read } from '../cli/gh.ts'
 import { heard } from '../cli/heard.ts'
 import { CARD } from '../cli/queue.ts'
 import { alerter } from '../cli/watch.ts'
@@ -13,6 +13,7 @@ import { parse } from '../rails/diff.ts'
 import { record, type Verdict } from '../rails/record.ts'
 import { headDigest, signedHead } from '../store/approvals.ts'
 import { forkGreen, newest } from '../store/deliverables.ts'
+import { setting } from '../store/drift.ts'
 import type { Db } from '../store/index.ts'
 import { busy } from '../store/now.ts'
 import { internal, originIssue, originRef, type PlanRow } from '../store/plans.ts'
@@ -63,6 +64,7 @@ export interface Wire {
   greptile?: (fork: string) => Installation
   heard?: (fork: string) => string | null
   actions?: (fork: string) => boolean
+  hidden?: (repo: string) => boolean
   dispatch?: (fork: string, file: string, branch: string) => void
   file: (repo: string, title: string, body: string, labels: string[]) => string
   comment: (repo: string, no: number, body: string) => void
@@ -90,7 +92,7 @@ export const WIRE: Wire = {
   unrehearse,
   at: (dir, ref) => git(dir, ['ls-remote', 'origin', ref]).split('\t')[0] ?? '',
   heads,
-  review, greptile: installed, heard, actions, dispatch,
+  review, greptile: installed, heard, actions, hidden, dispatch,
   install: () => { refresh(npm, alerter()) },
   card: [theirs()],
   intake: picked(),
@@ -122,6 +124,8 @@ const REHEARSED = 'ci.next'
 
 const ACTIONS = 'ci.actions'
 
+const PRIVATE = 'ci.private_actions'
+
 /**
  * Step 6 before the gate: the branch goes to our fork -- no pull request, and the rail reads the
  * branch's own commit messages for an upstream number -- and `rails/ci-green` judges the runs at
@@ -131,9 +135,8 @@ const ACTIONS = 'ci.actions'
  * A red run goes to the builder, not a reviewer: their CI is the only test an outside build gets.
  */
 export function forkCi(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire = WIRE): Outcome | null {
-  if (internal(plan) && (assembly(db, plan) !== null || !workflows(srcDir(root, plan.id)))) return checked(db, root, plan, repo)
-  const holder = waitsFor(db, plan)
-  if (holder !== null) return { outcome: 'pass', held: true, spans: ['fork.slot'], note: `waits for plan ${String(holder)}'s fork CI` }
+  const before = unsent(db, root, plan, repo, wire)
+  if (before !== null) return before.stop
   const { fork, head, ci, tip, rejected, folded, guarded } = resent(db, root, plan, repo, wire)
   if (rejected !== null) return guarded ?? { outcome: 'refuse', spans: ['fork.sent'], to: 6, note: rejected }
   if (folded !== null) return { outcome: 'pass', held: true, spans: ['fold'], note: `${folded}; sent as ${tip.slice(0, 12)}` }
@@ -169,6 +172,13 @@ export function forkCi(db: Db, root: string, plan: PlanRow, repo: string, wire: 
   forkGreen(db, plan.id, passed)
   if (verdict.outcome === 'pass') put(root, plan.id, GREEN, `${ci} ${tip}\n`)
   return passed ? null : refused(at, verdict, red(db, plan.id, fork, verdict.spans, wire.runs))
+}
+
+function unsent(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire): { stop: Outcome | null } | null {
+  if (internal(plan) && (assembly(db, plan) !== null || !workflows(srcDir(root, plan.id)))) return { stop: checked(db, root, plan, repo) }
+  if (internal(plan) && setting(db, PRIVATE) === '0' && (wire.hidden?.(repo) ?? false)) return { stop: checked(db, root, plan, repo, `${repo} is private and ${PRIVATE} is 0`) }
+  const holder = waitsFor(db, plan)
+  return holder === null ? null : { stop: { outcome: 'pass', held: true, spans: ['fork.slot'], note: `waits for plan ${String(holder)}'s fork CI` } }
 }
 
 function unfired(db: Db, root: string, plan: PlanRow, repo: string, head: Head, on: At, wire: Wire): { stop: Outcome | null } | null {

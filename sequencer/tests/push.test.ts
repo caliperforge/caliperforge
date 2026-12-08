@@ -4,8 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { eventsOf } from '../../store/events.ts'
+import { set } from '../../store/lanes.ts'
+import { dropPlan } from '../../store/plans.ts'
 import { flag } from '../../store/precedent-findings.ts'
 import { profile } from '../../store/profile.ts'
+import { lastCi } from '../../store/ready.ts'
 import { setEvidence } from '../../store/targets.ts'
 import { tick } from '../index.ts'
 import { owed } from '../owed.ts'
@@ -13,7 +16,7 @@ import { forkCi, messageOf, push, sent, type Wire } from '../push.ts'
 import { resent } from '../resent.ts'
 import { get, put, srcDir } from '../workspace.ts'
 import { GREPTILED, RULED, THEIR_RULE } from './bases.ts'
-import { approve, CARRIED, plan, stub, tip, watched, world } from './world.ts'
+import { approve, CARRIED, internalPlan, ours, plan, runsOn, stub, tip, watched, world } from './world.ts'
 
 const SOURCE = 'https://github.com/acme/widget/pull/3#discussion_r1'
 const OURS = { rule: `f (${SOURCE})`, scope: ['src/hello.ts'] }
@@ -200,4 +203,37 @@ test('an unsigned push onto a live PR head is refused', { timeout: 90_000 }, asy
   expect(push(w.db, w.root, plan(w.db, 1), live)).toMatchObject({ outcome: 'needs_coo', spans: ['pr_head_guard'] })
   expect(push(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'refuse', spans: ['approvals'] })
   expect(sends.slice(before).filter((l) => l.startsWith('send '))).toEqual([])
+})
+
+/** Our own issue on a repo `hidden` calls private, ticked through step 6 with `ci.private_actions` at `value`. */
+async function hiddenAt(value: string): Promise<{ fired: unknown; log: string[]; asked: string[]; verdict: string | undefined }> {
+  const w = world()
+  dropPlan(w.db, 1)
+  ours(w.root)
+  internalPlan(w.db, w.root, 2)
+  set(w.db, 'ci.private_actions', value, 'ceo', '2027-01-01')
+  const log: string[] = []
+  const asked: string[] = []
+  const listed = runsOn(w.root, 2)
+  const wire: Wire = { ...watched(log, w.root, 2, (args) => { log.push(`runs ${args.join(' ')}`); return listed(args) }),
+    hidden: (repo) => { asked.push(repo); return true } }
+  for (let at = 0; at < 6; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  const fired = (await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire))[0]
+  return { fired, log, asked, verdict: lastCi(w.db, 2)?.message }
+}
+
+test('a private own repo at 0 passes step 6 with no send', async () => {
+  const { fired, log, asked, verdict } = await hiddenAt('0')
+  expect(fired).toMatchObject({ plan: 2, step: 6, name: 'ready', outcome: 'pass' })
+  expect(verdict).toMatch(/is private and ci\.private_actions is 0/)
+  expect(log.filter((l) => l.startsWith('send ') || l.startsWith('runs '))).toEqual([])
+  expect(asked).toEqual(['caliperforge/caliperforge'])
+})
+
+test('a private own repo at 1 sends and waits on its runs', async () => {
+  const { fired, log, asked } = await hiddenAt('1')
+  expect(fired).toMatchObject({ plan: 2, step: 6, name: 'ready', outcome: 'pass' })
+  expect(log).toContain('send src p2-let-an-internal-plan-run')
+  expect(log.find((l) => l.startsWith('runs '))).toContain('--repo caliperforge/caliperforge')
+  expect(asked).toEqual([])
 })

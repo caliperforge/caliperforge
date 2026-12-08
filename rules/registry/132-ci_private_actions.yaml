@@ -1,0 +1,9 @@
+- name: ci_private_actions
+  switch: { key: ci.private_actions }
+  evidence: step-6 escalations or ready_proof waits on our own repos while ci.private_actions is 0; expected 0; the COO sets it to 1 on 2027-01-01
+  table: events
+  column: at
+  where: "plan IN (SELECT id FROM plans WHERE origin IS NOT NULL) AND ((kind = 'ready' AND outcome = 'escalate') OR (kind = 'stuck' AND message LIKE '%waits: ready_proof%'))"
+  gap: 7d
+  while: EXISTS (SELECT 1 FROM settings WHERE key = 'ci.private_actions' AND value = '0')
+  expected: 0

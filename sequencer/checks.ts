@@ -8,7 +8,7 @@ import { slotWait, waits, type Waited } from '../store/readings.ts'
 import { exitedOutside } from './exited.ts'
 import { checkouts, gates, type Gate, type Outside, type OutsideLanguage, RECIPES, unclone, waived } from './gates.ts'
 import { free as unweigh, take } from './heavy.ts'
-import { fresh, inherited } from './inherited.ts'
+import { fresh, inherited, unowned } from './inherited.ts'
 import type { Outcome } from './kind.ts'
 import { lock } from './lock.ts'
 import { contained, subprojects } from './loose.ts'
@@ -89,7 +89,7 @@ function project(src: string): string | null {
  */
 export function checks(src: string, given: Commands, run: Run = npm, narrow: string[] = [], outside: Outside | null = null, touched: string[] = [], minutes?: number, said?: (line: string) => void, tests?: string[]): Failure | null {
   fill(src)
-  if (outside !== null) { excluded(src, checkouts(src).map((c) => `${c.path}/`)); unclone(src); try { const all = gates(src, outside, given.excused, touched); const list = outside.ours === true ? installed(src, all) : all; return (outside.ours === true ? primed(src, list, run) : null) ?? gated(src, list, run, given.excused ?? [], said) } finally { unclone(src) } }
+  if (outside !== null) { excluded(src, checkouts(src).map((c) => `${c.path}/`)); unclone(src); try { const all = gates(src, outside, given.excused, touched); const list = outside.ours === true ? installed(src, all) : all; return (outside.ours === true ? primed(src, list, run) : null) ?? gated(src, list, run, given.excused ?? [], said, touched) } finally { unclone(src) } }
   const parsed = given.node === undefined ? null : gated(src, syntax(src, given.node, touched), run)
   if (parsed !== null) return parsed
   const unparsed = given.json === true ? malformed(src, touched) : null
@@ -148,7 +148,7 @@ function stalled(gate: Gate, ran: Extract<Ran, { ok: false }>): string[] | null 
  * A stranger's repo in a language with its own seat runs that language's gates in the language's own folder.
  * A gate marked `quiet` fails on any output, as `gofmt -l` exits zero and prints the files it would change.
  */
-export function gated(src: string, list: Gate[], run: Run, excused: string[] = [], said?: (line: string) => void): Failure | null {
+export function gated(src: string, list: Gate[], run: Run, excused: string[] = [], said?: (line: string) => void, touched: string[] = []): Failure | null {
   for (const gate of list) {
     const cwd = join(src, gate.dir)
     const first = settled(gate, current(gate, run(gate.args, cwd, gate.bin), run, cwd, said), excused)
@@ -156,6 +156,8 @@ export function gated(src: string, list: Gate[], run: Run, excused: string[] = [
     const command = `${gate.bin} ${gate.args.join(' ')}${gate.dir === '' ? '' : ` (in ${gate.dir}/)`}`
     const unfinished = stalled(gate, first)
     if (unfinished !== null) return { script: gate.script, command, code: first.code, output: tail(first.output), tests: [], retried: false, capped: true, unfinished }
+    const theirs = gate.script === 'format' ? unowned(src, gate, first.output, touched, run) : null
+    if (theirs !== null) { said?.(theirs); continue }
     const left = gate.bin === 'cargo' ? null : fresh(src, gate, first.output, run, said)
     if (left?.length !== 0) return { script: gate.script, command, code: first.code, output: left === null ? tail(first.output) : left.join('\n'), tests: [], retried: false, ...inherited(src, gate, first.output, run) }
   }

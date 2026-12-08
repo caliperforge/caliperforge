@@ -185,7 +185,7 @@ function languageHint(path: string, language: OutsideLanguage): boolean {
 function rust(src: string, outside: Outside, excused: string[]): Gate[] {
   const own = outside.files.filter((f) => f.endsWith('.rs'))
   const root = workspace(src, own[0] ?? outside.files[0] ?? '')
-  const format: Gate = { script: 'format', bin: 'cargo', args: formatLine(src), dir: root }
+  const format: Gate = { script: 'format', bin: 'cargo', args: formatLine(src), dir: root, ...(outside.base === undefined ? {} : { base: outside.base }) }
   if (outside.tests !== undefined) return [format, ...outside.tests.map((args) => ({ script: args[0] === 'clippy' ? 'lint' : 'test', bin: 'cargo', args, dir: root }))]
   const theirs = tested(src, own)
   if (theirs.length > 0) return [format, ...theirs]
@@ -224,7 +224,7 @@ function harnessed(src: string, outside: Outside, touched: string[]): Gate[] {
   ])
   const dir = workspace(src, rs)
   const cargo = (script: string, args: string[]): Gate => ({ script, bin: 'cargo', args, dir, language: 'rust' })
-  return [...clones, cargo('format', formatLine(src)), cargo('lint', ['clippy', '--all-targets', '--', '-D', 'warnings']), cargo('build', ['build'])]
+  return [...clones, { ...cargo('format', formatLine(src)), ...(outside.base === undefined ? {} : { base: outside.base }) }, cargo('lint', ['clippy', '--all-targets', '--', '-D', 'warnings']), cargo('build', ['build'])]
 }
 
 /** Removes each checkout path inside `src` a `git clone` made: a folder their repo commits has no `.git`, and a submodule's `.git` is a file. */

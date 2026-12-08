@@ -39,6 +39,24 @@ export function inherited(src: string, gate: Gate, output: string, run: Run): { 
   return ran !== null && !ran.ok && ran.output.includes(COMPILE) ? { base } : {}
 }
 
+const DIFF_IN = /^Diff in (.+?)(?::\d+:| at line \d+)/gm
+
+/** The line excusing a red `cargo fmt` whose files are all outside `touched` and each red at `gate.base` too; null otherwise. */
+export function unowned(src: string, gate: Gate, output: string, touched: string[], run: Run): string | null {
+  const base = gate.base
+  const files = misformatted(output, join(src, gate.dir), gate.dir)
+  if (base === undefined || files.length === 0 || files.some((f) => touched.includes(f))) return null
+  const there = atBase(src, base, (tree) => {
+    const ran = run(gate.args, join(tree, gate.dir), gate.bin)
+    return ran.ok ? [] : misformatted(ran.output, join(tree, gate.dir), gate.dir)
+  })
+  return there !== null && files.every((f) => there.includes(f)) ? `${gate.bin} ${gate.args.join(' ')}: ${files.join(', ')} already fail at base ${base.slice(0, 12)}, outside the diff` : null
+}
+
+function misformatted(output: string, cwd: string, dir: string): string[] {
+  return [...new Set([...output.matchAll(DIFF_IN)].map((m) => join(dir, keyOf(m[1] ?? '', cwd))))]
+}
+
 /** `use` on a detached worktree of `src` at `base`, removed after; null where the worktree cannot be added. */
 function atBase<T>(src: string, base: string, use: (tree: string) => T): T | null {
   // SUSHI prints `File:` under process.cwd(), which resolves macOS's /var symlink.

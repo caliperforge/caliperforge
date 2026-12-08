@@ -13,11 +13,11 @@ const MEASURE = '**Measure:** in a clone of `caliperforge/fuzz-rig`, run as one 
 
 const INSTALL = [
   '**Question:** which Solana v1 targets build at pre and fix, and what first error line each other target fails with.',
-  '**Would be wrong if:** a target under `targets/solana/` other than `vault-fixture` is in neither `built.txt` nor `dropped.tsv`.',
-  '**Done when:** every such target is in `built.txt` or `dropped.tsv`.',
+  '**Would be wrong if:** a target under `targets/solana/` other than `vault-fixture` is in neither `built.txt` nor `dropped.tsv`, or a `dropped.tsv` row\'s third field is not the clone\'s `git rev-parse HEAD`.',
+  '**Done when:** every such target is in `built.txt` or on a `dropped.tsv` row recorded at the clone\'s HEAD.',
   MEASURE,
-  '1. `node src/cli.ts solana-install` at pre and fix for every target under `targets/solana/` except `vault-fixture`, skipping any target already listed in `built.txt` or `dropped.tsv`.',
-  '2. Write each target that built at both to `built.txt`, and each that failed either build to `dropped.tsv` with its first error line.',
+  '1. `node src/cli.ts solana-install` at pre and fix for every target under `targets/solana/` except `vault-fixture`, skipping any target already listed in `built.txt` and any `dropped.tsv` row whose third tab-separated field is the clone\'s `git rev-parse HEAD`; a row with another commit or no third field is retried.',
+  '2. Write each target that built at both to `built.txt`, removing its `dropped.tsv` row, and each that failed either build to `dropped.tsv` as the tab-separated target, first error line and the clone\'s HEAD commit, in place of its earlier row.',
 ]
 
 const generator = (g: string): string[] => [

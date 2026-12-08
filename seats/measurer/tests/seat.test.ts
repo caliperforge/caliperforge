@@ -15,7 +15,7 @@ test('D7: the manifest runs uv and writes only .cf/measure', () => {
     seat: 'measurer', model: 'claude-opus-5-5', effort: 'medium',
     tools: ['Read', 'Grep', 'Glob', 'WebFetch', 'Write', 'Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(go run:*)', 'Bash(cargo build:*)',
       'Bash(./gradlew installDist:*)', 'Bash(modal run:*)', 'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)',
-      'Bash(gh api:*)', 'Bash(gh workflow run:*)', 'Bash(cf research check:*)'],
+      'Bash(gh api:*)', 'Bash(gh workflow run:*)', 'Bash(cf research check:*)', 'Bash(time:*)'],
     write_paths: ['.cf/measure'],
   })
 })
@@ -54,9 +54,10 @@ test('the gate admits go run, cargo build and gradlew installDist', () => {
   const ran = (command: string) => gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
   for (const command of ['go run ./cmd/keychain-diff gen --cases cases --seed 1 --count 100 --out out/gen-100',
     'go run ./cmd/keychain-diff run --cases out/gen-100 --out out/run-100', 'cargo build --release --manifest-path adapters/rust/Cargo.toml',
-    './gradlew installDist']) expect(ran(command)).toEqual({ continue: true })
+    './gradlew installDist', 'time go run ./cmd/keychain-diff run --cases out/gen-100 --out out/run-100']) expect(ran(command)).toEqual({ continue: true })
   for (const command of ['go build ./...', 'go install x', 'go test ./...', 'cargo install x', 'cargo run', './gradlew publish', 'gradle installDist',
-    'cd adapters/rust && cargo build --release', './gradlew installDist && rm -rf out', 'go run . > out/x']) {
+    'cd adapters/rust && cargo build --release', './gradlew installDist && rm -rf out', 'go run . > out/x',
+    'time rm -rf out', 'time node scripts/x.ts', 'time go run . > out/x', 'time', 'time time go run .']) {
     expect(ran(command)).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('ruling:seat.tools') as string } })
   }
 })
@@ -101,7 +102,7 @@ test('D2: the prompt runs forge and medusa', () => {
   const prompt = seat(root, 'measurer').prompt
   for (const part of ['`uv run`', '`forge`', '`medusa`', '`node src/cli.ts`', 'fuzz-rig', '`~/cf_work/measure/<plan>/`', '`~/cf_work/out-<plan>/`','`node tools/cleanup-scan/run.ts`',
     '`node tools/cleanup-scan/run.ts . --db <copy>`', '`node tools/cleanup-scan/run.ts --plans <copy>`', '`# cf.db`', '`$TMPDIR`',
-    '`node tools/lasair/run.ts`', '`LASAIR_LSST_TOKEN`', '`--budget`']) expect(prompt).toContain(part)
+    '`node tools/lasair/run.ts`', '`LASAIR_LSST_TOKEN`', '`--budget`', '`time <command>`', '`real`']) expect(prompt).toContain(part)
 })
 
 test('D3: the prompt answers needs_build for network or writes', () => {
@@ -138,7 +139,7 @@ test('the measurer checks its draft before handing in', () => {
 test('the prompt answers from # Measured without measuring', () => {
   const measured = seat(root, 'measurer').prompt.split('\n\n').find((p) => p.includes('`# Measured`')) ?? ''
   for (const part of ['`.cf/measure/<plan>/`', '`uv run`', '`forge`', '`medusa`', '`go run`', '`cargo build`', '`./gradlew installDist`', '`modal run`',
-    '`node tools/cleanup-scan/run.ts`', '`node tools/lasair/run.ts`', 'are refused']) expect(measured).toContain(part)
+    '`node tools/cleanup-scan/run.ts`', '`node tools/lasair/run.ts`', '`time`', 'are refused']) expect(measured).toContain(part)
 })
 
 test('the prompt says the go, cargo and gradle runs are no build', () => {

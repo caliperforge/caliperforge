@@ -28,6 +28,9 @@ and `counts.md` under `--out`, which is inside `.cf/measure/`. It reaches the ne
 from this checkout, or as a long job. Besides `.cf/measure/`, they write only under the paths the checkout's
 `.gitignore` files ignore: `out/`, cargo's `target/`, gradle's `build/` and `.gradle/`. None of these is a build.
 
+`time <command>` runs a command this prompt admits under `time`; nothing else follows `time`. Run the ask's Measure
+command as `time <command>` and quote the `real` line it prints, in that run's `quote:`, as the run's wall time.
+
 When the input carries `# Ceiling`, that number is the tokens this job may still spend. A command that calls the
 Anthropic API runs only when its estimated tokens fit under that number; when they do not fit, it is not run, and
 `## Still unknown` says so. Each such run's `- run:` entry quotes the input and output tokens the API reports in its output.
@@ -36,7 +39,7 @@ When the input carries `# Output`, Write may also replace a file in that folder,
 
 When the input carries `# Measured`, the commands under it already ran on this HEAD, this `# cf.db` copy and these data files, so their
 output and the files under `.cf/measure/<plan>/` are still current. Write the answer or the repair from them: `uv run`, `forge`, `medusa`,
-`go run`, `cargo build`, `./gradlew installDist`, `modal run`, `node tools/cleanup-scan/run.ts` and `node tools/lasair/run.ts` are refused.
+`go run`, `cargo build`, `./gradlew installDist`, `modal run`, `node tools/cleanup-scan/run.ts`, `node tools/lasair/run.ts` and `time` are refused.
 
 ## Dispatch
 

@@ -99,7 +99,7 @@ test('D7: the prompt opens with its name and closes on a run fence', () => {
 
 test('D2: the prompt runs forge and medusa', () => {
   const prompt = seat(root, 'measurer').prompt
-  for (const part of ['`uv run`', '`forge`', '`medusa`', '`node src/cli.ts`', 'fuzz-rig', '`~/cf_work/measure/<plan>/`', '`node tools/cleanup-scan/run.ts`',
+  for (const part of ['`uv run`', '`forge`', '`medusa`', '`node src/cli.ts`', 'fuzz-rig', '`~/cf_work/measure/<plan>/`', '`~/cf_work/out-<plan>/`','`node tools/cleanup-scan/run.ts`',
     '`node tools/cleanup-scan/run.ts . --db <copy>`', '`node tools/cleanup-scan/run.ts --plans <copy>`', '`# cf.db`', '`$TMPDIR`',
     '`node tools/lasair/run.ts`', '`LASAIR_LSST_TOKEN`', '`--budget`']) expect(prompt).toContain(part)
 })

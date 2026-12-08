@@ -12,6 +12,8 @@ const FUZZ_RIG = 'caliperforge/fuzz-rig'
 
 export const measure = (plan: number): string => join(homedir(), 'cf_work/measure', String(plan))
 
+export const jobOut = (plan: number): string => join(homedir(), `cf_work/out-${String(plan)}`)
+
 const cut = (dir: string): string => existsSync(join(dir, 'rig/.git')) ? join(dir, 'rig') : dir
 
 export function rig(ask: string, plan: PlanRow): string | null {

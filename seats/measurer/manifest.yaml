@@ -23,5 +23,6 @@ tools:
   - Bash(gh api:*)
   - Bash(gh workflow run:*)
   - Bash(cf research check:*)
+  - Bash(time:*)
 write_paths:
   - .cf/measure

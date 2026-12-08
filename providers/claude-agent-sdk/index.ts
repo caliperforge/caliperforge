@@ -229,11 +229,14 @@ const SPILLED = /\/\.claude\/projects\/[^/]+\/[^/]+\/tool-results\//
 /** Where the harness writes a backgrounded command's output, under `/tmp` or macOS's `/private/tmp`. */
 const TASKS = /\/tmp\/claude[^/]*\/[^/]+\/tasks\/[^/]+\.output$/
 
-function ran(packet: Packet, args: unknown): SyncHookJSONOutput {
+function ran(listed: Packet, args: unknown): SyncHookJSONOutput {
+  const timed = listed.tools.includes('Bash(time:*)')
+  const packet = timed ? { ...listed, tools: listed.tools.filter((t) => t !== 'Bash(time:*)') } : listed
   const given = args as { command?: unknown }
   const said = given.command
   const command = typeof said === 'string' ? said.trim() : ''
-  const rest = unmoved(packet.cwd, command)
+  const moved = unmoved(packet.cwd, command)
+  const rest = timed ? moved.replace(/^time /, '') : moved
   if (packet.tools.includes('Bash(gh workflow run:*)') && (DISPATCH.test(rest) || BOARD.test(rest))) return { continue: true }
   if (ghWrite(rest)) return deny(`ruling:seat.tools refuses ${JSON.stringify(command)}: gh runs only as a gh api GET read`)
   const refused = deny(`ruling:seat.tools refuses the command ${JSON.stringify(command)}`)

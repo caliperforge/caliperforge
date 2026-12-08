@@ -8,6 +8,7 @@ import type { Provider } from '../providers/kind.ts'
 import { loadReviews, specHash } from '../reviews/bench.ts'
 import { read } from '../reviews/verdict.ts'
 import { benchPacket, CAP_MAX, spec } from '../runner/packet.ts'
+import { npm, type Run as Npm } from '../sequencer/checks.ts'
 import type { Outcome } from '../sequencer/kind.ts'
 import { exited, jobRun, launched, RUN } from '../sequencer/long-job.ts'
 import { granted } from '../sequencer/output.ts'
@@ -26,6 +27,7 @@ import { byRun, outputs, pending } from '../store/transcript.ts'
 import { labelled, measured as ownMeasure, said, unasked } from './asked.ts'
 import { copied, scratched } from './copied.ts'
 import { folderOf, work } from './folder.ts'
+import { installed } from './installed.ts'
 import { DEFAULT_BUILDER, type Step } from './pr-path.ts'
 import { jobOut, rig, rigged } from './rig.ts'
 import { planted } from './rooted.ts'
@@ -191,16 +193,16 @@ const before = (draft: string): string => `\n\n# Before you hand in\n\nWrite the
 
 const ceiling = (left: { spent: number; ceiling: number } | null): string => left === null ? '' : `\n\n# Ceiling\n\n${String(left.ceiling - left.spent)}`
 
-export async function gather(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider, read: Read = gh): Promise<Outcome> {
+export async function gather(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider, read: Read = gh, run: Npm = npm): Promise<Outcome> {
   const asked = question(root, plan)
   if (asked.outcome === 'refuse') return asked
   const suite = suited(db, root, plan)
   if (suite !== null) return suite
-  const got = await gathering(db, root, plan, step, provider, read)
+  const got = await gathering(db, root, plan, step, provider, read, run)
   return asked.note === WRITTEN ? got : { ...got, note: `${asked.note}; ${got.note}` }
 }
 
-async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider, read: Read, measured = false, fetch = false): Promise<Outcome> {
+async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider, read: Read, run: Npm, measured = false, fetch = false): Promise<Outcome> {
   const ask = askOf(root, plan)
   const folder = output(ask, plan.id)
   if ('why' in folder) return { outcome: 'refuse', spans: ['ask.md'], note: folder.why }
@@ -210,7 +212,8 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   const runs = fetch || (!measure && out !== undefined) ? 'fetcher' : measure || job !== null ? 'measurer' : null
   const uncut = runs === 'measurer' && rig(ask, plan) !== null && job === null ? rigged(root, plan.id) : null
   const clone = runs === 'measurer' ? rig(ask, plan) : null
-  if (clone !== null && uncut !== null) return { outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: ${uncut}` }
+  const refused: Outcome | null = clone !== null && uncut !== null ? { outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: ${uncut}` } : runs === 'measurer' ? installed(clone ?? srcDir(root, plan.id), run) : null
+  if (refused !== null) return refused
   const seat = runs === null ? step : { ...step, seat: runs, runs }
   if (out !== undefined) mkdirSync(out, { recursive: true })
   const last = maybe(root, plan.id, 'answer.md')
@@ -229,7 +232,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
   if (runs !== null && RUN.test(fired.text)) return launched(db, root, plan, fired.text, runs === 'measurer' ? out ?? (clone === null ? undefined : jobOut(plan.id)) : undefined, clone ?? undefined)
   const [, needs, why = ''] = NEEDS.exec(fired.text) ?? []
   if (runs !== null && needs === 'needs_build' && why.trim() === '') return { outcome: 'refuse', spans: [`${seat.runs}.reason`], note: `${seat.runs}: needs_build has no reason: line` }
-  if ((runs === null && needs === 'needs_run') || (runs === 'measurer' && out !== undefined && needs === 'needs_build')) return gathering(db, root, plan, step, provider, read, true, runs !== null)
+  if ((runs === null && needs === 'needs_run') || (runs === 'measurer' && out !== undefined && needs === 'needs_build')) return gathering(db, root, plan, step, provider, read, run, true, runs !== null)
   if (runs !== null && needs === 'needs_build') return unbuilt(db, root, plan, ask, runs, why.trim())
   const fromDraft = !FENCE.test(fired.text) && existsSync(draft)
   const reply = fromDraft ? readFileSync(draft, 'utf8') : fired.text

@@ -84,6 +84,20 @@ test("the plan's own measure folder is read once it exists", () => {
   expect(read('cf_work/measure/8/job5/job.log')).toMatch(/^ruling:run\.outside_checkout refuses a read of /)
 })
 
+test("the plan's own long job output folder is read once it exists", () => {
+  const dir = home()
+  const root = temp('cf-root-')
+  const out = join(dir, 'cf_work/out-7')
+  put(root, 7, 'job.json', JSON.stringify({ command: 'true', out, pid: 1, at: '2026-12-08T00:00:00Z' }))
+  expect(inputs(root, 7)).toEqual([])
+  mkdirSync(out, { recursive: true })
+  writeFileSync(join(out, 'job.log'), 'ok\n')
+  expect(inputs(root, 7)).toEqual([out])
+  const read = (path: string) => readOutside(temp('cf-src-'), 'Read', { file_path: join(dir, path) }, inputs(root, 7))
+  expect(read('cf_work/out-7/job.log')).toBeNull()
+  expect(read('cf_work/out-8/job.log')).toMatch(/^ruling:run\.outside_checkout refuses a read of /)
+})
+
 test('inputs D3: readOutside admits the cited folder only', () => {
   const dir = home()
   const root = temp('cf-root-')

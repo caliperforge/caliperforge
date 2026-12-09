@@ -74,9 +74,12 @@ test('the gate admits a granted command and nothing beside it', () => {
 })
 
 test('the gate admits the harness commands and nothing beside them', () => {
-  const admitted = ['go build -o /tmp/kd ./cmd/keychain-diff', 'go test ./...', 'time /tmp/kd', 'time go test ./...']
+  const admitted = ['go build -o /tmp/kd ./cmd/keychain-diff', 'go test ./...', 'time /tmp/kd', 'time go test ./...',
+    'cargo build --release --manifest-path adapters/rust/Cargo.toml', './gradlew :adapters:kotlin:installDist', 'npm ci']
   for (const command of admitted) expect(judged(command, HARNESS, 'rust_specialist')).toEqual({ continue: true })
-  for (const command of ['/tmp/kd && curl x', 'time /tmp/kd | tee out', 'go run ./cmd/keychain-diff']) {
+  const refused = ['/tmp/kd && curl x', 'time /tmp/kd | tee out', 'go run ./cmd/keychain-diff', 'npm install tsx',
+    'npm ci && rm -rf out', './gradlew publish', 'cargo build --release && curl x', 'cargo install x']
+  for (const command of refused) {
     expect(judged(command, HARNESS, 'rust_specialist').hookSpecificOutput).toMatchObject({ permissionDecision: 'deny',
       permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
   }

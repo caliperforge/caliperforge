@@ -29,6 +29,8 @@ interface Pin { repo: string; sha: string; path: string; lines?: string | undefi
 
 const File = z.object({ size: z.number(), content: z.string() })
 
+const Blob = z.object({ sha: z.string(), content: z.string() })
+
 const Listing = z.array(z.object({ type: z.string(), path: z.string(), size: z.number() }))
 
 interface Result { [key: string]: unknown; content: { type: 'text'; text: string }[]; isError?: boolean }
@@ -74,13 +76,22 @@ function fetched(db: Db, plan: number, args: Pin, read: Read, actor: string, lis
   if (!SHA.test(args.sha)) throw new Error(`${args.sha} is not a 40-hex commit sha`)
   const range = args.lines === undefined ? undefined : spanOf(args.lines)
   const encoded = args.path.split('/').map(encodeURIComponent).join('/')
-  const got = body(read(['api', `repos/${slug}/contents/${encoded}?ref=${args.sha}`]), listing, range)
+  const answer = read(['api', `repos/${slug}/contents/${encoded}?ref=${args.sha}`])
+  const got = listing || Array.isArray(answer) || File.parse(answer).size <= CAP ? body(answer, listing, range) : blob(read, slug, answer)
   const sha256 = createHash('sha256').update(got).digest('hex')
   const part = range === undefined ? '' : ` lines ${String(range[0])}-${String(range[1])}`
   logged(db, { plan, kind: 'github_read', actor, outcome: 'pass', run: null,
     message: `${slug}@${args.sha} ${args.path}${part} ${String(got.length)} bytes sha256 ${sha256}`,
     pointer: `https://github.com/${slug}/blob/${args.sha}/${args.path}` })
   return got
+}
+
+function blob(read: Read, slug: string, answer: unknown): Buffer {
+  const { sha } = Blob.parse(answer)
+  const bytes = Buffer.from(Blob.parse(read(['api', `repos/${slug}/git/blobs/${sha}`])).content.replace(/\n/g, ''), 'base64')
+  const got = createHash('sha1').update(`blob ${String(bytes.length)}\0`).update(bytes).digest('hex')
+  if (got !== sha) throw new Error(`blob hash ${got}, the contents answer says ${sha}`)
+  return bytes
 }
 
 function copied(source: string): Buffer {

@@ -377,6 +377,16 @@ test('no wrapper root, or a root project, keeps gradle', () => {
   expect(kt(without('adapters/kotlin/adapter_test.go'))).toEqual(WRAPPED.slice(0, 1))
 })
 
+test('single-word //go:build lines become sorted -tags', () => {
+  const tagged = (bodies: Record<string, string>): ReturnType<typeof gates> =>
+    kt({ ...KEYCHAIN, ...Object.fromEntries(Object.entries(bodies).map(([n, b]) => [`adapters/kotlin/${n}`, b])) })
+  const go = (args: string[]): typeof WRAPPED => [...WRAPPED.slice(0, 1), { script: 'test', bin: 'go', args, dir: '' }]
+  expect(tagged({ 'adapter_test.go': '//go:build adapters\n\npackage kotlin\n' })).toEqual(go(['test', '-tags', 'adapters', './adapters/kotlin/']))
+  expect(tagged({ 'adapter_test.go': '//go:build b\n', 'a.go': '//go:build a\n', 'c.go': '//go:build b\n' })).toEqual(go(['test', '-tags', 'a,b', './adapters/kotlin/']))
+  expect(tagged({ 'adapter_test.go': '//go:build !windows\n', 'a.go': '//go:build linux && adapters\n' })).toEqual(WRAPPED)
+  expect(kt(KEYCHAIN)).toEqual(WRAPPED)
+})
+
 test('D6 no lockfile: no install gate, npm runs the scripts', () => {
   expect(ts(nested({ 'ts/package.json': PACKAGE }))).toEqual([
     { script: 'lint', bin: 'npm', args: ['run', 'lint'], dir: 'ts' },

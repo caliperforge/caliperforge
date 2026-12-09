@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { map } from '../cli/map.ts'
 import { type Fired, FOREGROUND, type Provider } from '../providers/kind.ts'
-import { packet } from '../runner/index.ts'
+import { packet, real } from '../runner/index.ts'
 import { inlined } from '../runner/inlined.ts'
 import { reviewManifest, SYMBOLS_LEAD, type Bench } from '../runner/packet.ts'
 import { load, seat, senior as discipline, tight, type Seat } from '../runner/rules.ts'
@@ -51,7 +51,7 @@ import { byHand } from './reroute.ts'
 import { fenceFor, languageFor } from './route.ts'
 import { staffedOn } from './reviewer.ts'
 import { languages } from './split.ts'
-import { granted } from './standing.ts'
+import { granted, harness } from './standing.ts'
 import { gates, outsideLanguage } from './gates.ts'
 import { contained, subprojects } from './loose.ts'
 import type { Outcome } from './kind.ts'
@@ -59,7 +59,7 @@ import { landed } from './notes.ts'
 import { fold } from './handled.ts'
 import { COMMIT, commitMessage } from './push.ts'
 import { carried, cloned, diffOf, diffSince, doneIds, drop, get, headSha, holds, MAIN, maybe, merging, move, narrowing, planDir, put, ruled, rulings, snapshot, srcDir } from './workspace.ts'
-import { kernelPlan } from './home.ts'
+import { homeOf, kernelPlan } from './home.ts'
 import { overruled, requested } from './signals.ts'
 import { added } from './dependencies.ts'
 import { live, lived } from './live.ts'
@@ -262,19 +262,22 @@ export async function ran(db: Db, root: string, plan: PlanRow, step: Step, provi
   const { manifest, prompt, hash } = seat(root, step.runs, step.mode)
   const src = cwd ?? srcDir(root, plan.id)
   const spec = languageOfSeat(step.runs) === null ? tight(root) : `${tight(root)}\n\n${discipline(root)}`
-  const fence = fenceFor(db, plan.id, manifest.write_paths)
-  const rules = prompt + noteSection(db, root, plan, step)
+  const tmp = checkout && languageOfSeat(step.runs) !== null ? real(join(planDir(root, plan.id), 'scratch')) : null
+  if (tmp !== null) mkdirSync(tmp, { recursive: true })
+  const fence = [...fenceFor(db, plan.id, manifest.write_paths), ...(tmp === null ? [] : [tmp])]
+  const rules = prompt + noteSection(db, root, plan, step) + (tmp === null ? ''
+    : `\n\nWrite throwaway scripts and timers under $TMPDIR, never in the checkout or /tmp. $TMPDIR is ${tmp}: name it by that path, since a command holding $ is refused.`)
   const built = packet(manifest, rules, spec, issue, src,
     transcriptOf(root, plan.id, step.step), ours,
     cwd !== undefined ? [cwd] : out === undefined ? fence : step.runs === 'measurer' ? [...fence, out] : [out])
   const staffing = staffedOn(db, root, plan, step.step)
   const atlas = checkout ? map(src) : ''
   const sent = checkout ? {
-    ...built, ...(step.runs === 'brief_writer' ? { tools: [...built.tools, READ], servers: { [SERVER]: server(db, plan.id) } } : step.step === 2 ? { tools: [...built.tools, ...granted(maybe(root, plan.id, 'issue.md') ?? '')] } : {}),
+    ...built, ...(step.runs === 'brief_writer' ? { tools: [...built.tools, READ], servers: { [SERVER]: server(db, plan.id) } } : step.step === 2 ? { tools: [...new Set([...built.tools, ...granted(maybe(root, plan.id, 'issue.md') ?? ''), ...harness(homeOf(plan))])] } : {}),
     prompt: `${atlas}\n\n${built.prompt}`,
     wall: wall(db),
-    ...(languageOfSeat(step.runs) === null ? {} : { env: FOREGROUND }),
-    reads: [...new Set([...machineReads(root, plan, step.runs), ...inputs(root, plan.id), ...(out === undefined ? [] : [out])])],
+    ...(tmp === null ? {} : { env: { ...FOREGROUND, TMPDIR: tmp } }),
+    reads: [...new Set([...machineReads(root, plan, step.runs), ...inputs(root, plan.id), ...(out === undefined ? [] : [out]), ...(tmp === null ? [] : [tmp])])],
   } : { ...built, tools: [], wall: wall(db) }
   if (Buffer.byteLength(sent.prompt, 'utf8') > PROMPT) return tooLong(atlas, spec + rules, issue, built.transcript)
   const fired = await provider.fire(sent)

@@ -166,6 +166,7 @@ function upstream(): { asked: string[][]; read: Read } {
     [at('odd.json')]: { type: 'file', size: BIG.length, sha: ODD, content: '' },
     [blobAt(ODD)]: blobOf(ODD),
     [at('lost.json')]: { type: 'file', size: BIG.length, sha: 'c'.repeat(40), content: '' },
+    [at('big-vectors.json')]: { type: 'file', size: CAP + 1, content: Buffer.from('one\ntwo\nthree\nfour\n').toString('base64') },
   }
   return { asked, read: (args) => {
     asked.push(args)
@@ -204,6 +205,31 @@ test('a vendored file over the cap lands through its git blob', () => {
   expect(rows(db)).toEqual([{ kind: 'github_read', actor: 'machine', outcome: 'pass', run: null,
     message: `caliperforge/sky-schema@${PIN} big.json ${String(BIG.length)} bytes sha256 ${hex(BIG)}`,
     pointer: `https://github.com/caliperforge/sky-schema/blob/${PIN}/big.json` }])
+})
+
+const ranged = (lines: string): string => `- \`vectors.json\` — github.com/caliperforge/sky-schema@${PIN} big-vectors.json lines ${lines}`
+
+test('a vendored row with lines lands only those lines', () => {
+  const db = seeded()
+  const root = briefed(`## Vendored\n\n${ranged('2-3')}\n\n`)
+  const { asked, read } = upstream()
+  expect(vendored(db, root, 7, read)).toBeNull()
+  expect(readFileSync(join(srcDir(root, 7), 'vectors.json'), 'utf8')).toBe('two\nthree')
+  expect(asked).toEqual([['api', at('big-vectors.json')]])
+  expect(rows(db)).toMatchObject([{ outcome: 'pass',
+    message: `caliperforge/sky-schema@${PIN} big-vectors.json lines 2-3 9 bytes sha256 ${hex('two\nthree')}` }])
+})
+
+test.each([
+  ['5-2', '5-2 is not <from>-<to> with 1 <= from <= to', 0],
+  ['2-9', 'the file has 4 lines', 1],
+])('vendored lines %s are held with the reader message', (lines, why, reads) => {
+  const db = seeded()
+  const root = briefed(`## Vendored\n\n${ranged(lines)}\n\n`)
+  const { asked, read } = upstream()
+  expect(vendored(db, root, 7, read)).toMatchObject({ outcome: 'needs_ceo', note: `vendor: ${ranged(lines)}: ${why}` })
+  expect(asked).toHaveLength(reads)
+  expect(readdirSync(srcDir(root, 7))).toEqual([])
 })
 
 afterEach(() => { vi.unstubAllEnvs() })
@@ -248,6 +274,7 @@ test.each([
   `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} schema`,
   `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} odd.json`,
   `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} lost.json`,
+  `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} big.json lines 5-2`,
   `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} gone.json`,
   '- `a.json` from sky-schema',
   `- \`.git/config\` — github.com/caliperforge/sky-schema@${PIN} schema/object.json`,

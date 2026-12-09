@@ -52,7 +52,8 @@ export function vendored(db: Db, root: string, plan: number, read: Read = gh): O
     try {
       const got = rowOf(srcDir(root, plan), row, files.map(([p]) => p))
       files.push([got.path, join(srcDir(root, plan), got.path),
-        'source' in got ? copied(got.source) : fetched(db, plan, { repo: got.repo, sha: got.sha, path: got.from }, read, 'machine', false)])
+        'source' in got ? copied(got.source)
+        : fetched(db, plan, { repo: got.repo, sha: got.sha, path: got.from, lines: got.lines }, read, 'machine', false)])
     } catch (e) {
       const note = `vendor: ${row}: ${(e as Error).message}`
       logged(db, { plan, kind: 'vendor', actor: 'machine', outcome: 'needs_ceo', message: note, pointer: null, run: null })
@@ -77,7 +78,8 @@ function fetched(db: Db, plan: number, args: Pin, read: Read, actor: string, lis
   const range = args.lines === undefined ? undefined : spanOf(args.lines)
   const encoded = args.path.split('/').map(encodeURIComponent).join('/')
   const answer = read(['api', `repos/${slug}/contents/${encoded}?ref=${args.sha}`])
-  const got = listing || Array.isArray(answer) || File.parse(answer).size <= CAP ? body(answer, listing, range) : blob(read, slug, answer)
+  const got = listing || range !== undefined || Array.isArray(answer) || File.parse(answer).size <= CAP
+    ? body(answer, listing, range) : blob(read, slug, answer)
   const sha256 = createHash('sha256').update(got).digest('hex')
   const part = range === undefined ? '' : ` lines ${String(range[0])}-${String(range[1])}`
   logged(db, { plan, kind: 'github_read', actor, outcome: 'pass', run: null,

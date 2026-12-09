@@ -144,12 +144,28 @@ const GOOD = `- \`tests/fixtures/sky-schema/object.json\` — github.com/caliper
 
 const at = (path: string): string => `repos/caliperforge/sky-schema/contents/${path}?ref=${PIN}`
 
+const blobAt = (sha: string): string => `repos/caliperforge/sky-schema/git/blobs/${sha}`
+
+const gitHash = (bytes: Buffer): string => createHash('sha1').update(`blob ${String(bytes.length)}\0`).update(bytes).digest('hex')
+
+const BIG = Buffer.alloc(CAP + 1, 'ab\n\xff')
+
+const BIG_SHA = gitHash(BIG)
+
+const ODD = 'b'.repeat(40)
+
+const blobOf = (sha: string): unknown => ({ sha, encoding: 'base64', content: BIG.toString('base64').replace(/.{60}/g, '$&\n') })
+
 function upstream(): { asked: string[][]; read: Read } {
   const asked: string[][] = []
   const answers: Record<string, unknown> = {
     [at('schema/object.json')]: { type: 'file', size: 3, content: BYTES.toString('base64') },
     [at('schema')]: [{ type: 'file', path: 'schema/object.json', size: 3 }],
-    [at('big.json')]: { type: 'file', size: CAP + 1, content: '' },
+    [at('big.json')]: { type: 'file', size: BIG.length, sha: BIG_SHA, content: '' },
+    [blobAt(BIG_SHA)]: blobOf(BIG_SHA),
+    [at('odd.json')]: { type: 'file', size: BIG.length, sha: ODD, content: '' },
+    [blobAt(ODD)]: blobOf(ODD),
+    [at('lost.json')]: { type: 'file', size: BIG.length, sha: 'c'.repeat(40), content: '' },
   }
   return { asked, read: (args) => {
     asked.push(args)
@@ -175,6 +191,19 @@ test('a vendored row lands its exact bytes in a new folder', () => {
   expect(rows(db)).toEqual([{ kind: 'github_read', actor: 'machine', outcome: 'pass', run: null,
     message: `caliperforge/sky-schema@${PIN} schema/object.json 3 bytes sha256 ${hex(BYTES)}`,
     pointer: `https://github.com/caliperforge/sky-schema/blob/${PIN}/schema/object.json` }])
+})
+
+test('a vendored file over the cap lands through its git blob', () => {
+  expect(gitHash(Buffer.from(README))).toBe('ce013625030ba8dba906f756967f9e9ca394464a')
+  const db = seeded()
+  const root = briefed(`## Vendored\n\n- \`tests/big.json\` — github.com/caliperforge/sky-schema@${PIN} big.json\n\n`)
+  const { asked, read } = upstream()
+  expect(vendored(db, root, 7, read)).toBeNull()
+  expect(readFileSync(join(srcDir(root, 7), 'tests/big.json'))).toEqual(BIG)
+  expect(asked).toEqual([['api', at('big.json')], ['api', blobAt(BIG_SHA)]])
+  expect(rows(db)).toEqual([{ kind: 'github_read', actor: 'machine', outcome: 'pass', run: null,
+    message: `caliperforge/sky-schema@${PIN} big.json ${String(BIG.length)} bytes sha256 ${hex(BIG)}`,
+    pointer: `https://github.com/caliperforge/sky-schema/blob/${PIN}/big.json` }])
 })
 
 afterEach(() => { vi.unstubAllEnvs() })
@@ -217,7 +246,8 @@ test.each([
   `- \`../x.json\` — github.com/caliperforge/sky-schema@${PIN} schema/object.json`,
   `- \`/etc/x\` — github.com/caliperforge/sky-schema@${PIN} schema/object.json`,
   `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} schema`,
-  `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} big.json`,
+  `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} odd.json`,
+  `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} lost.json`,
   `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} gone.json`,
   '- `a.json` from sky-schema',
   `- \`.git/config\` — github.com/caliperforge/sky-schema@${PIN} schema/object.json`,

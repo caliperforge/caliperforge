@@ -1,7 +1,9 @@
 import { copyFileSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { gate } from '../../providers/claude-agent-sdk/index.ts'
 import { FOREGROUND, type Packet, type Provider } from '../../providers/kind.ts'
+import { real } from '../../runner/index.ts'
 import { seat } from '../../runner/rules.ts'
 import { digestOf } from '../../store/approvals.ts'
 import { newestMode, runRows } from '../../store/events.ts'
@@ -315,13 +317,28 @@ test('the hand-back repair sees the cases, diff and test runs', async () => {
   expect(seen[0]?.prompt).toMatch(/# Your test runs\n\n[\s\S]*`npm test`\n\n````\n[^`]*moved to the background/)
 })
 
-test('a language seat keeps Bash in the foreground', async () => {
+test('a language seat gets the foreground and a scratch TMPDIR', async () => {
   const briefs: Packet[] = []
   await atBuild((p) => { if (p.seat === 'brief_writer') briefs.push(p) })
-  const { seen } = await sentBack('npm run test exit 1')
-  expect(seen.find((p) => p.tools.includes('Write'))?.env).toEqual(FOREGROUND)
+  const { w, seen } = await sentBack('npm run test exit 1')
+  const builder = seen.find((p) => p.tools.includes('Write'))
+  if (builder === undefined) throw new Error('no builder packet')
+  const tmp = real(join(planDir(w.root, 1), 'scratch'))
+  const timer = join(tmp, 'timer.go')
+  expect(builder.env).toEqual({ ...FOREGROUND, TMPDIR: tmp })
+  expect(statSync(tmp).isDirectory()).toBe(true)
+  expect(builder.refuse(timer)).toBeNull()
+  expect(gate(builder, { hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: timer }, tool_use_id: 't', session_id: 's', transcript_path: '', cwd: builder.cwd }))
+    .toEqual({ continue: true })
+  for (const path of ['/tmp/x.go', join(planDir(w.root, 1), 'other.md')]) expect(builder.refuse(path)).toMatchObject({ origin_ref: 'seat.write_paths' })
+  expect(builder.prompt).toContain(`$TMPDIR is ${tmp}`)
   expect(briefs).not.toEqual([])
   expect(briefs.map((p) => p.env)).toEqual(briefs.map(() => undefined))
+  for (const p of briefs) {
+    expect(p.refuse(timer)).not.toBeNull()
+    expect(p.reads ?? []).not.toContain(tmp)
+    expect(p.prompt).not.toContain('$TMPDIR')
+  }
 })
 
 test.each([IDENTIFIERS, AUDIT])('D2 %s is the hand-back\'s alone', (note) => {

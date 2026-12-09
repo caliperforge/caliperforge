@@ -52,7 +52,7 @@ test('D1 a path no gate ran under is listed after the gates', () => {
   const npm = paykit()
   writeFileSync(join(npm, 'package.json'), '{}')
   expect(checked(db, REPO, { ...plan, origin: 'https://github.com/acme/kit/issues/1' }, npm, DIFF + KOTLIN)).toEqual({
-    checks: '- typescript | . | every script the checkout names (npm, the whole suite) | pass\n\nNo gate ran for:\n- ruby/lib/pay_kit/config.rb\n- kotlin/src/Runner.kt',
+    checks: `${RUBY}\n\nNo gate ran for:\n- kotlin/src/Runner.kt`,
   })
 })
 
@@ -166,6 +166,8 @@ const TS = `--- a/${LIVE}\n+++ b/${LIVE}\n@@ -1,1 +1,1 @@\n+x\n`
 function lives(ran: Ran, diff = TS): { db: Db; root: string; plan: PlanRow; src: string; rows: string | undefined } {
   const { db, plan } = target([LIVE], 'pass', TS)
   const root = mkdtempSync(join(tmpdir(), 'cf-live-'))
+  mkdirSync(join(root, 'profiles', 'caliperforge'), { recursive: true })
+  writeFileSync(join(root, 'profiles', 'caliperforge', 'caliperforge.yml'), 'rails:\n  checks: local\n')
   const src = srcDir(root, 1)
   writeFileSync(join(src, 'package.json'), '{}')
   mkdirSync(join(src, 'tools'))
@@ -227,15 +229,30 @@ const KT = 'adapters/kotlin/src/main/kotlin/Adapter.kt'
 
 const WRAPPER = `--- a/${KT}\n+++ b/${KT}\n@@ -1,1 +1,1 @@\n+x\n`
 
-test('a green keychain-diff plan lists its gradle and go rows', () => {
+test('a green keychain-diff plan lists only its kotlin rows', () => {
   const { db, plan } = target(['settings.gradle.kts', 'adapters/kotlin/build.gradle.kts', KT], 'pass', WRAPPER)
   const src = mkdtempSync(join(tmpdir(), 'cf-note-'))
   mkdirSync(join(src, 'adapters', 'kotlin', 'src', 'main', 'kotlin'), { recursive: true })
   for (const path of ['package.json', 'settings.gradle.kts', 'gradlew', 'go.mod', 'adapters/kotlin/build.gradle.kts', 'adapters/kotlin/adapter_test.go', KT]) writeFileSync(join(src, path), '')
   const keychain = { ...plan, target_id: null, origin: 'https://github.com/caliperforge/keychain-diff/issues/1' }
   expect(checked(db, REPO, keychain, src, WRAPPER)).toEqual({
-    checks: '- typescript | . | every script the checkout names (npm, the whole suite) | pass\n- kotlin | . | ./gradlew :adapters:kotlin:installDist check | pass\n- kotlin | . | go test ./adapters/kotlin/ | pass',
+    checks: '- kotlin | . | ./gradlew :adapters:kotlin:installDist check | pass\n- kotlin | . | go test ./adapters/kotlin/ | pass',
   })
+})
+
+const SIGNER = ['Cargo.toml', 'src/lib.rs', 'src/main.rs', 'tests/sign.rs'].map((p) => `prototypes/mldsa-signer-rs/${p}`)
+
+test('a green keychain-diff crate lists its three rust rows', () => {
+  const diff = SIGNER.map((p) => `--- a/${p}\n+++ b/${p}\n@@ -1,1 +1,1 @@\n+x\n`).join('')
+  const { db, plan } = target(SIGNER, 'pass', diff)
+  const src = mkdtempSync(join(tmpdir(), 'cf-note-'))
+  for (const dir of ['src', 'tests']) mkdirSync(join(src, 'prototypes', 'mldsa-signer-rs', dir), { recursive: true })
+  writeFileSync(join(src, 'package.json'), '{}')
+  for (const path of SIGNER) writeFileSync(join(src, path), path.endsWith('Cargo.toml') ? '[package]\nname = "mldsa-signer-rs"\n' : '')
+  const keychain = { ...plan, target_id: null, origin: 'https://github.com/caliperforge/keychain-diff/issues/1' }
+  const rust = ['cargo fmt --all -- --check', 'cargo clippy --all-targets -- -D warnings', 'cargo test -p mldsa-signer-rs -- --test-threads=4']
+    .map((c) => `- rust | prototypes/mldsa-signer-rs | ${c} | pass`)
+  expect(checked(db, REPO, keychain, src, diff)).toEqual({ checks: rust.join('\n') })
 })
 
 test('D6 no seat language and no gate, no section', () => {

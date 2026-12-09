@@ -506,17 +506,18 @@ const TOOL: Record<string, string> = { forge: 'solidity', node: 'web', npm: 'typ
 function gated(db: Db, root: string, plan: PlanRow, src: string, diff: string): Gated[] | null {
   const row = lastChecks(db, plan.id)
   if (row?.outcome !== 'pass' || row.subject_digest !== createHash('sha256').update(diff).digest('hex')) return null
-  const language = internal(plan) ? LANGUAGE[mode(src)] : undefined
+  const read = profile(root, repoOf(db, plan) ?? '')
+  const language = read?.rails?.checks !== undefined ? LANGUAGE[mode(src)] : undefined
   if (language === undefined) {
     const outside = outsideLanguage(languageFor(db, plan, src, false))
-    const listed = internal(plan) ? tools(src, profile(root, repoOf(db, plan) ?? '')?.commands ?? {}, parse(diff).map((f) => f.path)) : []
+    const listed = internal(plan) ? tools(src, read?.commands ?? {}, parse(diff).map((f) => f.path)) : []
     if (outside === null || listed.length > 0) return listed.map(([, args, bin]) => ({ language: TOOL[bin] ?? 'python', dir: '', command: [bin, ...args].join(' ') }))
-    return gates(src, { language: outside, files: filesOf(db, plan.id).map((f) => f.path) }, [], parse(diff).map((f) => f.path))
+    return gates(src, { language: outside, files: filesOf(db, plan.id).map((f) => f.path), ...(internal(plan) && plan.target_id === null ? { ours: true as const } : {}) }, [], parse(diff).map((f) => f.path))
       .map((g) => ({ language: g.language ?? outside, dir: g.dir, command: [g.bin, ...g.args].join(' ') }))
   }
   const paths = parse(diff).map((f) => f.path)
   const scope = contained(src, paths) ? 'no tests: the diff sits in its python subprojects'
-    : narrow(db, plan, profile(root, repoOf(db, plan) ?? '')?.rails?.checks === 'ci').length > 0 ?'the tests this plan\'s files reach' : 'the whole suite'
+    : narrow(db, plan, read?.rails?.checks === 'ci').length > 0 ?'the tests this plan\'s files reach' : 'the whole suite'
   const rows = [...subprojects(src, paths), ...modules(src, paths)].map((g) => ({ language: g.language ?? 'python', dir: g.dir, command: [g.bin, ...g.args].join(' ') }))
   return [{ language, dir: '', command: `every script the checkout names (${mode(src)}, ${scope})` }, ...rows]
 }

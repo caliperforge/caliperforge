@@ -140,7 +140,8 @@ test('the researcher reads its own long-job output and no other', () => {
   const refused = (command: string) => ({ permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
   for (const command of looks('out-7')) expect(ran(researcher, command)).toEqual({ hookEventName: 'PreToolUse', permissionDecision: 'allow' })
   for (const command of [...looks('out-8'), 'cat ~/cf_work/out-7/job.log | tee x', 'cat ~/cf_work/out-7/job.log > x',
-    'grep timing ~/cf_work/out-7/job.log > ~/cf_work/out-7/y', 'cat ~/cf_work/out-7/*.log', 'tail -f ~/cf_work/out-7/job.log']) {
+    'grep timing ~/cf_work/out-7/job.log > ~/cf_work/out-7/y', 'cat ~/cf_work/out-7/*.log', 'tail -f ~/cf_work/out-7/job.log',
+    'grep {x,/etc/passwd} ~/cf_work/out-7/job.log', 'grep /etc/p* ~/cf_work/out-7/job.log']) {
     expect(ran(researcher, command)).toMatchObject(refused(command))
   }
   const builder = { ...packet(['Read', 'Bash(npm run:*)']), seat: 'typescript_specialist', reads }

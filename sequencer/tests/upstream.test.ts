@@ -206,6 +206,34 @@ test('a vendored file over the cap lands through its git blob', () => {
     pointer: `https://github.com/caliperforge/sky-schema/blob/${PIN}/big.json` }])
 })
 
+const ranged = (lines: string): string => `- \`big.json\` — github.com/caliperforge/sky-schema@${PIN} big.json lines ${lines}`
+
+const LINES = BIG.toString('utf8').split('\n')
+
+test('a vendored row with lines lands those lines of its git blob', () => {
+  const db = seeded()
+  const root = briefed(`## Vendored\n\n${ranged('2-3')}\n\n`)
+  const { asked, read } = upstream()
+  expect(vendored(db, root, 7, read)).toBeNull()
+  const want = LINES.slice(1, 3).join('\n')
+  expect(readFileSync(join(srcDir(root, 7), 'big.json'), 'utf8')).toBe(want)
+  expect(asked).toEqual([['api', at('big.json')], ['api', blobAt(BIG_SHA)]])
+  expect(rows(db)).toMatchObject([{ outcome: 'pass',
+    message: `caliperforge/sky-schema@${PIN} big.json lines 2-3 ${String(Buffer.byteLength(want))} bytes sha256 ${hex(want)}` }])
+})
+
+test.each([
+  ['5-2', '5-2 is not <from>-<to> with 1 <= from <= to', 0],
+  [`2-${String(LINES.length + 1)}`, `the file has ${String(LINES.length)} lines`, 2],
+])('vendored lines %s are held with the reader message', (lines, why, reads) => {
+  const db = seeded()
+  const root = briefed(`## Vendored\n\n${ranged(lines)}\n\n`)
+  const { asked, read } = upstream()
+  expect(vendored(db, root, 7, read)).toMatchObject({ outcome: 'needs_ceo', note: `vendor: ${ranged(lines)}: ${why}` })
+  expect(asked).toHaveLength(reads)
+  expect(readdirSync(srcDir(root, 7))).toEqual([])
+})
+
 afterEach(() => { vi.unstubAllEnvs() })
 
 const LOG = Buffer.from('\x1b[32mok\x1b[0m\n')
@@ -248,6 +276,7 @@ test.each([
   `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} schema`,
   `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} odd.json`,
   `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} lost.json`,
+  `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} big.json lines 5-2`,
   `- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} gone.json`,
   '- `a.json` from sky-schema',
   `- \`.git/config\` — github.com/caliperforge/sky-schema@${PIN} schema/object.json`,

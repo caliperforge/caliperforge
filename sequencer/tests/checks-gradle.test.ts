@@ -51,6 +51,8 @@ test('a red ./gradlew fails the step and runs nothing after it', () => {
 test('go test runs at the root after ./gradlew', () => {
   const src = nested({ ...KEYCHAIN, 'go.mod': 'module x\n', 'adapters/kotlin/adapter_test.go': '' })
   expect(ran(src, [KT]).calls.slice(0, 2)).toEqual([GRADLEW, ['go', 'test ./adapters/kotlin/', '']])
+  const tagged = nested({ ...KEYCHAIN, 'go.mod': 'module x\n', 'adapters/kotlin/adapter_test.go': '//go:build adapters\n\npackage kotlin\n' })
+  expect(ran(tagged, [KT]).calls.slice(0, 2)).toEqual([GRADLEW, ['go', 'test -tags adapters ./adapters/kotlin/', '']])
 })
 
 test('no wrapper root, build file or touched .kt runs no ./gradlew', () => {

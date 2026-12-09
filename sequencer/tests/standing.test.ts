@@ -2,11 +2,12 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { gate } from '../../providers/claude-agent-sdk/index.ts'
 import type { Packet } from '../../providers/kind.ts'
+import { putPlan } from '../../store/plans.ts'
 import { seat } from '../../runner/rules.ts'
 import { at } from '../../templates/pr-path.ts'
 import { STANDING } from '../brief.ts'
 import { ran } from '../seat.ts'
-import { granted } from '../standing.ts'
+import { granted, harness } from '../standing.ts'
 import { put } from '../workspace.ts'
 import { CARRIED, PASS, plan, stub, world } from './world.ts'
 
@@ -26,11 +27,16 @@ test('granted reads nothing from STANDING or outside Standing', () => {
   expect(granted('# post\n')).toEqual([])
 })
 
-async function tools(step: number, standing: string[]): Promise<string[]> {
+const KD = 2
+const HARNESS = harness('caliperforge/keychain-diff')
+
+async function tools(step: number, standing: string[], id = 1, language: string | null = null): Promise<string[]> {
   const w = world()
-  put(w.root, w.plan, 'issue.md', issue(standing))
+  putPlan(w.db, { id: KD, pipe_id: 1, target_id: null, template: 'pr_path', state: 'running', queued_at: '2026-09-21', step: 0, retries: 0,
+    lane: 'keychaindiff', seat: 'rust_specialist', origin: 'https://github.com/caliperforge/keychain-diff/issues/1' })
+  put(w.root, id, 'issue.md', issue(standing))
   const seen: Packet[] = []
-  await ran(w.db, w.root, plan(w.db, w.plan), at(step), stub(CARRIED, 0, PASS, (p) => seen.push(p)), 'the ask', false)
+  await ran(w.db, w.root, plan(w.db, id), at(step, language), stub(CARRIED, 0, PASS, (p) => seen.push(p)), 'the ask', false)
   return seen[0]?.tools ?? []
 }
 
@@ -40,8 +46,21 @@ test('the builder packet carries the grants; step 1 does not', async () => {
   expect(await tools(1, [...STANDING, LINE])).toEqual(await tools(1, STANDING))
 })
 
-function judged(command: string) {
-  const tools = [...seat(join(import.meta.dirname, '../..'), 'web_specialist').manifest.tools, ...GRANTS]
+test('a keychain-diff builder gets the harness tools once', async () => {
+  const rust = seat(join(import.meta.dirname, '../..'), 'rust_specialist').manifest.tools
+  expect(await tools(2, STANDING, KD, 'rust')).toEqual([...rust, ...HARNESS])
+  const go = await tools(2, STANDING, KD, 'go')
+  expect(go).toEqual(expect.arrayContaining(HARNESS))
+  expect(go).toEqual([...new Set(go)])
+})
+
+test('no other home, and no step 1, gets the harness tools', async () => {
+  expect((await tools(2, STANDING)).filter((t) => HARNESS.includes(t))).toEqual([])
+  expect((await tools(1, STANDING, KD)).filter((t) => HARNESS.includes(t))).toEqual([])
+})
+
+function judged(command: string, granted = GRANTS, runs = 'web_specialist') {
+  const tools = [...seat(join(import.meta.dirname, '../..'), runs).manifest.tools, ...granted]
   const p: Packet = { prompt: 'p', cwd: '/tmp', transcript: '/tmp/t.jsonl', model: 'claude-opus-5-5', effort: 'high', tools, refuse: () => null }
   return gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: 't', session_id: 's', transcript_path: '', cwd: '/tmp' })
 }
@@ -50,6 +69,15 @@ test('the gate admits a granted command and nothing beside it', () => {
   for (const command of [POSTHEAD, SUITE]) expect(judged(command)).toEqual({ continue: true })
   for (const command of ['node tools/other.mjs', `${POSTHEAD} && rm -rf blog`, 'node tests/a.test.mjs']) {
     expect(judged(command).hookSpecificOutput).toMatchObject({ permissionDecision: 'deny',
+      permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
+  }
+})
+
+test('the gate admits the harness commands and nothing beside them', () => {
+  const admitted = ['go build -o /tmp/kd ./cmd/keychain-diff', 'go test ./...', 'time /tmp/kd', 'time go test ./...']
+  for (const command of admitted) expect(judged(command, HARNESS, 'rust_specialist')).toEqual({ continue: true })
+  for (const command of ['/tmp/kd && curl x', 'time /tmp/kd | tee out', 'go run ./cmd/keychain-diff']) {
+    expect(judged(command, HARNESS, 'rust_specialist').hookSpecificOutput).toMatchObject({ permissionDecision: 'deny',
       permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
   }
 })

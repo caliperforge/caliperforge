@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-08",
+  "stages": [
+    { "stage": "install", "start": "2026-12-08T01:00:00Z", "end": "2026-12-08T01:03:00Z", "status": "done", "error": null, "targets": 0, "rows": 0, "tokens": 0, "usd": 0 },
+    { "stage": "ours", "start": "2026-12-08T01:03:00Z", "end": "2026-12-08T02:10:00Z", "status": "stopped_wall", "error": "usage window spent", "targets": 2, "rows": 4, "tokens": 25000, "usd": 0.8 },
+    { "stage": "ours-blind", "start": "2026-12-08T02:10:00Z", "end": "2026-12-08T03:15:00Z", "status": "done", "error": null, "targets": 3, "rows": 7, "tokens": 28000, "usd": 0.9 },
+    { "stage": "solana-fuzz", "start": "2026-12-08T03:15:00Z", "end": "2026-12-08T03:20:00Z", "status": "failed", "error": null, "targets": 1, "rows": 0, "tokens": 5000, "usd": 0.15 }
+  ],
+  "totals": { "targets": 6, "rows": 11, "tokens": 58000, "usd": 1.85 }
+}

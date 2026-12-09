@@ -51,7 +51,7 @@ import { byHand } from './reroute.ts'
 import { fenceFor, languageFor } from './route.ts'
 import { staffedOn } from './reviewer.ts'
 import { languages } from './split.ts'
-import { granted } from './standing.ts'
+import { granted, harness } from './standing.ts'
 import { gates, outsideLanguage } from './gates.ts'
 import { contained, subprojects } from './loose.ts'
 import type { Outcome } from './kind.ts'
@@ -59,7 +59,7 @@ import { landed } from './notes.ts'
 import { fold } from './handled.ts'
 import { COMMIT, commitMessage } from './push.ts'
 import { carried, cloned, diffOf, diffSince, doneIds, drop, get, headSha, holds, MAIN, maybe, merging, move, narrowing, planDir, put, ruled, rulings, snapshot, srcDir } from './workspace.ts'
-import { kernelPlan } from './home.ts'
+import { homeOf, kernelPlan } from './home.ts'
 import { overruled, requested } from './signals.ts'
 import { added } from './dependencies.ts'
 import { live, lived } from './live.ts'
@@ -273,7 +273,7 @@ export async function ran(db: Db, root: string, plan: PlanRow, step: Step, provi
   const staffing = staffedOn(db, root, plan, step.step)
   const atlas = checkout ? map(src) : ''
   const sent = checkout ? {
-    ...built, ...(step.runs === 'brief_writer' ? { tools: [...built.tools, READ], servers: { [SERVER]: server(db, plan.id) } } : step.step === 2 ? { tools: [...built.tools, ...granted(maybe(root, plan.id, 'issue.md') ?? '')] } : {}),
+    ...built, ...(step.runs === 'brief_writer' ? { tools: [...built.tools, READ], servers: { [SERVER]: server(db, plan.id) } } : step.step === 2 ? { tools: [...new Set([...built.tools, ...granted(maybe(root, plan.id, 'issue.md') ?? ''), ...harness(homeOf(plan))])] } : {}),
     prompt: `${atlas}\n\n${built.prompt}`,
     wall: wall(db),
     ...(tmp === null ? {} : { env: { ...FOREGROUND, TMPDIR: tmp } }),

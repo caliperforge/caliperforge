@@ -1,13 +1,24 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { setting } from '../store/drift.ts'
 import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { hhmm, LANE, zone } from '../store/lanes.ts'
 import { lanePipe } from '../store/origins.ts'
-import { addPlan, briefed, pipeNamed, plansOf } from '../store/plans.ts'
+import { addPlan, briefed, pipeNamed, planTitle, plansOf } from '../store/plans.ts'
 import { hold } from './hold.ts'
 import { put } from './workspace.ts'
 
 const STAGES = ['install', 'ours', 'ours-blind', 'solana-fuzz'] as const
+
+/** The line count of each file in a board stage's `out` but the job's own log and exit; null for any other plan. */
+export function rows(db: Db, plan: number, out: string): Record<string, number> | null {
+  const stage = /^solana board \S+ (\S+)$/.exec(planTitle(db, plan) ?? '')?.[1]
+  if (!STAGES.some((s) => s === stage)) return null
+  return Object.fromEntries(readdirSync(out, { withFileTypes: true })
+    .filter((f) => f.isFile() && f.name !== 'job.log' && f.name !== 'job.exit')
+    .map((f) => [f.name, readFileSync(join(out, f.name), 'utf8').split('\n').length - 1]))
+}
 
 const MEASURE = '**Measure:** in a clone of `caliperforge/fuzz-rig`, run as one long job in the heavy slot:'
 

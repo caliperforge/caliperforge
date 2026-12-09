@@ -7,7 +7,7 @@ import type { Provider } from '../../providers/kind.ts'
 import { allEvents, eventsOf, ofKind } from '../../store/events.ts'
 import { holdOf } from '../../store/holds.ts'
 import { set } from '../../store/lanes.ts'
-import { dropPlan, end, putPlan } from '../../store/plans.ts'
+import { briefed, dropPlan, end, putPlan } from '../../store/plans.ts'
 import { readingsSince } from '../../store/readings.ts'
 import { refusalRows } from '../../store/refusals.ts'
 import { free, holder, take } from '../heavy.ts'
@@ -225,6 +225,73 @@ test('a job past research.long_job_seconds halts its plan', async () => {
   expect(prompts).toHaveLength(1)
   const { pid } = JSON.parse(get(w.root, 1, 'job.json')) as { pid: number }
   await vi.waitFor(() => { expect(() => process.kill(-pid, 0)).toThrow() })
+})
+
+const INSTALL = 'solana board 2026-12-08 install'
+
+/** A research plan titled `title`, its `sleep 30` started into a temp folder with the wall at 0s. */
+const walling = (title: string): { w: World; out: string; cwd: string } => {
+  const w = researching()
+  set(w.db, 'research.long_job_seconds', '0', 'ceo', '2026-11-08')
+  briefed(w.db, 1, { title, what: null, why: null, ends: null })
+  const out = join(home(), 'board')
+  const cwd = mkdtempSync(join(tmpdir(), 'cf-cwd-'))
+  launched(w.db, w.root, plan(w.db, 1), '**Run:** sleep 30\n', out, cwd)
+  return { w, out, cwd }
+}
+
+const pidOf = (w: World): number => (JSON.parse(get(w.root, 1, 'job.json')) as { pid: number }).pid
+
+const gone = (pid: number): Promise<void> => vi.waitFor(() => { expect(() => process.kill(-pid, 0)).toThrow() })
+
+const actors = (w: World): string[] => eventsOf(w.db, 1, 'long_job').map((e) => e.actor)
+
+/** The install stage after one wall that followed a line added to `built.txt`, `first` the walled job's pid. */
+const resumed = (): { w: World; out: string; cwd: string; first: number } => {
+  const job = walling(INSTALL)
+  const first = pidOf(job.w)
+  writeFileSync(join(job.out, 'built.txt'), 'escrow\n')
+  longJobs(job.w.db, job.w.root, new Date())
+  return { ...job, first }
+}
+
+test('a walled board stage whose built.txt grew resumes once', async () => {
+  const { w, out, cwd, first } = resumed()
+  expect(actors(w)).toEqual(['started', 'walled', 'queued', 'started'])
+  expect(eventsOf(w.db, 1, 'resumed_after_wall')).toEqual([{ actor: 'tick', outcome: 'pass', message: 'walled at 0s after adding rows: sleep 30' }])
+  expect(JSON.parse(get(w.root, 1, 'job.json'))).toMatchObject({ command: 'sleep 30', out, cwd, rows: { 'built.txt': 1 } })
+  expect(plan(w.db, 1)).toMatchObject({ state: 'queued', step: 0 })
+  const second = pidOf(w)
+  process.kill(-second, 'SIGKILL')
+  await Promise.all([gone(first), gone(second)])
+})
+
+test('a second wall halts the resumed board stage', async () => {
+  const { w, out, first } = resumed()
+  const second = pidOf(w)
+  writeFileSync(join(out, 'built.txt'), 'escrow\nvault\n')
+  longJobs(w.db, w.root, new Date())
+  expect(actors(w)).toEqual(['started', 'walled', 'queued', 'started', 'walled'])
+  expect(plan(w.db, 1).state).toBe('halted')
+  expect(eventsOf(w.db, 1, 'halted')).toEqual([{ actor: 'tick', outcome: 'refuse', message: 'long job walled at 0s: sleep 30' }])
+  expect(eventsOf(w.db, 1, 'resumed_after_wall')).toHaveLength(1)
+  await Promise.all([gone(first), gone(second)])
+})
+
+test.each([
+  { name: 'a board stage that walls with no new rows halts', title: INSTALL, built: '', bare: false },
+  { name: 'a walled plan outside the board halts though rows grew', title: 'the cap', built: 'escrow\n', bare: false },
+  { name: 'a walled board stage whose job.json has no rows halts', title: INSTALL, built: 'escrow\n', bare: true },
+])('$name', async ({ title, built, bare }) => {
+  const { w, out } = walling(title)
+  const pid = pidOf(w)
+  if (bare) put(w.root, 1, 'job.json', JSON.stringify({ ...JSON.parse(get(w.root, 1, 'job.json')) as object, rows: undefined }))
+  writeFileSync(join(out, 'built.txt'), built)
+  longJobs(w.db, w.root, new Date())
+  expect(actors(w)).toEqual(['started', 'walled'])
+  expect(plan(w.db, 1).state).toBe('halted')
+  expect(eventsOf(w.db, 1, 'resumed_after_wall')).toEqual([])
+  await gone(pid)
 })
 
 /** A job that prints `set` when it sees an OAuth token, run with the token only in a 600 `CF_ENV_FILE` and `ANTHROPIC_BASE_URL` at `base`. */

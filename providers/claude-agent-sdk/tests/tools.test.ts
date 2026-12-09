@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { McpSdkServerConfigWithInstance, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
@@ -124,6 +124,29 @@ test('a submodule seat with no git pattern refuses other git', () => {
   for (const command of ['git log --numstat main', 'git status', 'git diff']) {
     expect(ran(p, command)).toMatchObject({ permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
   }
+})
+
+test('the researcher reads its own long-job output and no other', () => {
+  const home = mkdtempSync(join(tmpdir(), 'cf-home-'))
+  vi.stubEnv('HOME', home)
+  for (const out of ['out-7', 'out-8']) {
+    mkdirSync(join(home, 'cf_work', out), { recursive: true })
+    writeFileSync(join(home, 'cf_work', out, 'job.log'), 'timing 1s\n')
+  }
+  const looks = (out: string) => [`cat ~/cf_work/${out}/job.log`, `head -n 5 ~/cf_work/${out}/job.log`, `grep timing ~/cf_work/${out}/job.log`,
+    `wc -l ~/cf_work/${out}/job.log`, `ls ~/cf_work/${out}`]
+  const reads = [join(home, 'cf_work', 'out-7')]
+  const researcher = { ...packet(['Read', 'Grep', 'Glob', 'Bash(cf research check:*)']), seat: 'researcher', reads }
+  const refused = (command: string) => ({ permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
+  for (const command of looks('out-7')) expect(ran(researcher, command)).toEqual({ hookEventName: 'PreToolUse', permissionDecision: 'allow' })
+  for (const command of [...looks('out-8'), 'cat ~/cf_work/out-7/job.log | tee x', 'cat ~/cf_work/out-7/job.log > x',
+    'grep timing ~/cf_work/out-7/job.log > ~/cf_work/out-7/y', 'cat ~/cf_work/out-7/*.log', 'tail -f ~/cf_work/out-7/job.log',
+    'grep {x,/etc/passwd} ~/cf_work/out-7/job.log', 'grep /etc/p* ~/cf_work/out-7/job.log']) {
+    expect(ran(researcher, command)).toMatchObject(refused(command))
+  }
+  const builder = { ...packet(['Read', 'Bash(npm run:*)']), seat: 'typescript_specialist', reads }
+  expect(ran(builder, 'cat ~/cf_work/out-7/job.log')).toMatchObject(refused('cat ~/cf_work/out-7/job.log'))
+  vi.unstubAllEnvs()
 })
 
 test('D6 fired sums every model in modelUsage', () => {

@@ -362,6 +362,13 @@
   where: "kind = 'resumed_after_wall'"
   gap: 7d
   expected: 0
+- name: research_reads_own_output
+  evidence: seat.tools refusals of a cat on a ~/cf_work/out- folder; expected 0 now the researcher reads its own long-job output
+  table: events
+  column: at
+  where: "outcome = 'refuse' AND message LIKE '%ruling:seat.tools refuses the command _cat ~/cf_work/out-%'"
+  gap: 7d
+  expected: 0
 - name: web_specialist
   table: runs
   column: at

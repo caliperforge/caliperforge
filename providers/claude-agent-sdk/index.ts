@@ -12,6 +12,7 @@ import { looked, within } from './looked.ts'
 import { cut, sealed } from './offline.ts'
 import { judged, real } from './read.ts'
 import { rigged } from './rigged.ts'
+import { scratched } from './scratch.ts'
 import { unlisted } from './submodule.ts'
 
 const READS = new Set(['Read', 'Glob', 'Grep'])
@@ -237,6 +238,10 @@ function ran(listed: Packet, args: unknown): SyncHookJSONOutput {
   if (packet.tools.includes('Bash(gh workflow run:*)') && (DISPATCH.test(rest) || BOARD.test(rest))) return { continue: true }
   if (ghWrite(rest)) return deny(`ruling:seat.tools refuses ${JSON.stringify(command)}: gh runs only as a gh api GET read`)
   const refused = deny(`ruling:seat.tools refuses the command ${JSON.stringify(command)}`)
+  if (packet.tools.includes('Bash($TMPDIR:*)')) {
+    const run = scratched(packet.cwd, packet.env?.TMPDIR, rest)
+    if (run !== undefined) return run ? allow() : refused
+  }
   if (packet.tools.includes('Bash(git submodule add:*)') && /^git(?:\s|$)/.test(rest)) {
     const reason = unlisted(packet, rest)
     if (reason !== undefined) return reason === null ? allow() : deny(reason)

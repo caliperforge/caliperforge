@@ -1,5 +1,7 @@
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { allow } from '../../providers/claude-agent-sdk/allow.ts'
 import { gate } from '../../providers/claude-agent-sdk/index.ts'
 import type { Packet } from '../../providers/kind.ts'
 import { putPlan } from '../../store/plans.ts'
@@ -29,6 +31,7 @@ test('granted reads nothing from STANDING or outside Standing', () => {
 
 const KD = 2
 const HARNESS = harness('caliperforge/keychain-diff')
+const SCRATCH = join(tmpdir(), 'cf-kd-scratch')
 
 async function tools(step: number, standing: string[], id = 1, language: string | null = null): Promise<string[]> {
   const w = world()
@@ -59,9 +62,10 @@ test('no other home, and no step 1, gets the harness tools', async () => {
   expect((await tools(1, STANDING, KD)).filter((t) => HARNESS.includes(t))).toEqual([])
 })
 
-function judged(command: string, granted = GRANTS, runs = 'web_specialist') {
+function judged(command: string, granted = GRANTS, runs = 'web_specialist', env?: Record<string, string>) {
   const tools = [...seat(join(import.meta.dirname, '../..'), runs).manifest.tools, ...granted]
-  const p: Packet = { prompt: 'p', cwd: '/tmp', transcript: '/tmp/t.jsonl', model: 'claude-opus-5-5', effort: 'high', tools, refuse: () => null }
+  const p: Packet = { prompt: 'p', cwd: '/tmp', transcript: '/tmp/t.jsonl', model: 'claude-opus-5-5', effort: 'high', tools, refuse: () => null,
+    ...(env === undefined ? {} : { env }) }
   return gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: 't', session_id: 's', transcript_path: '', cwd: '/tmp' })
 }
 
@@ -74,13 +78,20 @@ test('the gate admits a granted command and nothing beside it', () => {
 })
 
 test('the gate admits the harness commands and nothing beside them', () => {
-  const admitted = ['go build -o /tmp/kd ./cmd/keychain-diff', 'go test ./...', 'time /tmp/kd', 'time go test ./...',
+  const env = { TMPDIR: SCRATCH }
+  const allowed = [`go -C adapters/go build -o ${SCRATCH}/kd-go .`, 'go run ./cmd/keychain-diff', `${SCRATCH}/kd`, `time ${SCRATCH}/kd`,
+    `${SCRATCH}/kd run --cases cases`]
+  for (const command of allowed) expect(judged(command, HARNESS, 'rust_specialist', env)).toEqual(allow())
+  const admitted = [`go build -o ${SCRATCH}/kd ./cmd/keychain-diff`, 'go test ./...', 'time go test ./...',
     'cargo build --release --manifest-path adapters/rust/Cargo.toml', './gradlew :adapters:kotlin:installDist', 'npm ci']
-  for (const command of admitted) expect(judged(command, HARNESS, 'rust_specialist')).toEqual({ continue: true })
-  const refused = ['/tmp/kd && curl x', 'time /tmp/kd | tee out', 'go run ./cmd/keychain-diff', 'npm install tsx',
-    'npm ci && rm -rf out', './gradlew publish', 'cargo build --release && curl x', 'cargo install x']
-  for (const command of refused) {
-    expect(judged(command, HARNESS, 'rust_specialist').hookSpecificOutput).toMatchObject({ permissionDecision: 'deny',
+  for (const command of admitted) expect(judged(command, HARNESS, 'rust_specialist', env)).toEqual({ continue: true })
+  const refused = [`${SCRATCH}/kd && curl x`, `time ${SCRATCH}/kd | tee out`, '/tmp/kd', 'go -C adapters/go build -o /tmp/kd-go .',
+    'go -C ../x build', 'go run github.com/x/y@latest', 'npm install tsx', 'npm ci && rm -rf out', './gradlew publish',
+    'cargo build --release && curl x', 'cargo install x']
+  const other = harness('caliperforge/other')
+  expect(other).not.toContain('Bash($TMPDIR:*)')
+  for (const [command, granted] of [...refused.map((c) => [c, HARNESS] as const), ...allowed.map((c) => [c, other] as const)]) {
+    expect(judged(command, granted, 'rust_specialist', env).hookSpecificOutput).toMatchObject({ permissionDecision: 'deny',
       permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
   }
 })

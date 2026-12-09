@@ -2,7 +2,7 @@ import { section } from './brief.ts'
 import { FORK } from './workspace.ts'
 
 const HARNESS: Record<string, string[]> = {
-  [`${FORK}/keychain-diff`]: ['Bash(go build:*)', 'Bash(go test:*)', 'Bash(time:*)', 'Bash(/tmp/kd:*)', 'Bash(cargo build --release:*)',
+  [`${FORK}/keychain-diff`]: ['Bash(go build:*)', 'Bash(go test:*)', 'Bash(time:*)', 'Bash($TMPDIR:*)', 'Bash(cargo build --release:*)',
     'Bash(./gradlew :adapters:kotlin:installDist)', 'Bash(npm ci)'],
 }
 

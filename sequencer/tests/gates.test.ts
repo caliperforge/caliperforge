@@ -338,6 +338,27 @@ test('a red clippy on a harness crate refuses as lint', () => {
   expect(gated(src, gates(src, RS, [], RS.files), run)).toMatchObject({ script: 'lint', command: 'cargo clippy --all-targets -- -D warnings (in harness/keychain/)', code: '101' })
 })
 
+const CRATE = { 'prototypes/x/Cargo.toml': '[package]\nname = "x"\n', 'prototypes/x/src/lib.rs': '' }
+
+const OURS: Outside = { language: 'rust', files: ['prototypes/x/src/lib.rs'], ours: true }
+
+test('our own crate gets format, clippy, test in its folder', () => {
+  const at = (script: string, args: string[]): ReturnType<typeof gates>[number] => ({ script, bin: 'cargo', args, dir: 'prototypes/x' })
+  expect(gates(nested(CRATE), OURS)).toEqual([at('format', ['fmt', '--all', '--', '--check']), at('lint', ['clippy', '--all-targets', '--', '-D', 'warnings']),
+    at('test', ['test', '-p', 'x', '--', '--test-threads=4'])])
+})
+
+test('a red clippy on our own crate refuses before test', () => {
+  const src = nested(CRATE)
+  const ran: string[] = []
+  const run: Run = (...[args, , bin]) => {
+    ran.push(args[0] ?? '')
+    return bin === 'cargo' && args[0] === 'clippy' ? { ok: false, code: '101', output: 'error: unused' } : { ok: true, output: '' }
+  }
+  expect(gated(src, gates(src, OURS), run)).toMatchObject({ script: 'lint', command: 'cargo clippy --all-targets -- -D warnings (in prototypes/x/)', code: '101' })
+  expect(ran).not.toContain('test')
+})
+
 const KEYCHAIN = {
   'settings.gradle.kts': '', gradlew: '', 'go.mod': 'module x\n',
   'adapters/kotlin/build.gradle.kts': '', 'adapters/kotlin/adapter_test.go': '', 'adapters/kotlin/src/main/kotlin/Adapter.kt': '',

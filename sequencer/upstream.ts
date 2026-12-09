@@ -78,8 +78,8 @@ function fetched(db: Db, plan: number, args: Pin, read: Read, actor: string, lis
   const range = args.lines === undefined ? undefined : spanOf(args.lines)
   const encoded = args.path.split('/').map(encodeURIComponent).join('/')
   const answer = read(['api', `repos/${slug}/contents/${encoded}?ref=${args.sha}`])
-  const got = listing || range !== undefined || Array.isArray(answer) || File.parse(answer).size <= CAP
-    ? body(answer, listing, range) : blob(read, slug, answer)
+  const got = listing || Array.isArray(answer) || File.parse(answer).size <= CAP ? body(answer, listing, range)
+    : range === undefined ? blob(read, slug, answer) : ranged(blob(read, slug, answer).toString('utf8'), ...range)
   const sha256 = createHash('sha256').update(got).digest('hex')
   const part = range === undefined ? '' : ` lines ${String(range[0])}-${String(range[1])}`
   logged(db, { plan, kind: 'github_read', actor, outcome: 'pass', run: null,

@@ -416,11 +416,11 @@ test('a rail refusal names spans, steps back, then blocks on ceo', async () => {
 /** An outside plan whose rails refused the same unpointed hand-back twice, held for the ceo. */
 const STOPPED = once(async () => laps(await REFUSED_ONCE(), 2, stub(UNPOINTED)))
 
-const retriedOnce = async (rule: (w: World) => void): Promise<[World, Fired | undefined]> => {
+const retriedOnce = async (rule: (w: World) => void, actor = 'ceo'): Promise<[World, Fired | undefined]> => {
   const w = await STOPPED()
   expect(plan(w.db, 1)).toMatchObject({ step: 3, state: 'blocked_on_ceo' })
   rule(w)
-  retried(w.db, 1, 'ceo')
+  retried(w.db, 1, actor)
   await tick(w.db, w.root, stub(UNPOINTED))
   return [w, (await tick(w.db, w.root, stub(UNPOINTED)))[0]]
 }
@@ -438,8 +438,8 @@ const capped = (w: World, fired: Fired | undefined): void => {
 }
 
 test('a ruling clears the repeat; the streak cap stops it', async () => {
-  capped(...await retriedOnce((w) => { put(w.root, 1, 'ask.md', `${get(w.root, 1, 'ask.md')}\n## Ruling\n\nuse bye()\n`) }))
-  capped(...await retriedOnce((w) => { put(w.root, 1, 'rulings.md', 'use bye()\n'); built(w.root, 1, 'export const more = 1') }))
+  capped(...await retriedOnce((w) => { put(w.root, 1, 'ask.md', `${get(w.root, 1, 'ask.md')}\n## Ruling\n\nuse bye()\n`) }, 'director'))
+  capped(...await retriedOnce((w) => { put(w.root, 1, 'rulings.md', 'use bye()\n'); built(w.root, 1, 'export const more = 1') }, 'director'))
 })
 
 test('the bench gets a maintainer view; bad shape refuses first', async () => {

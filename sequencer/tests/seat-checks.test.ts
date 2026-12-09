@@ -240,6 +240,21 @@ test('a green keychain-diff plan lists only its kotlin rows', () => {
   })
 })
 
+const POLYGLOT = ['adapters/typescript/adapter.ts', KT, 'adapters/kotlin/adapter_test.go', 'adapters/typescript/adapter_test.go']
+
+test('a keychain-diff TypeScript plan lists kotlin and go rows', () => {
+  const diff = POLYGLOT.map((p) => `--- a/${p}\n+++ b/${p}\n@@ -1,1 +1,1 @@\n+x\n`).join('')
+  const { db, plan } = target(POLYGLOT, 'pass', diff)
+  const src = mkdtempSync(join(tmpdir(), 'cf-note-'))
+  for (const dir of ['adapters/kotlin/src/main/kotlin', 'adapters/typescript']) mkdirSync(join(src, dir), { recursive: true })
+  for (const path of ['settings.gradle.kts', 'gradlew', 'go.mod', 'adapters/kotlin/build.gradle.kts', ...POLYGLOT]) writeFileSync(join(src, path), path.endsWith('_test.go') ? '//go:build adapters\n' : '')
+  writeFileSync(join(src, 'package.json'), '{}')
+  const keychain = { ...plan, target_id: null, origin: 'https://github.com/caliperforge/keychain-diff/issues/1' }
+  const go = ['gofmt -s -l .', 'go vet ./...', 'go test ./...'].map((c) => `- go | . | ${c} | pass`)
+  const kotlin = ['./gradlew :adapters:kotlin:installDist check', 'go test -tags adapters ./adapters/kotlin/'].map((c) => `- kotlin | . | ${c} | pass`)
+  expect(checked(db, REPO, keychain, src, diff)).toEqual({ checks: [...go, ...kotlin, '- go | . | go test -tags adapters ./... | pass'].join('\n') })
+})
+
 const SIGNER = ['Cargo.toml', 'src/lib.rs', 'src/main.rs', 'tests/sign.rs'].map((p) => `prototypes/mldsa-signer-rs/${p}`)
 
 test('a green keychain-diff crate lists its three rust rows', () => {

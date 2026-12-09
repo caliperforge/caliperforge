@@ -174,6 +174,37 @@ it('a lane:keychaindiff issue elsewhere names keychain-diff', () => {
   expect(filed.why).toContain(`the keychaindiff lane builds in ${FORK}/keychain-diff`)
 })
 
+it('the paydesk lane builds paydesk on its own pipe', () => {
+  expect(LANE.paydesk).toEqual({ template: 'pr_path', seat: 'typescript_specialist', home: `${FORK}/paydesk`, pipe: 'paydesk' })
+  expect(laneOf([{ name: 'lane:paydesk' }])).toBe('paydesk')
+})
+
+it('a lane:paydesk P1 issue queues on paydesk at P1', () => {
+  const db = fresh(schema)
+  const read: Read = () => ({ ...asked('paydesk', 'paydesk'), labels: [{ name: 'lane:paydesk' }, { name: 'P1' }] })
+  const filed = add(db, mkdtempSync(join(tmpdir(), 'cf-paydesk-')), `${FORK}/paydesk#1`, 'ceo', undefined, read)
+  expect(filed).toMatchObject({ state: 'queued', lane: 'paydesk', seat: 'typescript_specialist' })
+  expect(planById(db, Number(filed.plan))).toMatchObject({ pipe_id: pipeNamed(db, 'paydesk')?.id, priority: 1 })
+})
+
+it('the paydesk pipe ships on, all day, two wide', () => {
+  expect(pipeNamed(fresh(schema), 'paydesk')).toMatchObject({ enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 })
+})
+
+it('plans take paydesk and no unlisted lane', () => {
+  const db = fresh(schema)
+  expect(rejects(db, row('paydesk', 'paydesk'))).toBe(false)
+  expect(planById(db, 1).lane).toBe('paydesk')
+  expect(rejects(fresh(schema), row('solana', 'paydesk'))).toBe(true)
+})
+
+it('a lane:paydesk issue elsewhere names paydesk', () => {
+  const filed = add(fresh(schema), mkdtempSync(join(tmpdir(), 'cf-paydesk-')), `${FORK}/fuzz-bench#1`, 'ceo', undefined,
+    canned('paydesk', 'fuzz-bench'))
+  expect(filed).toMatchObject({ state: 'refused', origin: { origin_ref: 'plan.lane_home' } })
+  expect(filed.why).toContain(`the paydesk lane builds in ${FORK}/paydesk`)
+})
+
 it('1486 D1 rubin 6 homes, machine 2, fuzzrig 3, others 1', () => {
   expect(homes('rubin')).toEqual(RUBIN.map((r) => `${FORK}/${r}`))
   expect(homes('machine')).toEqual([LANE.machine.home, `${FORK}/ledger-rig`])

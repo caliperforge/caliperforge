@@ -8,6 +8,7 @@ import { allow } from './allow.ts'
 import { asked, WRITES, wroteOutside } from './asked.ts'
 import { catted } from './cat.ts'
 import { ghWrite } from './gh.ts'
+import { looked, within } from './looked.ts'
 import { cut, sealed } from './offline.ts'
 import { judged, real } from './read.ts'
 import { rigged } from './rigged.ts'
@@ -219,11 +220,6 @@ function wholeRead(packet: Packet, tool: string, args: unknown): string | null {
   return `ruling:run.whole_read refuses a whole read of ${given.file_path}: read the line ranges the handoff's ## Reads names, with offset and limit`
 }
 
-function within(dir: string, target: string): boolean {
-  const rel = relative(dir, target)
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
-}
-
 /** Where the harness spills a tool result too long to hand back inline; the seat reads its own output there. */
 const SPILLED = /\/\.claude\/projects\/[^/]+\/[^/]+\/tool-results\//
 
@@ -251,6 +247,7 @@ function ran(listed: Packet, args: unknown): SyncHookJSONOutput {
     return dir !== undefined && packet.refuse(`.cf/measure/${dir}`) === null ? { continue: true } : refused
   }
   if (packet.tools.includes('Bash(git worktree add:*)') && /^git(?:\s|$)/.test(rest)) return rigged(packet, rest) ? allow() : refused
+  if (packet.seat === 'researcher' && looked(packet.cwd, packet.reads ?? [], rest)) return allow()
   if (!admitted(packet.tools, rest) || OUTPUT.test(rest.replace(/['"\\]/g, '')) || (/^aws(?:\s|$)/.test(rest) && !UNSIGNED.test(rest))) return refused
   const paths = catted(rest)
   const away = paths?.map((path) => readOutside(packet.cwd, 'Read', { file_path: path }, packet.reads)).find((reason) => reason !== null)

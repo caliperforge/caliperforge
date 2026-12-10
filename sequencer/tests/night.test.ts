@@ -29,6 +29,7 @@ function closed(steps: number[], template: PlanRow['template'] = 'bench'): Db {
   dial(db, 3, AT)
   const bench = Number(pipeNamed(db, 'bench')?.id)
   hours(db, bench, '07:00', '20:00')
+  enable(db, Number(pipeNamed(db, 'refuzz')?.id), true)
   steps.forEach((step, i) => {
     putPlan(db, { id: i + 1, pipe_id: bench, target_id: null, template, state: 'queued', queued_at: AT, step, retries: 0,
       ...(template === 'pr_path' ? { lane: 'machine' as const, seat: 'typescript_specialist', origin: `https://github.com/caliperforge/caliperforge/issues/${String(i + 1)}` } : {}) })

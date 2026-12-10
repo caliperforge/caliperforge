@@ -207,7 +207,6 @@ export function world(pulse: 'warm' | 'cold' = 'warm', day = new Date().toISOStr
     state: pulse === 'warm' ? 'ready' : 'parked', evidence_measured_at: day, evidence: 'https://github.com/acme/widget/issues/12' })
   onePipe(db)
   reads(db, 0)
-  set(db, 'board.weekly', '0', 'pr', '2026-09-19')
   set(db, 'measure.compact', '0', 'pr', '2026-09-19')
   set(db, 'backup.prune', '0', 'pr', '2026-09-19')
   putPlan(db, { id: 1, pipe_id: 1, target_id: 1, template: 'pr_path', state: 'queued', queued_at: `${day}T00:00:00.000Z`, step: 0, retries: 0 })

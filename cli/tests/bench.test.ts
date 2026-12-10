@@ -10,7 +10,7 @@ import { record } from '../../store/bench.ts'
 import { addRun } from '../../store/brief.ts'
 import { eventsAfter, logged, ofKind } from '../../store/events.ts'
 import { type Db, upsertRule } from '../../store/index.ts'
-import { dial, lanes, set } from '../../store/lanes.ts'
+import { dial, enable, lanes, set } from '../../store/lanes.ts'
 import { allPlans, holderOf, openPipes, pipeNamed, planById, planTitle, putPlan, type PlanRow } from '../../store/plans.ts'
 import { fingerprint, refused as refuse } from '../../store/refusals.ts'
 import { runTokens, spend } from '../../store/runs.ts'
@@ -330,6 +330,7 @@ test('refuzz D2 --hours 0 and --seeds 1.5 are refused', () => {
 test('refuzz D3 the plan waits for 22:00 Guatemala time', () => {
   const { dir, d } = refuzzable()
   dial(d, 3, AT)
+  enable(d, Number(pipeNamed(d, 'refuzz')?.id), true)
   const id = refuzz(d, dir, 1, 4, 2, 'ceo', 'weak or short?', AT)
   const would = { pipe: 'refuzz', plan: id, step: 2, template: 'bench' }
   expect(dry(d, new Date('2026-09-18T16:00:00.000Z')).would).not.toContainEqual(would)

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
-import { setting } from '../../store/drift.ts'
+import { addSetting, setting } from '../../store/drift.ts'
 import { kindsOf } from '../../store/events.ts'
 import { LANE, set } from '../../store/lanes.ts'
 import { lanePipe } from '../../store/origins.ts'
@@ -19,7 +19,7 @@ function clocked(on = '1'): World {
   const w = world()
   dropPlan(w.db, 1)
   set(w.db, 'tick.zone_offset_minutes', '-360', 'ceo', '2026-10-01')
-  set(w.db, 'board.weekly', on, 'ceo', '2026-11-30')
+  addSetting(w.db, { key: 'board.weekly', value: on, who: 'ceo', origin_kind: 'ruling', origin_ref: 'ceo-2026-11-30', set_at: '2026-11-30' })
   return w
 }
 
@@ -157,6 +157,6 @@ test('a tick files the board plans in a chain', async () => {
   expect(planRows(w.db).map((r) => r.waits_on)).toEqual([null, ...ids.slice(0, 3)])
 })
 
-test('a fresh store has the board switched on', () => {
-  expect(setting(fresh(join(import.meta.dirname, '../../schema')), 'board.weekly')).toBe('1')
+test('a fresh store has no board setting', () => {
+  expect(setting(fresh(join(import.meta.dirname, '../../schema')), 'board.weekly')).toBeUndefined()
 })

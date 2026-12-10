@@ -205,16 +205,6 @@
   evidence: director events (kind = 'director', message LIKE 'rule:%') in the last 7d against GitHub comments starting "Ruled by director" made after this lands
   gap: 7d
   expected: 0
-- name: solana_board
-  switch: { key: board.weekly, value: '1' }
-  table: plans
-  column: queued_at
-  where: "template = 'research' AND title GLOB 'solana board * install'"
-  gap: 2d
-- name: solana_board_dropped_retry
-  evidence: board nights where a ~/cf_work/board/solana/dropped.tsv row's third field is a fuzz-rig commit older than the clone's HEAD, or is missing, after that night's install plan is done
-  gap: 7d
-  expected: 0
 - name: text_review
   table: runs
   column: at

@@ -51,7 +51,7 @@ import { byHand } from './reroute.ts'
 import { fenceFor, languageFor } from './route.ts'
 import { staffedOn } from './reviewer.ts'
 import { languages } from './split.ts'
-import { granted, harness } from './standing.ts'
+import { granted, harness, told } from './standing.ts'
 import { gates, outsideLanguage } from './gates.ts'
 import { contained, subprojects } from './loose.ts'
 import type { Outcome } from './kind.ts'
@@ -265,7 +265,7 @@ export async function ran(db: Db, root: string, plan: PlanRow, step: Step, provi
   const tmp = checkout && languageOfSeat(step.runs) !== null ? real(join(planDir(root, plan.id), 'scratch')) : null
   if (tmp !== null) mkdirSync(tmp, { recursive: true })
   const fence = [...fenceFor(db, plan.id, manifest.write_paths), ...(tmp === null ? [] : [tmp])]
-  const rules = prompt + noteSection(db, root, plan, step) + (tmp === null ? ''
+  const rules = prompt + noteSection(db, root, plan, step) + (step.step === 2 ? told(homeOf(plan)) : '') + (tmp === null ? ''
     : `\n\nWrite throwaway scripts and timers under $TMPDIR, never in the checkout or /tmp. $TMPDIR is ${tmp}: name it by that path, since a command holding $ is refused.`)
   const built = packet(manifest, rules, spec, issue, src,
     transcriptOf(root, plan.id, step.step), ours,

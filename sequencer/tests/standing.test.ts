@@ -33,14 +33,18 @@ const KD = 2
 const HARNESS = harness('caliperforge/keychain-diff')
 const SCRATCH = join(tmpdir(), 'cf-kd-scratch')
 
-async function tools(step: number, standing: string[], id = 1, language: string | null = null): Promise<string[]> {
+async function sent(step: number, standing: string[], id = 1, language: string | null = null): Promise<Packet | undefined> {
   const w = world()
   putPlan(w.db, { id: KD, pipe_id: 1, target_id: null, template: 'pr_path', state: 'running', queued_at: '2026-09-21', step: 0, retries: 0,
     lane: 'keychaindiff', seat: 'rust_specialist', origin: 'https://github.com/caliperforge/keychain-diff/issues/1' })
   put(w.root, id, 'issue.md', issue(standing))
   const seen: Packet[] = []
   await ran(w.db, w.root, plan(w.db, id), at(step, language), stub(CARRIED, 0, PASS, (p) => seen.push(p)), 'the ask', false)
-  return seen[0]?.tools ?? []
+  return seen[0]
+}
+
+async function tools(step: number, standing: string[], id = 1, language: string | null = null): Promise<string[]> {
+  return (await sent(step, standing, id, language))?.tools ?? []
 }
 
 test('the builder packet carries the grants; step 1 does not', async () => {
@@ -60,6 +64,13 @@ test('a keychain-diff builder gets the harness tools once', async () => {
 test('no other home, and no step 1, gets the harness tools', async () => {
   expect((await tools(2, STANDING)).filter((t) => HARNESS.includes(t))).toEqual([])
   expect((await tools(1, STANDING, KD)).filter((t) => HARNESS.includes(t))).toEqual([])
+})
+
+test('a keychain-diff step-2 prompt names the harness commands', async () => {
+  const cargo = 'cargo test --manifest-path prototypes/mldsa-signer-rs/Cargo.toml'
+  expect((await sent(2, STANDING, KD, 'kotlin'))?.prompt).toContain(cargo)
+  expect((await sent(1, STANDING, KD))?.prompt).not.toContain(cargo)
+  expect((await sent(2, STANDING))?.prompt).not.toContain(cargo)
 })
 
 function judged(command: string, granted = GRANTS, runs = 'web_specialist', env?: Record<string, string>) {
@@ -85,6 +96,15 @@ test('the gate admits the harness commands and nothing beside them', () => {
   const admitted = [`go build -o ${SCRATCH}/kd ./cmd/keychain-diff`, 'go test ./...', 'time go test ./...',
     'cargo build --release --manifest-path adapters/rust/Cargo.toml', './gradlew :adapters:kotlin:installDist', 'npm ci']
   for (const command of admitted) expect(judged(command, HARNESS, 'rust_specialist', env)).toEqual({ continue: true })
+  const crate = '--manifest-path prototypes/mldsa-signer-rs/Cargo.toml'
+  for (const command of [`cargo test ${crate}`, `cargo build ${crate}`, `cargo run ${crate} --bin mldsa-sign -- --help`]) {
+    expect(judged(command, HARNESS, 'kotlin_specialist', env)).toEqual({ continue: true })
+  }
+  for (const command of ['cargo test --manifest-path adapters/rust/Cargo.toml', 'cargo test', 'cd prototypes/mldsa-signer-rs && cargo test',
+    `cargo run ${crate} && curl x`, 'cargo install x']) {
+    expect(judged(command, HARNESS, 'kotlin_specialist', env).hookSpecificOutput).toMatchObject({ permissionDecision: 'deny' })
+  }
+  expect(harness('caliperforge/other').filter((tool) => tool.includes('cargo'))).toEqual([])
   const refused = [`${SCRATCH}/kd && curl x`, `time ${SCRATCH}/kd | tee out`, '/tmp/kd', 'go -C adapters/go build -o /tmp/kd-go .',
     'go -C ../x build', 'go run github.com/x/y@latest', 'npm install tsx', 'npm ci && rm -rf out', './gradlew publish',
     'cargo build --release && curl x', 'cargo install x']

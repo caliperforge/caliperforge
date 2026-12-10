@@ -4,7 +4,7 @@ import { loose } from './loose.ts'
 import { lockfile, nodeGates } from './node.ts'
 import { home, recipes, tested } from './recipes.ts'
 import { checkouts, steps, workflows } from './workflows.ts'
-import { wrapped } from './wrapped.ts'
+import { polyglot, wrapped } from './wrapped.ts'
 
 export { checkouts }
 
@@ -118,9 +118,9 @@ const PREFIX: Record<OutsideLanguage, string> = { rust: 'rs-', python: 'py-', ru
 
 const JUSTFILE = 'Justfile'
 
-/** What step 3 runs on an outside plan: install, then the gates upstream runs, in the language's own folder, then cargo's on a crate the diff touches, then SUSHI and its workflows' regenerate-and-diff steps at the root. */
+/** What step 3 runs on an outside plan: install, then the gates upstream runs, in the language's own folder, then cargo's on a crate the diff touches, then on our own repos the Go and Kotlin gates of touched files in those other languages, then SUSHI and its workflows' regenerate-and-diff steps at the root. */
 export function gates(src: string, outside: Outside, excused: string[] = [], touched: string[] = []): Gate[] {
-  return [...own(src, outside, excused), ...harnessed(src, outside, touched), ...sushi(src, outside.base), ...regenerated(src)]
+  return [...own(src, outside, excused), ...harnessed(src, outside, touched), ...polyglot(src, outside, touched), ...sushi(src, outside.base), ...regenerated(src)]
 }
 
 const SUSHI = 'fsh-sushi@3.12.0'

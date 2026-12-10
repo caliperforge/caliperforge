@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { walk } from '../checks/tree.ts'
-import type { Gate } from './gates.ts'
+import { type Gate, type Outside, RECIPES } from './gates.ts'
 import { home } from './recipes.ts'
 
 const rooted = (here: string): boolean => existsSync(join(here, 'settings.gradle.kts')) && existsSync(join(here, 'gradlew'))
@@ -10,6 +10,10 @@ const tested = (here: string): boolean => readdirSync(here).some((n) => n.endsWi
 
 const tags = (here: string): string[] => [...new Set(readdirSync(here).filter((n) => n.endsWith('.go'))
   .flatMap((n) => [...readFileSync(join(here, n), 'utf8').matchAll(/^\/\/go:build[ \t]+(\w+)[ \t]*$/gm)].map((m) => String(m[1]))))].sort()
+
+const ADAPTERS = /^\/\/go:build[^\n]*(?<![!\w])adapters(?!\w)/m
+
+const behind = (path: string): boolean => path.endsWith('_test.go') && existsSync(path) && ADAPTERS.test(readFileSync(path, 'utf8'))
 
 /** The Gradle root above `dir` and the wrapper task that installs it, or null when no root holds it. */
 function install(src: string, dir: string): { root: string; task: string } | null {
@@ -31,10 +35,10 @@ export function wrapped(src: string, dir: string): Gate[] | null {
   ]
 }
 
-/** On our own repos, ahead of each `go test ./...`, the wrapper installs every Gradle project under it whose folder holds Go tests. */
+/** On our own repos, ahead of each `go test` of `./...`, the wrapper installs every Gradle project under it whose folder holds Go tests. */
 export function installed(src: string, list: Gate[]): Gate[] {
   return list.flatMap((gate) => {
-    if (gate.bin !== 'go' || gate.args.join(' ') !== 'test ./...') return [gate]
+    if (gate.bin !== 'go' || gate.args[0] !== 'test' || gate.args.at(-1) !== './...') return [gate]
     const projects = walk(join(src, gate.dir), (name) => name === 'build.gradle.kts').map((f) => dirname(f)).filter(tested)
     const builds = projects.flatMap((here): Gate[] => {
       const at = install(src, relative(src, here))
@@ -48,4 +52,23 @@ export function installed(src: string, list: Gate[]): Gate[] {
 export function gradles(src: string, touched: string[]): Gate[] {
   const dirs = new Set(touched.filter((f) => /\.kts?$/.test(f) && existsSync(join(src, f))).map((f) => home(src, f, (name) => name === 'build.gradle.kts')))
   return [...dirs].flatMap((dir) => (wrapped(src, dir) ?? []).map((g): Gate => ({ ...g, language: 'kotlin' })))
+}
+
+/** Our own repo's Go gates in each folder, the root included, whose `go.mod` is nearest a touched `.go`, then the `gradles` of each touched `.kt` or `.kts`. */
+export function modules(src: string, touched: string[]): Gate[] {
+  const dirs = new Set(touched.filter((f) => f.endsWith('.go') && existsSync(join(src, f)))
+    .map((f) => home(src, f, (name) => name === 'go.mod')).filter((dir) => existsSync(join(src, dir, 'go.mod'))))
+  return [...[...dirs].flatMap((dir) => RECIPES.go.raw.map((r): Gate => ({ ...r, dir, language: 'go' }))), ...gradles(src, touched)]
+}
+
+/** On our own repos, `go test -tags adapters ./...` at the `go.mod` folder of each touched `_test.go` behind that build tag. */
+function tagged(src: string, touched: string[]): Gate[] {
+  const dirs = new Set(touched.filter((f) => behind(join(src, f))).map((f) => home(src, f, (name) => name === 'go.mod')))
+  return [...dirs].map((dir) => ({ script: 'test', bin: 'go', args: ['test', '-tags', 'adapters', './...'], dir, language: 'go' }))
+}
+
+/** On our own repos, the `modules` gates in any language but the plan's, whose own gates already ran, then the `tagged` Go tests. */
+export function polyglot(src: string, outside: Outside, touched: string[]): Gate[] {
+  if (outside.ours !== true) return []
+  return [...modules(src, touched).filter((g) => g.language !== outside.language), ...tagged(src, touched)]
 }

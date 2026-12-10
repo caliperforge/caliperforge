@@ -71,7 +71,7 @@ it('setUntested sets the one plan row', () => {
   expect(scores(d).map((s) => s.untested)).toEqual([4, null])
 })
 
-it('D1 D4 migrates once to 157 with one bench_scorecard table', () => {
+it('D1 D4 migrates once to 158 with one bench_scorecard table', () => {
   const d = open(':memory:')
   expect(migrate(d, join(root, 'schema')).at(-1)).toBe('0158_fuzzer_runs_path.sql')
   expect(migrate(d, join(root, 'schema'))).toEqual([])

@@ -1280,7 +1280,7 @@ test('rescore D1 D2 a done plan scores again on its suite', () => {
   expect(runRows(db).filter((r) => r.step === 1)).toEqual([])
 })
 
-test('a rescored plan scores only inside the refuzz window', async () => {
+test('a rescored plan scores by day', async () => {
   const { root, db } = scoring()
   staffedIn(root)
   dial(db, 3, AT)
@@ -1290,10 +1290,8 @@ test('a rescored plan scores only inside the refuzz window', async () => {
   rescore(db, root, 1, 'coo', 'error rows')
   const { provider } = stub(1000, 'completed', true)
   await tick(db, root, provider, OPENS)
-  expect(planById(db, 1).wait_reason).toBe('bench_night')
-  expect(eventsOf(db, 1, 'bench.fired')).toEqual([])
-  await tick(db, root, provider, NIGHT)
   expect(eventsOf(db, 1, 'bench.fired')).toHaveLength(1)
+  expect(planById(db, 1).wait_reason).not.toBe('bench_night')
 })
 
 const LABEL = `import shutil\nlabel = os.path.expanduser('~/cf_v2/.cf/heavy.lock/label')\nif os.path.exists(label): shutil.copy(label, f'results/{name}/label')\n`

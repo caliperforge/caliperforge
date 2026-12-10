@@ -13,7 +13,7 @@ import { addPart } from '../../store/parts.ts'
 import { profile } from '../../store/profile.ts'
 import type { Provider } from '../../providers/kind.ts'
 import { eventsOf, logged, runRows } from '../../store/events.ts'
-import { addPipe, addPlan, briefed, dropPipes, dropPlan, end, pipeNamed, planById, planRows, putPlan, requeue, type PlanRow } from '../../store/plans.ts'
+import { addPipe, addPlan, briefed, dropPlan, end, pipeNamed, planById, planRows, putPlan, requeue, type PlanRow } from '../../store/plans.ts'
 import { targetRow } from '../../store/targets.ts'
 import { afterOf, allTickets, recordListing } from '../../store/tickets.ts'
 import { steps as comms, draft } from '../../templates/comms.ts'
@@ -196,10 +196,9 @@ test('a pr_path plan steps as templates/pr-path.ts does', () => {
   expect(mapOf('pr_path').last(8)).toBe(true)
 })
 
-/** 14:00, 23:00 and 21:30 in Guatemala. */
+/** 14:00 and 23:00 in Guatemala. */
 const DAY = new Date('2026-09-18T20:00:00.000Z')
 const NIGHT = new Date('2026-09-19T05:00:00.000Z')
-const DUSK = new Date('2026-09-19T03:30:00.000Z')
 
 function benched(step: number, template: PlanRow['template'] = 'bench') {
   const db = fresh(join(import.meta.dirname, '../../schema'))
@@ -211,10 +210,10 @@ function benched(step: number, template: PlanRow['template'] = 'bench') {
 
 const scratchRoot = () => mkdtempSync(join(tmpdir(), 'cf-night-'))
 
-test('D1 a bench plan at score or null_check waits for night', () => {
+test('D1 a bench plan at score or null_check fires by day', () => {
   for (const step of [2, 3]) {
     const db = benched(step)
-    expect(blocked(db, planById(db, 1), DAY)).toBe('bench_night')
+    expect(blocked(db, planById(db, 1))).toBeNull()
   }
 })
 
@@ -236,18 +235,9 @@ test('D3 checkout and generate fire at 14:00, logging none', async () => {
   expect(eventsOf(db, 1, 'bench.fired')).toEqual([])
 })
 
-test('D4 the refuzz row moves the gate; without it, it is open', () => {
-  const db = benched(2)
-  expect(blocked(db, planById(db, 1), DUSK)).toBe('bench_night')
-  hours(db, Number(pipeNamed(db, 'refuzz')?.id), '21:00', '05:00')
-  expect(route(db, planById(db, 1), DUSK)).toEqual({ fire: mapOf('bench').at(2) })
-  dropPipes(db, ['refuzz'])
-  expect(route(db, planById(db, 1), DAY)).toEqual({ fire: mapOf('bench').at(2) })
-})
-
 test('D5 a pr_path plan on the bench pipe is never bench_night', () => {
   const db = benched(0, 'pr_path')
-  expect(blocked(db, planById(db, 1), DAY)).toBeNull()
+  expect(blocked(db, planById(db, 1))).toBeNull()
 })
 
 test('bench_night reports a bench.fired outside the refuzz window', () => {

@@ -1,5 +1,4 @@
 import type { Db } from '../store/index.ts'
-import { hhmm } from '../store/lanes.ts'
 import { held as leased } from '../store/leases.ts'
 import { allPlans, inWindow, pipeNamed, type PipeRow, type PlanRow } from '../store/plans.ts'
 import type { Step } from '../templates/pr-path.ts'
@@ -11,9 +10,8 @@ export function fuzzes(plan: PlanRow, step: Step): boolean {
   return plan.template === 'bench' && (step.name === 'score' || step.name === 'null_check')
 }
 
-export function benchWait(db: Db, plan: PlanRow, step: Step, now: Date): 'bench_score_busy' | 'bench_night' | 'long_job' | null {
+export function benchWait(db: Db, plan: PlanRow, step: Step): 'bench_score_busy' | 'long_job' | null {
   if (plan.template === 'bench' && step.name === 'score' && scoring(db, plan)) return 'bench_score_busy'
-  if (fuzzes(plan, step) && !night(db, now)) return 'bench_night'
   return fuzzes(plan, step) && holder() !== null ? 'long_job' : null
 }
 
@@ -41,9 +39,4 @@ function scoring(db: Db, plan: PlanRow): boolean {
 export function fuzzLane(db: Db, pipe: PipeRow, when: string): PipeRow | null {
   const refuzz = pipeNamed(db, 'refuzz')
   return refuzz !== null && refuzz.enabled === 1 && inWindow(refuzz, when) ? { ...pipe, max_concurrent: refuzz.max_concurrent } : null
-}
-
-function night(db: Db, now: Date): boolean {
-  const pipe = pipeNamed(db, 'refuzz')
-  return pipe === null || inWindow(pipe, hhmm(db, now))
 }

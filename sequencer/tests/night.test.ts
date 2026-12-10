@@ -6,9 +6,9 @@ import { fresh } from '../../checks/sqlite.ts'
 import { eventsOf } from '../../store/events.ts'
 import type { Db } from '../../store/index.ts'
 import { amend, dial, enable, hours } from '../../store/lanes.ts'
-import { held, take } from '../../store/leases.ts'
+import { take } from '../../store/leases.ts'
 import { dropPipes, pipeNamed, planById, putPlan, type PlanRow } from '../../store/plans.ts'
-import { dry, lap, tick } from '../index.ts'
+import { dry, tick } from '../index.ts'
 import { memory } from '../memory.ts'
 import { route } from '../next.ts'
 import { mapOf } from '../steps.ts'
@@ -43,8 +43,8 @@ test('a closed bench lane offers fuzzing plans only at refuzz', () => {
   for (const step of [2, 3]) {
     const db = closed([1, step])
     expect(would(db, NIGHT)).toEqual([2])
-    expect(would(db, DAY)).toEqual([1])
-    expect(route(db, planById(db, 2), DAY)).toEqual({ wait: 'bench_night', on: null })
+    expect(would(db, DAY)).toEqual([1, 2])
+    expect(route(db, planById(db, 2), DAY)).toEqual({ fire: mapOf('bench').at(step) })
   }
 })
 
@@ -62,27 +62,12 @@ test('a tick at 23:00 fires score and leaves no bench_night wait', async () => {
   expect(planById(db, 1).wait_reason).not.toBe('bench_night')
 })
 
-test('a running score plan ticked by day waits on bench_night', async () => {
+test('a running score plan ticked by day fires score', async () => {
   const db = closed([2])
   amend(db, 1, { state: 'running' })
   await tick(db, mkdtempSync(join(tmpdir(), 'cf-night-')), stub(''), DAY)
-  expect(planById(db, 1).wait_reason).toBe('bench_night')
-  expect(eventsOf(db, 1, 'bench.fired')).toEqual([])
-})
-
-test('a lap by day on a leased score plan fires nothing', async () => {
-  const db = closed([2])
-  amend(db, 1, { state: 'running' })
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(DAY)
-  try {
-    take(db, 1, new Date(), 7)
-    expect(await lap(db, mkdtempSync(join(tmpdir(), 'cf-night-')), stub(''), 1, 7, null)).toEqual([])
-  } finally {
-    vi.useRealTimers()
-  }
-  expect(eventsOf(db, 1, 'bench.fired')).toEqual([])
-  expect(held(db, DAY)).toEqual([])
+  expect(eventsOf(db, 1, 'bench.fired')).toHaveLength(1)
+  expect(planById(db, 1).wait_reason).not.toBe('bench_night')
 })
 
 test('without open refuzz a closed bench lane offers nothing', () => {

@@ -71,14 +71,14 @@ export function mapOf(template: PlanRow['template']): StepMap {
  * What the tick says when it passes a plan over, as a reason the store checks rather than a
  * string a caller formats. `WAITING` carries the words; a target that names itself gets them from `parked`.
  */
-export function blocked(db: Db, plan: PlanRow, now: Date = new Date()): Wait | null {
+export function blocked(db: Db, plan: PlanRow): Wait | null {
   const step = mapOf(plan.template).at(plan.step)
   if (step.fires === 'ceo') return internal(plan) || approvedPlan(db, plan) ? null : 'ceo_batch'
   if (step.name === 'ruling') return internal(plan) || approved(db, plan) || up(db, plan) ? null : 'target_approval'
   if (step.name === 'ready') return unready(db, plan) ? 'ready_proof' : null
   if (target(db, plan)?.state === 'parked' && !rechecks(db, plan)) return 'target_parked'
   if (running(db, plan)) return 'long_job'
-  return benchWait(db, plan, step, now) ?? (overlapping(db, plan) === null ? null : 'file_overlap')
+  return benchWait(db, plan, step) ?? (overlapping(db, plan) === null ? null : 'file_overlap')
 }
 
 /** An outside job the ready kernel can stop or hold fires: only a proven one waiting on a plan with no pull request open waits here. */

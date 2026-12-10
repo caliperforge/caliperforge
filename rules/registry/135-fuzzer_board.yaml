@@ -1,0 +1,4 @@
+- name: fuzzer_board
+  switch: { key: board.weekly, value: '1' }
+  evidence: 'cf brief prints "fuzzer: last board <date>" the morning after each board night, never "no board yet" while a board-*/summary.json exists'
+  gap: 7d

@@ -26,8 +26,8 @@ it('0152 indexes each rules reference and keeps every row', () => {
       target_warm, evidence) VALUES (1, 2, 'seat', printf('%064d', 0), 'built', 0, 0, 0, 0, 0, 'https://x');`)
   const rows = () => indexed.map(([table]) => db.prepare(`SELECT * FROM ${table}`).all())
   const before = rows()
-  expect(migrate(db, join(root, 'schema'))).toEqual(['0152_rule_refs_indexed.sql', '0153_health_readings.sql', '0154_keychaindiff_lane.sql', '0155_memory_floor.sql', '0156_ci_private_actions.sql', '0157_paydesk_lane.sql'])
-  expect(db.pragma('user_version', { simple: true })).toBe(157)
+  expect(migrate(db, join(root, 'schema'))).toEqual(['0152_rule_refs_indexed.sql', '0153_health_readings.sql', '0154_keychaindiff_lane.sql', '0155_memory_floor.sql', '0156_ci_private_actions.sql', '0157_paydesk_lane.sql', '0158_fuzzer_runs_path.sql'])
+  expect(db.pragma('user_version', { simple: true })).toBe(158)
   expect(migrate(db, join(root, 'schema'))).toEqual([])
   expect(rows()).toEqual(before)
   for (const [table, index, column] of indexed) {

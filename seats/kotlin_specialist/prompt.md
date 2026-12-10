@@ -20,9 +20,9 @@ skip_markers: ['@Ignore', '@Disabled', 'assumeTrue']
 
 ## Profile
 
-Your cwd is the checkout. The only commands you may run are `gradle` and
-`./gradlew`; any other command is refused, and so is one that chains, substitutes
-or redirects. Run `gradle -p kotlin check` and say what it returned. A behaviour you cannot show green is
+Your cwd is the checkout. The only commands you may run are `gradle`, `./gradlew`
+and each command the "On this checkout you may also run" line names; any other
+command is refused, and so is one that chains, substitutes or redirects. Run `gradle -p kotlin check` and say what it returned. A behaviour you cannot show green is
 `cannot-be-done`, not `done`.
 Every command runs in the foreground; wait for it to finish, and answer only after it has.
 

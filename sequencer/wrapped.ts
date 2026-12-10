@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 import { walk } from '../checks/tree.ts'
 import { type Gate, type Outside, RECIPES } from './gates.ts'
 import { home } from './recipes.ts'
@@ -35,18 +35,34 @@ export function wrapped(src: string, dir: string): Gate[] | null {
   ]
 }
 
-/** On our own repos, ahead of each `go test` of `./...`, the wrapper installs every Gradle project under it whose folder holds Go tests. */
+/** `<last element of root's module>-<folder>`: `github.com/caliperforge/keychain-diff` and `adapters/go` give `keychain-diff-go`. */
+function binary(root: string, here: string): string {
+  const mod = /^module[ \t]+(\S+)/m.exec(readFileSync(join(root, 'go.mod'), 'utf8'))?.[1]
+  if (mod === undefined) throw new Error(`${join(root, 'go.mod')} has no module line`)
+  return `${basename(mod)}-${basename(here)}`
+}
+
+/** On our own repos, ahead of each `go test` of `./...`, the wrapper installs every Gradle project under it whose folder holds Go tests, then cargo builds every crate and go builds every nested module under it. */
 export function installed(src: string, list: Gate[]): Gate[] {
   return list.flatMap((gate) => {
     if (gate.bin !== 'go' || gate.args[0] !== 'test' || gate.args.at(-1) !== './...') return [gate]
-    const projects = walk(join(src, gate.dir), (name) => name === 'build.gradle.kts').map((f) => dirname(f)).filter(tested)
+    const root = join(src, gate.dir)
+    const projects = walk(root, (name) => name === 'build.gradle.kts').map((f) => dirname(f)).filter(tested)
     const builds = projects.flatMap((here): Gate[] => {
       const at = install(src, relative(src, here))
       return at === null ? [] : [{ script: 'build', bin: './gradlew', args: [at.task], dir: at.root, language: 'kotlin' }]
     })
-    return [...builds, gate]
+    const crates = walk(root, (name) => name === 'Cargo.toml')
+      .map((f): Gate => ({ script: 'build', bin: 'cargo', args: ['build', '--release', '--manifest-path', relative(root, f)], dir: gate.dir, language: 'rust' }))
+    const nested = walk(root, (name) => name === 'go.mod').map((f) => dirname(f)).filter((here) => here !== root)
+      .map((here): Gate => ({ script: 'build', bin: 'go', args: ['build', '-o', binary(root, here), '.'], dir: relative(src, here), language: 'go' }))
+    return [...builds, ...crates, ...nested, gate]
   })
 }
+
+/** Each `go build -o` output in `list`, as a `.git/info/exclude` row. */
+export const binaries = (list: Gate[]): string[] =>
+  list.flatMap(({ bin, dir, args: [verb, flag, out] }) => (bin === 'go' && verb === 'build' && flag === '-o' && out !== undefined ? [`/${dir}/${out}`] : []))
 
 /** On our own repos, the wrapper gates of each Gradle project a touched `.kt` or `.kts` sits in. */
 export function gradles(src: string, touched: string[]): Gate[] {

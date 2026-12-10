@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -123,4 +123,36 @@ test('a !adapters or untagged test adds no tagged run', () => {
 test("a stranger's TypeScript plan runs no go or ./gradlew", () => {
   const { language, files } = TYPESCRIPT
   expect(ran(nested(withTests(ADAPTERS)), [KT, ...TESTS], '', { language, files }).calls).toEqual([])
+})
+
+const ADAPTED = { ...withTests(ADAPTERS), 'go.mod': 'module github.com/caliperforge/keychain-diff\n', 'adapters/rust/Cargo.toml': '', 'adapters/go/go.mod': 'module x\n', '.git/info/exclude': '' }
+
+const CARGO = ['cargo', 'build --release --manifest-path adapters/rust/Cargo.toml', '']
+
+const GOBUILD = ['go', 'build -o keychain-diff-go .', 'adapters/go']
+
+test('an ours plan builds the Rust and Go adapters before go test', () => {
+  const { failure, calls } = ran(nested(ADAPTED), [KT, ...TESTS], '', TYPESCRIPT)
+  expect(failure).toBeNull()
+  expect(calls.slice(-4)).toEqual([INSTALL, CARGO, GOBUILD, TAGGED])
+})
+
+test('a red cargo or go build fails as build and runs no go test', () => {
+  const cargo = ran(nested(ADAPTED), [KT, ...TESTS], 'cargo build', TYPESCRIPT)
+  expect(cargo.failure).toMatchObject({ script: 'build', command: 'cargo build --release --manifest-path adapters/rust/Cargo.toml' })
+  expect(cargo.calls.at(-1)).toEqual(CARGO)
+  const go = ran(nested(ADAPTED), [KT, ...TESTS], 'go build', TYPESCRIPT)
+  expect(go.failure).toMatchObject({ script: 'build', command: 'go build -o keychain-diff-go . (in adapters/go/)' })
+  expect(go.calls.at(-1)).toEqual(GOBUILD)
+})
+
+test("a stranger's plan runs no cargo or go build", () => {
+  const { calls } = ran(nested(ADAPTED), [GO], '', { language: 'go', files: [GO] })
+  expect(calls.filter(([bin, args]) => bin === 'cargo' || args?.startsWith('build'))).toEqual([])
+})
+
+test("the Go adapter's binary is excluded from staging", () => {
+  const src = nested(ADAPTED)
+  ran(src, [KT, ...TESTS], '', TYPESCRIPT)
+  expect(readFileSync(join(src, '.git/info/exclude'), 'utf8').split('\n')).toContain('/adapters/go/keychain-diff-go')
 })

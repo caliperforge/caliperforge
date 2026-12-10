@@ -18,7 +18,7 @@ import { fill } from './parent.ts'
 import { bare, primed } from './primed.ts'
 import { current } from './toolchain.ts'
 import { unfinished } from './unfinished.ts'
-import { installed, modules } from './wrapped.ts'
+import { binaries, installed, modules } from './wrapped.ts'
 
 export { modules }
 
@@ -90,7 +90,7 @@ function project(src: string): string | null {
  */
 export function checks(src: string, given: Commands, run: Run = npm, narrow: string[] = [], outside: Outside | null = null, touched: string[] = [], minutes?: number, said?: (line: string) => void, tests?: string[]): Failure | null {
   fill(src)
-  if (outside !== null) { excluded(src, checkouts(src).map((c) => `${c.path}/`)); unclone(src); try { const all = gates(src, outside, given.excused, touched); const list = outside.ours === true ? installed(src, all) : all; return (outside.ours === true ? primed(src, list, run) : null) ?? gated(src, list, run, given.excused ?? [], said, touched) } finally { unclone(src) } }
+  if (outside !== null) { excluded(src, checkouts(src).map((c) => `${c.path}/`)); unclone(src); try { const all = gates(src, outside, given.excused, touched); const list = outside.ours === true ? installed(src, all) : all; if (outside.ours === true) excluded(src, binaries(list)); return (outside.ours === true ? primed(src, list, run) : null) ?? gated(src, list, run, given.excused ?? [], said, touched) } finally { unclone(src) } }
   const parsed = given.node === undefined ? null : gated(src, syntax(src, given.node, touched), run)
   if (parsed !== null) return parsed
   const unparsed = given.json === true ? malformed(src, touched) : null

@@ -68,7 +68,10 @@ test('no other home, and no step 1, gets the harness tools', async () => {
 
 test('a keychain-diff step-2 prompt names the harness commands', async () => {
   const cargo = 'cargo test --manifest-path prototypes/mldsa-signer-rs/Cargo.toml'
-  expect((await sent(2, STANDING, KD, 'kotlin'))?.prompt).toContain(cargo)
+  const kotlin = (await sent(2, STANDING, KD, 'kotlin'))?.prompt
+  expect(kotlin).toContain(cargo)
+  expect(kotlin).toContain('each command the "On this checkout you may also run" line names')
+  expect(kotlin).not.toMatch(/only commands you may run are `gradle` and\s+`\.\/gradlew`;/)
   expect((await sent(1, STANDING, KD))?.prompt).not.toContain(cargo)
   expect((await sent(2, STANDING))?.prompt).not.toContain(cargo)
 })

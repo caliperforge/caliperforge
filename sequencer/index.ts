@@ -16,7 +16,6 @@ import { reprice } from './priority.ts'
 import { rescored } from './ready.ts'
 import { daily, paydesk, started, weekly } from './signals.ts'
 import { accounts } from './accounts.ts'
-import { board } from './board.ts'
 import { WIRE, type Wire } from './push.ts'
 import { due, type Entry, stuck } from './drift.ts'
 import { sunday } from '../cli/science.ts'
@@ -50,7 +49,7 @@ export async function tick(db: Db, root: string, provider: Provider, now: Date =
   for (const signal of capture(db, read, root, labels)) started(db, signal, root, wire)
   daily(db, now)
   weekly(db, now)
-  accounts(db, root, now); board(db, root, now)
+  accounts(db, root, now)
   ripe(db, now)
   relane(db)
   misrouted(db, root, now)

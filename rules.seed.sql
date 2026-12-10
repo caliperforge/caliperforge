@@ -60,7 +60,6 @@ VALUES
   ('rules/registry/131-memory_wait.yaml', 'card', 'rules/registry/131-memory_wait.yaml', 'b05e29fa244e11a5f2cdcb1ff6238b6ef6cd73eaa695f276955667e8f784aeb7', '2026-12-07'),
   ('rules/registry/131-tick_overlap.yaml', 'card', 'rules/registry/131-tick_overlap.yaml', 'a3037aa7eddfdd31bf8dda1e348332307c060fc2520824971fe8396549e797be', '2026-12-07'),
   ('rules/registry/132-ci_private_actions.yaml', 'card', 'rules/registry/132-ci_private_actions.yaml', 'a7bb16ac7ebb7fb99f2321ae1503338e23cf6d94b44f18585426e1f2e75d8aea', '2026-12-08'),
-  ('rules/registry/133-board_wall_resume.yaml', 'card', 'rules/registry/133-board_wall_resume.yaml', '743a514c2113d6bc98c13718827cd70f64fc3f31adc2ff157e4462f66a02a2d7', '2026-12-09'),
   ('rules/registry/134-research_reads_own_output.yaml', 'card', 'rules/registry/134-research_reads_own_output.yaml', 'ba605e313cefe682704045403c14262fcffc8af21f270a4ed935439ed29c3a5a', '2026-12-09'),
   ('rules/registry/135-fuzzer_board.yaml', 'card', 'rules/registry/135-fuzzer_board.yaml', '0bf432ab998ed03856d2c542abd345776a7864108707e1d9763e33171f02fae9', '2026-12-10'),
   ('rules/registry/14-web_specialist.yaml', 'card', 'rules/registry/14-web_specialist.yaml', '01d3bd111786bd34680cee256a90965a461f897db7dc8ec99a7041ea63aab779', '2026-10-04'),

@@ -37,6 +37,7 @@ import { hold, unhold } from '../hold.ts'
 import { forkCi, rehearsalBranch, type Wire } from '../push.ts'
 import { UNRUN } from '../triggers.ts'
 import { drift } from '../drift.ts'
+import { addSetting } from '../../store/drift.ts'
 import { REGISTRY } from './drifting.ts'
 import { GREETED, MANUAL, SCHEDULED, TEX } from './bases.ts'
 import { started } from '../signals.ts'
@@ -1803,4 +1804,13 @@ test('a failed install steps HEAD back and logs one deps line', () => {
   expect(head(work, ['rev-parse', 'HEAD'])).toBe(was)
   expect(readFileSync(join(work, '.cf/deps.lock.sha'), 'utf8')).toBe(sha)
   expect(readFileSync(join(work, '.cf/tick.log'), 'utf8').split('\n').filter((l) => l.startsWith('deps '))).toHaveLength(1)
+})
+
+test('a tick at 22:30 with board.weekly on files no board plan', async () => {
+  const w = world()
+  dropPlan(w.db, 1)
+  set(w.db, 'tick.zone_offset_minutes', '-360', 'ceo', '2026-10-01')
+  addSetting(w.db, { key: 'board.weekly', value: '1', who: 'ceo', origin_kind: 'ruling', origin_ref: 'ceo-2026-11-30', set_at: '2026-11-30' })
+  await tick(w.db, w.root, stub(''), new Date('2026-12-07T04:30:00Z'))
+  expect(allPlans(w.db)).toEqual([])
 })

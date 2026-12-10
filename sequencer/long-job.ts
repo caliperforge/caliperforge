@@ -15,7 +15,6 @@ import { labelled } from '../templates/asked.ts'
 import { work } from '../templates/research.ts'
 import { measure } from '../templates/rig.ts'
 import type { Ran } from '../templates/verified.ts'
-import { rows } from './board.ts'
 import { free, handOver, take } from './heavy.ts'
 import type { Outcome } from './kind.ts'
 import { get, maybe, put, srcDir } from './workspace.ts'
@@ -41,7 +40,7 @@ function low(db: Db, plan: number, command: string): string | null {
   return message
 }
 
-interface Job { command: string; out: string; pid: number; at: string; ask?: string; cwd?: string; rows?: Record<string, number> | null }
+interface Job { command: string; out: string; pid: number; at: string; ask?: string; cwd?: string }
 
 const jobOf = (root: string, plan: number): Job => JSON.parse(get(root, plan, 'job.json')) as Job
 
@@ -108,7 +107,7 @@ function detach(db: Db, root: string, plan: number, command: string, out: string
     throw new Error(`long job did not spawn: ${command}`)
   }
   handOver(child.pid)
-  put(root, plan, 'job.json', JSON.stringify({ command, out, pid: child.pid, at: new Date().toISOString(), ask: askDigest(root, plan), cwd, rows: rows(db, plan, out) }))
+  put(root, plan, 'job.json', JSON.stringify({ command, out, pid: child.pid, at: new Date().toISOString(), ask: askDigest(root, plan), cwd }))
   logged(db, { plan, kind: KIND, actor: 'started', outcome: 'pass', message: command, pointer: log, run: null })
 }
 
@@ -139,18 +138,6 @@ export function queued(db: Db): number[] {
     .sort(([, a], [, b]) => a.order - b.order).map(([plan]) => plan)
 }
 
-/** Queues a walled Solana board stage again, once, when a file in its folder has more lines than when its job started. */
-function resumed(db: Db, root: string, plan: number, job: Job, walled: string): boolean {
-  const before = job.rows
-  if (before === undefined || before === null || eventsOf(db, plan, 'resumed_after_wall').length > 0) return false
-  if (!Object.entries(rows(db, plan, job.out) ?? {}).some(([name, n]) => n > (before[name] ?? 0))) return false
-  put(root, plan, 'queued.json', JSON.stringify({ command: job.command, out: job.out, cwd: job.cwd }))
-  logged(db, { plan, kind: KIND, actor: 'queued', outcome: 'pass', message: job.command, pointer: null, run: null })
-  logged(db, { plan, kind: 'resumed_after_wall', actor: 'tick', outcome: 'pass',
-    message: `${walled} after adding rows: ${job.command}`, pointer: join(job.out, 'job.log'), run: null })
-  return true
-}
-
 export function longJobs(db: Db, root: string, now: Date): void {
   const seconds = count(db, 'research.long_job_seconds')
   const ended = new Set(over(db))
@@ -174,7 +161,6 @@ export function longJobs(db: Db, root: string, now: Date): void {
     logged(db, { plan, kind: KIND, actor: 'walled', outcome: 'refuse', message: `walled at ${String(seconds)}s`, pointer: log, run: null })
     free(job.pid)
     if (ended.has(plan)) continue
-    if (resumed(db, root, plan, job, `walled at ${String(seconds)}s`)) continue
     end(db, plan, 'halted', `long job walled at ${String(seconds)}s: ${job.command}`)
   }
   const [next] = queued(db)

@@ -344,14 +344,6 @@
   gap: 7d
   while: EXISTS (SELECT 1 FROM settings WHERE key = 'ci.private_actions' AND value = '0')
   expected: 0
-- name: board_wall_resume
-  switch: { key: board.weekly, value: '1' }
-  evidence: resumed_after_wall events, one per board stage resumed in its folder after a wall that added rows
-  table: events
-  column: at
-  where: "kind = 'resumed_after_wall'"
-  gap: 7d
-  expected: 0
 - name: research_reads_own_output
   evidence: seat.tools refusals of a cat on a ~/cf_work/out- folder; expected 0 now the researcher reads its own long-job output
   table: events

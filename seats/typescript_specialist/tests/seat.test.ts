@@ -46,7 +46,8 @@ test('the prompt names the only commands the seat may run', () => {
   const prompt = seat(root, 'typescript_specialist').prompt.replace(/\s+/g, ' ')
   for (const text of ['Those npm scripts are the only commands you may run', '`git submodule add <url> <path>`',
     '`git submodule update --init <path>`', '`git -C <path> checkout <sha>`',
-    'only when the brief lists `.gitmodules` and `<path>`', 'the index already holds it as a gitlink']) expect(prompt).toContain(text)
+    'only when the brief lists `.gitmodules` and `<path>`', 'the index already holds it as a gitlink',
+    'each command the "On this checkout you may also run" line names']) expect(prompt).toContain(text)
 })
 
 test('the prompt says every command runs in the foreground', () => {

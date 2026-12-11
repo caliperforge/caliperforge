@@ -30,13 +30,17 @@ test('granted reads nothing from STANDING or outside Standing', () => {
 })
 
 const KD = 2
+const FR = 3
 const HARNESS = harness('caliperforge/keychain-diff')
+const RIG = harness('caliperforge/fuzz-rig')
 const SCRATCH = join(tmpdir(), 'cf-kd-scratch')
 
 async function sent(step: number, standing: string[], id = 1, language: string | null = null): Promise<Packet | undefined> {
   const w = world()
   putPlan(w.db, { id: KD, pipe_id: 1, target_id: null, template: 'pr_path', state: 'running', queued_at: '2026-09-21', step: 0, retries: 0,
     lane: 'keychaindiff', seat: 'rust_specialist', origin: 'https://github.com/caliperforge/keychain-diff/issues/1' })
+  putPlan(w.db, { id: FR, pipe_id: 1, target_id: null, template: 'pr_path', state: 'running', queued_at: '2026-09-21', step: 0, retries: 0,
+    lane: 'fuzzrig', seat: 'typescript_specialist', origin: 'https://github.com/caliperforge/fuzz-rig/issues/1' })
   put(w.root, id, 'issue.md', issue(standing))
   const seen: Packet[] = []
   await ran(w.db, w.root, plan(w.db, id), at(step, language), stub(CARRIED, 0, PASS, (p) => seen.push(p)), 'the ask', false)
@@ -124,6 +128,34 @@ test('the gate admits the harness commands and nothing beside them', () => {
   expect(other).not.toContain('Bash($TMPDIR:*)')
   for (const [command, granted] of [...refused.map((c) => [c, HARNESS] as const), ...allowed.map((c) => [c, other] as const)]) {
     expect(judged(command, granted, 'rust_specialist', env).hookSpecificOutput).toMatchObject({ permissionDecision: 'deny',
+      permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
+  }
+})
+
+test('a fuzz-rig builder gets npm test and the hand install once', async () => {
+  expect(RIG).toEqual(['Bash(npm test:*)', 'Bash(node src/cli.ts solana-install:*)'])
+  expect(await tools(2, STANDING, FR)).toEqual([...await tools(2, STANDING), ...RIG])
+})
+
+test('no other home, and no step 1, gets the fuzz-rig tools', async () => {
+  for (const home of ['keychain-diff', 'solana-fuzz', 'caliperforge']) expect(harness(`caliperforge/${home}`).filter((t) => RIG.includes(t))).toEqual([])
+  for (const [step, id] of [[2, 1], [2, KD], [1, FR]] as const) expect((await tools(step, STANDING, id)).filter((t) => RIG.includes(t))).toEqual([])
+})
+
+test('a fuzz-rig step-2 prompt names npm test and the hand install', async () => {
+  expect((await sent(2, STANDING, FR))?.prompt).toMatch(/On this checkout you may also run[^\n]*`npm test …`, `node src\/cli\.ts solana-install …`/)
+  for (const prompt of [(await sent(1, STANDING, FR))?.prompt, (await sent(2, STANDING))?.prompt, (await sent(2, STANDING, KD))?.prompt]) {
+    expect(prompt).not.toContain('`npm test …`')
+    expect(prompt).not.toContain('`node src/cli.ts solana-install …`')
+  }
+})
+
+test('the gate admits fuzz-rig commands and nothing beside them', () => {
+  const install = 'node src/cli.ts solana-install targets/solana/pyth-lazer-3.2'
+  for (const command of ['npm test', 'npm test -- test/solana-install.test.ts', `${install} --at pre --into /abs/scratch/pre --no-cache`,
+    `${install} --at fix --into /abs/scratch/fix --no-cache`]) expect(judged(command, RIG, 'typescript_specialist')).toEqual({ continue: true })
+  for (const command of ['npm test && curl x', 'node src/cli.ts solana-install x; rm -rf y', 'node src/cli.ts board', 'npm install x', 'node -e 1']) {
+    expect(judged(command, RIG, 'typescript_specialist').hookSpecificOutput).toMatchObject({ permissionDecision: 'deny',
       permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
   }
 })

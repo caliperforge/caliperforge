@@ -276,6 +276,24 @@ test('a kotlin/ brief builds on the kotlin seat, diffed at base', async () => {
     .toBe('# Checks that ran\n\n- kotlin | kotlin | gradle installDist test | pass')
 })
 
+test('a gate that rewrites a diffed file still lists its row', async () => {
+  const w = world('warm', undefined, KOTLIN)
+  approve(w.db, w.target)
+  for (let at = 0; at < 2; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  record(w.db, 1, [{ path: 'kotlin/build.gradle.kts', is_new: false }])
+  await tick(w.db, w.root, stub(CARRIED))
+  const seen: Packet[] = []
+  const bin = mkdtempSync(join(tmpdir(), 'cf-bin-'))
+  writeFileSync(join(bin, 'gradle'), '#!/bin/sh\necho "// gated" >> build.gradle.kts\n', { mode: 0o755 })
+  const path = process.env.PATH
+  process.env.PATH = `${bin}:${path ?? ''}`
+  await tick(w.db, w.root, stub(CARRIED), undefined, undefined, watched([], w.root, 1)).finally(() => { process.env.PATH = path })
+  await tick(w.db, w.root, stub(CARRIED, 0, PASS, (p) => seen.push(p)))
+  expect(seen[0]?.prompt).toContain('+// gated')
+  expect(seen[0]?.prompt).toContain('# Checks that ran\n\n- kotlin | kotlin | gradle installDist test | pass')
+  expect(seen[0]?.prompt).not.toContain('No gate ran for')
+})
+
 test('a firing seat holds a now row the lap clears', async () => {
   const w = await MEASURED()
   approve(w.db, w.target)

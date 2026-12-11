@@ -16,7 +16,7 @@ import { estimate, files, TEST } from './brief.ts'
 import { unhold } from './hold.ts'
 import type { Outcome } from './kind.ts'
 import { stray } from './rule.ts'
-import { diffOf, maybe, move, put } from './workspace.ts'
+import { committed, diffOf, maybe, move, put } from './workspace.ts'
 
 const OUTPUT = '**Output:**'
 export const MEASURE = '**Measure:**'
@@ -40,10 +40,15 @@ function unbuildable(root: string, id: number): boolean {
     && cases.every((row) => row.status === 'cannot-be-done' || (row.status === 'done' && (row.pointer ?? '').split(':')[0]?.trim() === '.gitignore'))
 }
 
+function audited(root: string, id: number): boolean {
+  const refusal = maybe(root, id, 'refusal.md') ?? ''
+  return refusal.startsWith('step 3 rails refused by pre_review\n') && (refusal.split('\n')[2] ?? '').startsWith('completion-audit: cannot-be-done: ')
+}
+
 export function unresearchable(db: Db, root: string, plan: PlanRow, ask = maybe(root, plan.id, 'ask.md') ?? ''): string | null {
   if ((plan.template !== 'pr_path' && plan.template !== 'research') || !internal(plan) || plan.target_id !== null) return 'it is not a pr_path or research job of ours'
   if (unbuildable(root, plan.id)) return null
-  if (builderRan(db, plan.id) && diffOf(root, plan.id).trim() !== '') return 'its builder already changed files'
+  if (builderRan(db, plan.id) && !audited(root, plan.id) && diffOf(root, plan.id).trim() !== '') return 'its builder already changed files'
   const clone = rig(ask, plan)
   const unbuilt = clone === null ? UNBUILT : `${UNBUILT} in ${clone}`
   return reasoned(ask) && eventsOf(db, plan.id, 'return').some((e) => e.actor === 'tick' && e.message.endsWith(unbuilt)) ? 'the measurer sent it back for a build' : null
@@ -60,6 +65,7 @@ export function moved(db: Db, root: string, id: number): void {
     if (pipe === null) throw new Error(`no ${LANE.research.pipe} pipe`)
     toResearch(db, id, pipe.id, LANE.research.seat)
   })()
+  committed(root, id)
   aside(root, id)
 }
 

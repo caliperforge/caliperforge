@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -8,7 +8,7 @@ import { pipeNamed, planById } from '../../store/plans.ts'
 import { question } from '../../templates/research.ts'
 import { rig } from '../../templates/rig.ts'
 import { byHand, rerouted, UNBUILT, unresearchable, WHY } from '../reroute.ts'
-import { maybe, put, srcDir } from '../workspace.ts'
+import { diffOf, git, headSha, maybe, planDir, put, srcDir } from '../workspace.ts'
 
 const repo = join(import.meta.dirname, '../..')
 const ASK = 'the ask\n'
@@ -31,9 +31,21 @@ function built() {
   return { db, home }
 }
 
+function cut(home: string): string {
+  const src = srcDir(home, 7)
+  writeFileSync(join(src, 'index.ts'), 'export {}\n')
+  git(src, ['init', '-q', '-b', 'main'])
+  git(src, ['add', '-A'])
+  git(src, ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'maintenance.auto=false', 'commit', '-q', '-m', 'base'])
+  put(home, 7, 'base.sha', `${headSha(src)}\n`)
+  return src
+}
+
 test('an empty-diff build moves to the research lane', () => {
   const { db, home } = built()
+  cut(home)
   expect(rerouted(db, home, planById(db, 7), ANSWER)).toBe(true)
+  expect([existsSync(join(planDir(home, 7), 'src/.git')), maybe(home, 7, 'base.sha')]).toEqual([false, null])
   expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research', pipe_id: pipeNamed(db, 'research')?.id, step: 0 })
   expect(maybe(home, 7, 'ask.md')).toBe(`${ASK}\n## Answer from the director (${new Date().toISOString().slice(0, 10)})\n\n${ANSWER}\n`)
   expect(maybe(home, 7, 'ask.md')).toContain('**Measure:**')
@@ -130,10 +142,27 @@ test('a send-back with a done source row is refused', () => {
 test('a build with a diff is not moved to research', () => {
   const { db, home } = built()
   writeFileSync(join(srcDir(home, 7), 'a.ts'), 'export const a = 1\n')
-  const before = planById(db, 7)
-  expect(rerouted(db, home, before, ANSWER)).toBe(false)
-  expect(planById(db, 7)).toEqual(before)
-  expect([maybe(home, 7, 'ask.md'), maybe(home, 7, 'issue.md')]).toEqual([ASK, ISSUE])
+  for (const refusal of [REFUSAL, 'step 3 rails refused by pre_review\n\ncompletion-audit: brief-wrong: the brief names no file\n']) {
+    put(home, 7, 'refusal.md', refusal)
+    const before = planById(db, 7)
+    expect(unresearchable(db, home, before)).toBe('its builder already changed files')
+    expect(rerouted(db, home, before, ANSWER)).toBe(false)
+    expect(planById(db, 7)).toEqual(before)
+    expect([maybe(home, 7, 'ask.md'), maybe(home, 7, 'issue.md')]).toEqual([ASK, ISSUE])
+  }
+})
+
+test('a cannot-be-done build moves with its diff committed', () => {
+  const { db, home } = built()
+  const src = cut(home)
+  writeFileSync(join(src, 'a.ts'), 'export const a = 1\n')
+  put(home, 7, 'refusal.md', 'step 3 rails refused by pre_review\n\ncompletion-audit: cannot-be-done: D1, D2\n\nspans:\n  - D1\n  - D2\n')
+  handback(home, row('D1', 'cannot-be-done'), row('D2', 'done', 'src/a.ts:1'))
+  expect(unresearchable(db, home, planById(db, 7))).toBeNull()
+  expect(rerouted(db, home, planById(db, 7), ANSWER)).toBe(true)
+  expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research', step: 0 })
+  expect([git(src, ['show', 'HEAD:a.ts']), git(src, ['status', '--porcelain'])]).toEqual(['export const a = 1\n', ''])
+  expect(diffOf(home, 7)).toContain('+++ b/a.ts')
 })
 
 const HAND_RUN = '## Approach\n\nEstimate: 0 lines\n\n## Files\n\n- src/hello.ts\n'

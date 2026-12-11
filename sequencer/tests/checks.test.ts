@@ -1877,15 +1877,11 @@ function failing(names: string[]): Ran {
   return { ok: false, code: '101', output: names.map((n) => `test ${n} ... FAILED\n`).join('') }
 }
 
-function told(src: string, run: Run, base: string, heard: string[]): ReturnType<typeof checks> {
-  return checks(src, {}, run, [], { language: 'rust', files: ['src/lib.rs'], base }, [], undefined, (line) => { heard.push(line) })
-}
-
 test('a red cargo test failing the same tests at base passes', () => {
   const { src, base } = committed()
   const { run, cwds } = trees(src, failing(['b']), failing(['b']))
   const heard: string[] = []
-  expect(told(src, run, base, heard)).toBeNull()
+  expect(formatted(run, src, base, [], heard)).toBeNull()
   expect(heard).toEqual(SDKS.map((sdk) => `${sdkCommand(sdk)}: b already fail at base ${base.slice(0, 12)}`))
   expect(cwds).toHaveLength(SDKS.length * 2)
 })
@@ -1895,7 +1891,7 @@ const FALCON = 'pqc::falcon512::key_check::tests::decodable_non_ntru_keys_are_re
 test('a justfile rust-test red on the same tests at base passes', () => {
   const { src, base, worktrees } = committed({ justfile: KEYCHAIN_JUST })
   const heard: string[] = []
-  expect(told(src, (args) => (args.includes('rust-test') ? failing([FALCON]) : OK), base, heard)).toBeNull()
+  expect(formatted((args) => (args.includes('rust-test') ? failing([FALCON]) : OK), src, base, [], heard)).toBeNull()
   expect(heard).toEqual([`just --justfile justfile rust-test: ${FALCON} already fail at base ${base.slice(0, 12)}`])
   expect(worktrees()).toBe(1)
 })
@@ -1905,11 +1901,13 @@ test('a red test green at base refuses', () => {
   const head = failing(['a', 'b'])
   for (const there of [failing(['a']), OK]) {
     const { run, cwds } = trees(src, head, there)
-    expect(told(src, run, base, [])).toMatchObject({ script: 'test', output: head.output })
+    expect(formatted(run, src, base, [])).toMatchObject({ script: 'test', output: head.output })
     expect(cwds).toHaveLength(2)
   }
   expect(worktrees()).toBe(1)
-  expect(told(src, trees(src, head, head).run, 'f'.repeat(40), [])).toMatchObject({ script: 'test', output: head.output })
+  expect(formatted(trees(src, head, head).run, src, 'f'.repeat(40), [])).toMatchObject({ script: 'test', output: head.output })
+  const panics: Ran = { ok: false, code: '101', output: 'test a ... FAILED\ntest c - should panic ... FAILED\n' }
+  expect(formatted(trees(src, panics, failing(['a'])).run, src, base, [])).toMatchObject({ script: 'test' })
 })
 
 const HELPERS = 'crates/mcp/src/helpers.rs'

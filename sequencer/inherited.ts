@@ -53,7 +53,7 @@ export function unowned(src: string, gate: Gate, output: string, touched: string
   return there !== null && files.every((f) => there.includes(f)) ? `${gate.bin} ${gate.args.join(' ')}: ${files.join(', ')} already fail at base ${base.slice(0, 12)}, outside the diff` : null
 }
 
-const FAILED = /^test (\S+) \.\.\. FAILED$/gm
+const FAILED = /^test (.+) \.\.\. FAILED$/gm
 
 /** The line excusing a red test gate whose every `test <name> ... FAILED` is red at `gate.base` too; null otherwise. */
 export function older(src: string, gate: Gate, output: string, run: Run): string | null {

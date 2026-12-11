@@ -156,7 +156,7 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
       drop(root, plan.id, 'step-3.capped')
       const unjudged = failed === null ? null : offline(failed) ?? based(failed)
       if (unjudged !== null) return unjudged
-      recordRail(db, join(root, 'rails', 'checks'), plan.id, checked(failed, diff, heard), 0)
+      recordRail(db, join(root, 'rails', 'checks'), plan.id, checked(failed, diffOf(root, plan.id), heard), 0)
       if (failed !== null) return broke(db, root, plan, failed)
     } finally {
       unlock(root, plan.id)

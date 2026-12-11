@@ -52,7 +52,7 @@ export function undone(handback: string, unmoved: boolean, issue = ''): Verdict 
 }
 
 function accepted(issue: string, id: string): boolean {
-  return issue.split(/^(?=## )/m).some((section) => /^## (?:Ruling|Answer from the director)/.test(section) && new RegExp(`\\b${id}\\b`).test(section))
+  return issue.split(/^(?=## )/m).some((section) => /^## (?:Ruling|Answer from the (?:director|measurer))/.test(section) && new RegExp(`\\b${id}\\b`).test(section))
 }
 
 function refuse(subject: string, spans: string[], message: string): Verdict {

@@ -146,6 +146,14 @@ test('undone refuses a cannot-be-done row no ruling names', () => {
   expect(undone(two, false, ruling('D2')).spans).toEqual(['D1'])
 })
 
+const measured = (lead: string): string => `# Ask\n\n## Answer from the measurer (2026-12-11)\n\n${lead}\n\n## Would be wrong if\n\nit fails.\n\n## Still unknown\n\nD2 on other hosts.\n`
+
+test('undone reads the measurer answer lead only', () => {
+  expect(undone(cannot('D2'), false, measured('D2 holds.')).outcome).toBe('pass')
+  const verdict = undone(cannot('D2'), false, measured('D1 holds.'))
+  expect([verdict.outcome, verdict.spans, verdict.message]).toEqual(['refuse', ['D2'], 'cannot-be-done: D2'])
+})
+
 test('undone passes a cannot-be-done G row', () => {
   expect(undone(cannot('G1'), false).outcome).toBe('pass')
 })

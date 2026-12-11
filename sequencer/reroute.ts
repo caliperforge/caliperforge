@@ -16,7 +16,7 @@ import { estimate, files, TEST } from './brief.ts'
 import { unhold } from './hold.ts'
 import type { Outcome } from './kind.ts'
 import { stray } from './rule.ts'
-import { committed, diffOf, maybe, move, put } from './workspace.ts'
+import { ahead, committed, diffOf, get, maybe, move, put } from './workspace.ts'
 
 const OUTPUT = '**Output:**'
 export const MEASURE = '**Measure:**'
@@ -94,6 +94,17 @@ export function built(db: Db, root: string, id: number, why: string): string {
   })()
   aside(root, id)
   return lane
+}
+
+/** A research plan moved from a built pr_path goes back to step 3, its brief carrying the measured answer. */
+export function returned(db: Db, root: string, plan: PlanRow): Outcome | null {
+  const prev = maybe(root, plan.id, 'issue.prev.md')
+  const rows = carried(maybe(root, plan.id, 'step-2.handback.md') ?? '')
+  const cannot = typeof rows !== 'string' && [...rows.values()].some((row) => /^D\d+$/.test(row.id) && row.status === 'cannot-be-done')
+  if (prev === null || !cannot || !ahead(root, plan.id)) return null
+  const lane = built(db, root, plan.id, 'the measured answer passed review')
+  put(root, plan.id, 'issue.md', `${prev}\n## Answer from the measurer (${new Date().toISOString().slice(0, 10)})\n\n${get(root, plan.id, 'answer.md')}\n`)
+  return { outcome: 'pass', spans: [], note: `measured answer: back to the ${lane} lane at step 3`, rewind: 3 }
 }
 
 export function misrouted(db: Db, root: string, now: Date): void {

@@ -14,19 +14,22 @@ import { profile } from '../../store/profile.ts'
 import type { Provider } from '../../providers/kind.ts'
 import { eventsOf, logged, runRows } from '../../store/events.ts'
 import { addPipe, addPlan, briefed, dropPlan, end, pipeNamed, planById, planRows, putPlan, requeue, type PlanRow } from '../../store/plans.ts'
-import { targetRow } from '../../store/targets.ts'
+import { addAccount, targetRow } from '../../store/targets.ts'
 import { afterOf, allTickets, recordListing } from '../../store/tickets.ts'
 import { steps as comms, draft } from '../../templates/comms.ts'
 import { at, steps } from '../../templates/pr-path.ts'
+import { woke } from '../director.ts'
 import { drift } from '../drift.ts'
 import { released } from '../fixer.ts'
 import { tick } from '../index.ts'
 import { memory } from '../memory.ts'
 import { route } from '../next.ts'
+import { PARKS } from '../parks.ts'
+import type { Wire } from '../push.ts'
 import { blocked, mapOf, measure } from '../steps.ts'
 import { maybe, put } from '../workspace.ts'
 import { REGISTRY } from './drifting.ts'
-import { plan as planOf, stub, world, type World } from './world.ts'
+import { issues, plan as planOf, stub, world, type World } from './world.ts'
 
 beforeEach(() => { vi.spyOn(memory, 'mb').mockReturnValue(8192) })
 
@@ -310,6 +313,59 @@ test('a Trezor target parks at step 0 and is measured again', () => {
   logged(w.db, { plan: 1, kind: 'measure', actor: mapOf('pr_path').at(0).runs, outcome: 'refuse', message: note, pointer: null, run: null })
   expect(blocked(w.db, planOf(w.db, 1))).toBeNull()
   expect(measure(w.db, w.root, planOf(w.db, 1), read)).toMatchObject({ outcome: 'refuse', held: true, note, quiet: true })
+})
+
+const TREZOR = 'hardware: Trezor — https://github.com/acme/widget/issues/12'
+const trezor = widget('Run the tests.\n', 'Two Trezor devices cannot sign at once.')
+const keystone = widget('Run the tests.\n', 'Two Keystone devices cannot sign at once.')
+const no = (): never => { throw new Error('not in this test') }
+const offline: Wire = { send: no, open: no, close: no, runs: no, comment: no, review: no, file: no, merged: issues() }
+
+/** Step 0 as `stepped()` fires it: an outcome that is not quiet logs its `measure` event. */
+function fire(w: World, read: Read): void {
+  const got = measure(w.db, w.root, planOf(w.db, 1), read)
+  if (got.quiet !== true) logged(w.db, { plan: 1, kind: 'measure', actor: 'measure', outcome: 'refuse', message: got.note, pointer: null, run: null })
+}
+
+function raised(): World {
+  const w = world()
+  for (let n = 0; n < PARKS; n += 1) fire(w, trezor)
+  return w
+}
+
+test('three alike step-0 parks wake the director once', async () => {
+  const w = world()
+  fire(w, trezor)
+  fire(w, trezor)
+  expect(maybe(w.root, 1, 'parks.txt')).toBe(`2\n${TREZOR}`)
+  measure(w.db, w.root, planOf(w.db, 1), widget('Run the tests.\n', 'Two Ledgers cannot sign at once.'))
+  expect(maybe(w.root, 1, 'parks.txt')).toBeNull()
+  const r = raised()
+  expect(planOf(r.db, 1).wait_reason).toBe('target_parked')
+  expect(eventsOf(r.db, 1, 'parked')).toEqual([{ actor: 'measure', outcome: 'escalate', message: TREZOR }])
+  expect(blocked(r.db, planOf(r.db, 1))).toBe('target_parked')
+  for (let n = 0; n < 2; n += 1) await woke(r.db, r.root, stub(''), new Date(), () => undefined, offline)
+  expect(eventsOf(r.db, 1, 'director')).toHaveLength(1)
+  expect(blocked(r.db, planOf(r.db, 1))).toBe('target_parked')
+})
+
+test('a broken run of park notes raises nothing', () => {
+  const w = world()
+  for (const read of [trezor, trezor, keystone, keystone, trezor, trezor]) fire(w, read)
+  expect(eventsOf(w.db, 1, 'parked')).toEqual([])
+  expect(blocked(w.db, planOf(w.db, 1))).toBeNull()
+})
+
+test('a coo retry or a newer accounts row ends the raise', () => {
+  const w = raised()
+  logged(w.db, { plan: 1, kind: 'director', actor: 'director', outcome: 'pass', message: 'left alone', pointer: null, run: null })
+  expect(blocked(w.db, planOf(w.db, 1))).toBe('target_parked')
+  logged(w.db, { plan: 1, kind: 'retry', actor: 'coo', outcome: 'pass', message: 'step 0', pointer: null, run: null })
+  expect(blocked(w.db, planOf(w.db, 1))).toBeNull()
+  const m = raised()
+  addAccount(m.db, { id: 2, repo: 'acme/widget', measured_at: new Date(Date.now() + 86400000).toISOString().slice(0, 10), maintainers: 2, doors: 1,
+    last_outsider_merge: null, open_pr_age_p50_days: 3, cross_repo_activity: 4, pulse: 'cold', evidence: 'https://github.com/acme/widget' })
+  expect(blocked(m.db, planOf(m.db, 1))).toBeNull()
 })
 
 test('a Fixes # CONTRIBUTING gives the plan issue_ref Fixes', () => {

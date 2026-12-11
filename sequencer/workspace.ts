@@ -206,6 +206,20 @@ export function commitMerge(dir: string, paths: string[]): void {
   git(dir, [...COMMITTER, 'commit', '--no-edit'])
 }
 
+export function committed(root: string, plan: number): void {
+  const dir = join(planDir(root, plan), 'src')
+  if (!cloned(dir)) return
+  git(dir, ['add', '-A'])
+  if (tried(dir, ['diff', '--cached', '--quiet']) === null) git(dir, [...COMMITTER, 'commit', '-q', '-m', 'the builder\'s diff, for the measurer'])
+}
+
+/** A checkout whose HEAD holds commits on top of `base.sha`, so a restart that drops it would drop them. */
+export function ahead(root: string, plan: number): boolean {
+  const dir = join(planDir(root, plan), 'src')
+  const base = maybe(root, plan, 'base.sha')?.trim()
+  return base !== undefined && cloned(dir) && headSha(dir) !== base && tried(dir, ['merge-base', '--is-ancestor', base, 'HEAD']) !== null
+}
+
 /**
  * A merge that could not be made leaves no trace. `merge --abort` restores the tree; when git refused
  * before it touched a file there is no merge to abort and the throw is the proof the tree is already clean.

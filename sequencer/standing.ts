@@ -5,7 +5,8 @@ const HARNESS: Record<string, string[]> = {
   [`${FORK}/keychain-diff`]: ['Bash(go build:*)', 'Bash(go test:*)', 'Bash(time:*)', 'Bash($TMPDIR:*)', 'Bash(cargo build --release:*)',
     'Bash(./gradlew :adapters:kotlin:installDist)', 'Bash(npm ci)', 'Bash(cargo build --manifest-path prototypes/mldsa-signer-rs/Cargo.toml:*)',
     'Bash(cargo test --manifest-path prototypes/mldsa-signer-rs/Cargo.toml:*)', 'Bash(cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml:*)',
-    'Bash(npm --prefix prototypes/upstream-pqc/ts ci)', 'Bash(npm --prefix prototypes/upstream-pqc/ts run test:*)'],
+    'Bash(npm --prefix prototypes/upstream-pqc/ts ci)', 'Bash(npm --prefix prototypes/upstream-pqc/ts run test)',
+    'Bash(npm --prefix prototypes/upstream-pqc/ts run test --:*)'],
 }
 
 /** Only a hand-edited issue.md carries such a line: `carried` holds the brief writer's Standing to `STANDING`. */

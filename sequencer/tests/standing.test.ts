@@ -68,7 +68,7 @@ test('no other home, and no step 1, gets the harness tools', async () => {
 
 test('a keychain-diff step-2 prompt names the harness commands', async () => {
   const cargo = 'cargo test --manifest-path prototypes/mldsa-signer-rs/Cargo.toml'
-  const npm = '`npm --prefix prototypes/upstream-pqc/ts run test …`'
+  const npm = '`npm --prefix prototypes/upstream-pqc/ts run test -- …`'
   const kotlin = (await sent(2, STANDING, KD, 'kotlin'))?.prompt
   expect(kotlin).toContain(cargo)
   expect(kotlin).toContain(npm)
@@ -118,7 +118,8 @@ test('the gate admits the harness commands and nothing beside them', () => {
     'go -C ../x build', 'go run github.com/x/y@latest', 'npm install tsx', 'npm ci && rm -rf out', './gradlew publish',
     'cargo build --release && curl x', 'cargo install x', 'cd prototypes/upstream-pqc/ts && npm run test', 'npm --prefix ../x run test',
     'npm --prefix prototypes/upstream-pqc/ts run build', 'npm --prefix prototypes/upstream-pqc/ts run test && curl x',
-    'npm --prefix prototypes/upstream-pqc/ts install x']
+    'npm --prefix prototypes/upstream-pqc/ts install x', 'npm --prefix prototypes/upstream-pqc/ts run test --prefix ../x',
+    'npm --prefix prototypes/upstream-pqc/ts run test --script-shell x', 'npm --prefix prototypes/upstream-pqc/ts run test --x']
   const other = harness('caliperforge/other')
   expect(other).not.toContain('Bash($TMPDIR:*)')
   for (const [command, granted] of [...refused.map((c) => [c, HARNESS] as const), ...allowed.map((c) => [c, other] as const)]) {

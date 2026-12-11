@@ -68,12 +68,16 @@ test('no other home, and no step 1, gets the harness tools', async () => {
 
 test('a keychain-diff step-2 prompt names the harness commands', async () => {
   const cargo = 'cargo test --manifest-path prototypes/mldsa-signer-rs/Cargo.toml'
+  const npm = '`npm --prefix prototypes/upstream-pqc/ts run test …`'
   const kotlin = (await sent(2, STANDING, KD, 'kotlin'))?.prompt
   expect(kotlin).toContain(cargo)
+  expect(kotlin).toContain(npm)
   expect(kotlin).toContain('each command the "On this checkout you may also run" line names')
   expect(kotlin).not.toMatch(/only commands you may run are `gradle` and\s+`\.\/gradlew`;/)
-  expect((await sent(1, STANDING, KD))?.prompt).not.toContain(cargo)
-  expect((await sent(2, STANDING))?.prompt).not.toContain(cargo)
+  for (const prompt of [(await sent(1, STANDING, KD))?.prompt, (await sent(2, STANDING))?.prompt]) {
+    expect(prompt).not.toContain(cargo)
+    expect(prompt).not.toContain(npm)
+  }
 })
 
 function judged(command: string, granted = GRANTS, runs = 'web_specialist', env?: Record<string, string>) {
@@ -97,7 +101,9 @@ test('the gate admits the harness commands and nothing beside them', () => {
     `${SCRATCH}/kd run --cases cases`]
   for (const command of allowed) expect(judged(command, HARNESS, 'rust_specialist', env)).toEqual(allow())
   const admitted = [`go build -o ${SCRATCH}/kd ./cmd/keychain-diff`, 'go test ./...', 'time go test ./...',
-    'cargo build --release --manifest-path adapters/rust/Cargo.toml', './gradlew :adapters:kotlin:installDist', 'npm ci']
+    'cargo build --release --manifest-path adapters/rust/Cargo.toml', './gradlew :adapters:kotlin:installDist', 'npm ci',
+    'npm --prefix prototypes/upstream-pqc/ts run test', 'npm --prefix prototypes/upstream-pqc/ts run test -- src/x.test.ts',
+    'npm --prefix prototypes/upstream-pqc/ts ci']
   for (const command of admitted) expect(judged(command, HARNESS, 'rust_specialist', env)).toEqual({ continue: true })
   const crate = '--manifest-path prototypes/mldsa-signer-rs/Cargo.toml'
   for (const command of [`cargo test ${crate}`, `cargo build ${crate}`, `cargo run ${crate} --bin mldsa-sign -- --help`]) {
@@ -107,10 +113,12 @@ test('the gate admits the harness commands and nothing beside them', () => {
     `cargo run ${crate} && curl x`, 'cargo install x']) {
     expect(judged(command, HARNESS, 'kotlin_specialist', env).hookSpecificOutput).toMatchObject({ permissionDecision: 'deny' })
   }
-  expect(harness('caliperforge/other').filter((tool) => tool.includes('cargo'))).toEqual([])
+  expect(harness('caliperforge/other').filter((tool) => tool.includes('cargo') || tool.includes('npm'))).toEqual([])
   const refused = [`${SCRATCH}/kd && curl x`, `time ${SCRATCH}/kd | tee out`, '/tmp/kd', 'go -C adapters/go build -o /tmp/kd-go .',
     'go -C ../x build', 'go run github.com/x/y@latest', 'npm install tsx', 'npm ci && rm -rf out', './gradlew publish',
-    'cargo build --release && curl x', 'cargo install x']
+    'cargo build --release && curl x', 'cargo install x', 'cd prototypes/upstream-pqc/ts && npm run test', 'npm --prefix ../x run test',
+    'npm --prefix prototypes/upstream-pqc/ts run build', 'npm --prefix prototypes/upstream-pqc/ts run test && curl x',
+    'npm --prefix prototypes/upstream-pqc/ts install x']
   const other = harness('caliperforge/other')
   expect(other).not.toContain('Bash($TMPDIR:*)')
   for (const [command, granted] of [...refused.map((c) => [c, HARNESS] as const), ...allowed.map((c) => [c, other] as const)]) {

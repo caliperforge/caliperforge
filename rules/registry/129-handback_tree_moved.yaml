@@ -1,6 +1,6 @@
 - name: handback_tree_moved
   table: events
   column: at
-  where: "kind = 'return' AND message = 'step 3 → 2' AND (SELECT c.message FROM events c WHERE c.plan = events.plan AND c.id < events.id AND c.outcome = 'escalate' ORDER BY c.id DESC LIMIT 1) LIKE 'completion-audit: cannot-be-done:%'"
+  where: "kind = 'return' AND message = 'step 3 → 2' AND (SELECT c.message FROM events c WHERE c.plan = events.plan AND c.id < events.id AND c.outcome = 'escalate' ORDER BY c.id DESC LIMIT 1) LIKE 'completion-audit: cannot-be-done:%' AND NOT EXISTS (SELECT 1 FROM events r WHERE r.plan = events.plan AND r.kind = 'resume_at' AND r.message = 'step 2' AND r.id < events.id AND r.id > (SELECT max(c.id) FROM events c WHERE c.plan = events.plan AND c.id < events.id AND c.outcome = 'escalate'))"
   gap: 14d
   expected: 0

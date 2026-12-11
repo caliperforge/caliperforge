@@ -53,7 +53,7 @@ VALUES
   ('rules/registry/126-outbound_pr_guard.yaml', 'card', 'rules/registry/126-outbound_pr_guard.yaml', '6e2da4166518a6274a5dd42e64f1136da75b21252809febdac420083cbc48e8e', '2026-12-06'),
   ('rules/registry/127-director_refile_family.yaml', 'card', 'rules/registry/127-director_refile_family.yaml', '9a7809ed9f31980861159d80e31d4c7a1a0b2eac6d1eebdc4112d7830f3f773d', '2026-12-05'),
   ('rules/registry/128-rig_output_kept.yaml', 'card', 'rules/registry/128-rig_output_kept.yaml', '056e9a36506ee7086fcf9007d5f39255a4ad45870ba449ce2bd0a35bc3be9f49', '2026-12-05'),
-  ('rules/registry/129-handback_tree_moved.yaml', 'card', 'rules/registry/129-handback_tree_moved.yaml', '8050b0c86dee8cbd17dbbf759e4f490bbc354eb7d2fe99f99c579ccd3c5382fa', '2026-12-06'),
+  ('rules/registry/129-handback_tree_moved.yaml', 'card', 'rules/registry/129-handback_tree_moved.yaml', '76858a5792a9fcad7000eada72bd504f3c5dd89748aa745fad460e183051fa06', '2026-12-06'),
   ('rules/registry/129-own_gradle_gate.yaml', 'card', 'rules/registry/129-own_gradle_gate.yaml', '2128f4a73031205494beea357cc8aaacf5a89e330c7d9c1388151c235bf15f4e', '2026-12-06'),
   ('rules/registry/13-growth_lead.yaml', 'card', 'rules/registry/13-growth_lead.yaml', '10f2bc921dfca48c19d8785b4d9e22589f4cff4106898c02dcd82334146a84bd', '2026-10-04'),
   ('rules/registry/130-npm_ci_before_go.yaml', 'card', 'rules/registry/130-npm_ci_before_go.yaml', 'd4cf9f221d7bb565e9202b617fc995e07f7aecf2cfa981ab0203da5d3e7ee93b', '2026-12-07'),

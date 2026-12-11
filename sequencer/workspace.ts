@@ -213,11 +213,11 @@ export function committed(root: string, plan: number): void {
   if (tried(dir, ['diff', '--cached', '--quiet']) === null) git(dir, [...COMMITTER, 'commit', '-q', '-m', 'the builder\'s diff, for the measurer'])
 }
 
-/** A checkout whose HEAD moved off `base.sha`, so a restart that drops it would drop a commit. */
+/** A checkout whose HEAD holds commits on top of `base.sha`, so a restart that drops it would drop them. */
 export function ahead(root: string, plan: number): boolean {
   const dir = join(planDir(root, plan), 'src')
-  const base = maybe(root, plan, 'base.sha')
-  return base !== null && cloned(dir) && headSha(dir) !== base.trim()
+  const base = maybe(root, plan, 'base.sha')?.trim()
+  return base !== undefined && cloned(dir) && headSha(dir) !== base && tried(dir, ['merge-base', '--is-ancestor', base, 'HEAD']) !== null
 }
 
 /**

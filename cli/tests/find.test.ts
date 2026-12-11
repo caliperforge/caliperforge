@@ -18,10 +18,11 @@ const sibling = (over: object = {}): object => ({ url: 'https://github.com/acme/
   repository: { nameWithOwner: 'acme/widget-py' }, ...over })
 const SIBLING = 'unclaimed: an open pull request in acme/widget-py names it https://github.com/acme/widget-py/pull/3'
 
-interface Canned { issue?: object; merged?: object[]; open?: object[]; siblings?: object[] }
+interface Canned { issue?: object; merged?: object[]; open?: object[]; siblings?: object[]; events?: object[] }
 
 function gh(c: Canned = {}): Read {
   return (args) => {
+    if (args[0] === 'api') return c.events ?? []
     if (args[0] === 'issue') return c.issue ?? issue()
     if (args[0] === 'search') return c.siblings ?? []
     if (args[1] === 'view') return { headRepositoryOwner: { login: 'stranger' } }
@@ -40,6 +41,23 @@ test('D1: a CEO sign-off answers wanted with no maintainer', () => {
   const found = find('acme/widget', 12, false, SIGNED, [], gh({ issue: issue({ comments: [] }) }))
   expect(found.park).toBeNull()
   expect(found.section).toContain('\n- wanted: yes — the CEO approved target 57 (0123456789ab)\n')
+})
+
+const labeled = (actor: object | null, event = 'labeled'): object => ({ event, actor, label: { name: 'accepted' } })
+
+test("a merger's label answers wanted", () => {
+  const found = find('acme/widget', 12, false, null, [], gh({ issue: issue({ comments: [] }), events: [labeled({ login: 'keeper' })] }))
+  expect(found.park).toBeNull()
+  expect(found.section).toContain(`\n- wanted: yes — a maintainer labelled it accepted ${URL}\n`)
+})
+
+test.each([
+  { why: 'a non-merger label', event: labeled({ login: 'reporter' }) },
+  { why: "a merger's mention", event: labeled({ login: 'keeper' }, 'mentioned') },
+  { why: 'a label by a deleted account', event: labeled(null) },
+])('$why does not answer wanted', ({ event }) => {
+  expect(find('acme/widget', 12, false, null, [], gh({ issue: issue({ comments: [] }), events: [event] })).park)
+    .toBe(`wanted: no maintainer opened or commented on it, and it is on no board ${URL}`)
 })
 
 const SOURCE = 'https://github.com/acme/widget/pull/4#discussion_r9'

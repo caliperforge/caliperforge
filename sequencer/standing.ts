@@ -7,6 +7,7 @@ const HARNESS: Record<string, string[]> = {
     'Bash(cargo test --manifest-path prototypes/mldsa-signer-rs/Cargo.toml:*)', 'Bash(cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml:*)',
     'Bash(npm --prefix prototypes/upstream-pqc/ts ci)', 'Bash(npm --prefix prototypes/upstream-pqc/ts run test)',
     'Bash(npm --prefix prototypes/upstream-pqc/ts run test --:*)'],
+  [`${FORK}/fuzz-rig`]: ['Bash(npm test:*)', 'Bash(node src/cli.ts solana-install:*)'],
 }
 
 /** Only a hand-edited issue.md carries such a line: `carried` holds the brief writer's Standing to `STANDING`. */

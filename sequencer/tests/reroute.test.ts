@@ -197,7 +197,7 @@ test('a measured answer with nothing committed is not returned', () => {
   expect(returned(db, home, planById(db, 7))).toBeNull()
 })
 
-const HAND_RUN ='## Approach\n\nEstimate: 0 lines\n\n## Files\n\n- src/hello.ts\n'
+const HAND_RUN = '## Approach\n\nEstimate: 0 lines\n\n## Files\n\n- src/hello.ts\n'
 const LINES = `**Question:** how long does a tick take?
 **Would be wrong if:** a tick logs no time
 **Done when:** the time is measured

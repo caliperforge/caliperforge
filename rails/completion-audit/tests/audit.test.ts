@@ -150,7 +150,8 @@ const measured = (lead: string): string => `# Ask\n\n## Answer from the measurer
 
 test('undone reads the measurer answer lead only', () => {
   expect(undone(cannot('D2'), false, measured('D2 holds.')).outcome).toBe('pass')
-  expect(undone(cannot('D2'), false, measured('D1 holds.'))).toMatchObject({ outcome: 'refuse', spans: ['D2'], message: 'cannot-be-done: D2' })
+  const verdict = undone(cannot('D2'), false, measured('D1 holds.'))
+  expect([verdict.outcome, verdict.spans, verdict.message]).toEqual(['refuse', ['D2'], 'cannot-be-done: D2'])
 })
 
 test('undone passes a cannot-be-done G row', () => {

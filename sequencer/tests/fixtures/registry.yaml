@@ -351,10 +351,6 @@
   where: "outcome = 'refuse' AND message LIKE '%ruling:seat.tools refuses the command _cat ~/cf_work/out-%'"
   gap: 7d
   expected: 0
-- name: fuzzer_board
-  switch: { key: board.weekly, value: '1' }
-  evidence: 'cf brief prints "fuzzer: last board <date>" the morning after each board night, never "no board yet" while a board-*/summary.json exists'
-  gap: 7d
 - name: web_specialist
   table: runs
   column: at

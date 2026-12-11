@@ -316,3 +316,25 @@ test('weakened_ruled sees a ruling or a cap, not a pre-build park', () => {
   cap(1, '2026-10-02 10:00:00')
   expect(drift(capped, ruled, NOW)).toMatchObject([{ name: 'weakened_ruled', state: 'seen', newest: '2026-10-02 09:00:00' }])
 })
+
+test("handback_tree_moved skips a filed ticket's resume_at wake", () => {
+  const moved = REGISTRY.filter((e) => e.name === 'handback_tree_moved')
+  const states = (filed: number | null, before = false): string[] => {
+    const d = db()
+    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+    const log = (plan: number, kind: string, outcome: Event['outcome'], message: string): number =>
+      logged(d, { plan, kind, actor: 'tick', outcome, message, pointer: null, run: null }, '2026-10-02 10:00:00')
+    if (before) log(1, 'resume_at', 'pass', 'step 2')
+    log(1, 'rails', 'escalate', 'completion-audit: cannot-be-done: x')
+    if (filed !== null) {
+      log(filed, 'director', 'pass', 'file: x')
+      log(filed, 'resume_at', 'pass', 'step 2')
+    }
+    log(1, 'return', 'pass', 'step 3 → 2')
+    return drift(d, moved, NOW).map((r) => r.state)
+  }
+  expect(states(1)).toEqual([])
+  expect(states(null)).toEqual(['seen'])
+  expect(states(null, true)).toEqual(['seen'])
+  expect(states(2)).toEqual(['seen'])
+})

@@ -7,11 +7,22 @@ import { dropPlan, planById, rewind } from '../../store/plans.ts'
 import { tick } from '../index.ts'
 import { CARRY, checkout, get, git, maybe, put, SELF, srcDir } from '../workspace.ts'
 import { OURS, WORLDS } from './bases.ts'
-import { built, CARRIED, internalPlan, ours, stub, watched, world, type World } from './world.ts'
+import { approve, built, CARRIED, internalPlan, ours, stub, watched, world, type World } from './world.ts'
 
 const ID = 2
 const BRANCH = 'p2-let-an-internal-plan-run'
 const EDIT = 'export const edited = true'
+
+/** A `branch` one commit past `main` in `remote`, adding `file`: its tip. */
+function branched(remote: string, branch: string, file: string): string {
+  git(remote, ['checkout', '-q', '-b', branch])
+  writeFileSync(join(remote, file), 'export const branched = 1\n')
+  git(remote, ['add', '-A'])
+  git(remote, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', branch])
+  const tip = git(remote, ['rev-parse', 'HEAD']).trim()
+  git(remote, ['checkout', '-q', 'main'])
+  return tip
+}
 
 /** Our repo with a `redesign` branch one commit past `main`, and an internal plan whose ask names no base. */
 function redesign(): { w: World; tip: string } {
@@ -19,14 +30,7 @@ function redesign(): { w: World; tip: string } {
   dropPlan(w.db, 1)
   ours(w.root)
   internalPlan(w.db, w.root, ID)
-  const remote = join(w.root, 'remotes', SELF)
-  git(remote, ['checkout', '-q', '-b', 'redesign'])
-  writeFileSync(join(remote, 'redesign.ts'), 'export const redesign = 1\n')
-  git(remote, ['add', '-A'])
-  git(remote, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'redesign'])
-  const tip = git(remote, ['rev-parse', 'HEAD']).trim()
-  git(remote, ['checkout', '-q', 'main'])
-  return { w, tip }
+  return { w, tip: branched(join(w.root, 'remotes', SELF), 'redesign', 'redesign.ts') }
 }
 
 function gitless(run: () => void): void {
@@ -111,6 +115,24 @@ test('D1 a bold Base line after the title cuts the clone again', async () => {
 test('D3 a Base named mid-line leaves the cut on main', async () => {
   const { w } = await reasked((ask) => `${ask}\nBuilt on the new look (Base: redesign).\n`)
   expect(eventsOf(w.db, ID, 'base_recut')).toEqual([])
+})
+
+test('an outside ask gaining Base: feat/x at sha is cut again', async () => {
+  const w = world()
+  approve(w.db, w.target)
+  const tip = branched(join(w.root, 'remotes/acme/widget'), 'feat/x', 'feat.ts')
+  const wire = watched([], w.root, 1)
+  for (let at = 0; at < 3; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(() => git(srcDir(w.root, 1), ['config', 'cf.base'])).toThrow()
+  built(w.root, 1, EDIT)
+  put(w.root, 1, 'ask.md', `${get(w.root, 1, 'ask.md')}\n**Base:** feat/x at ${tip}\n`)
+  rewind(w.db, 1, 2)
+  await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(eventsOf(w.db, 1, 'base_recut')).toEqual([
+    { actor: 'workspace', outcome: 'pass', message: 'cut again from feat/x: the clone was cut from main' }])
+  expect(git(srcDir(w.root, 1), ['config', 'cf.base']).trim()).toBe('feat/x')
+  expect(get(w.root, 1, 'base.sha').trim()).toBe(tip)
+  expect(existsSync(join(srcDir(w.root, 1), 'feat.ts'))).toBe(true)
 })
 
 test('D3 a recut at review sends the plan back to the build', async () => {

@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
-import { checkout, cloned, maybe, type Checkout } from '../workspace.ts'
+import { checkout, cloned, fetchMain, maybe, put, type Checkout } from '../workspace.ts'
 import { git } from './bases.ts'
 import { world } from './world.ts'
 
@@ -113,6 +113,29 @@ test('D3 empty remotes throw and write no base', () => {
   }
 
   expect(() => checkout(w.root, 1, 'acme/widget', BRANCH, 'main', () => '')).toThrow(/couldn't find remote ref HEAD/)
+  expect(maybe(w.root, 1, 'base.sha')).toBeNull()
+})
+
+test('a Base: branch only upstream holds is cut at its sha', () => {
+  const w = world()
+  const upstream = join(w.root, 'remotes/acme/widget')
+  git(upstream, ['checkout', '-q', '-b', 'feat/x'])
+  committed(upstream, 'feat.ts', 'export const feat = 1\n')
+  const sha = head(upstream)
+  git(upstream, ['checkout', '-q', 'main'])
+  put(w.root, 1, 'ask.md', `# hello\n\n**Base:** feat/x at ${sha}\n`)
+
+  const out = checkout(w.root, 1, 'acme/widget', BRANCH, 'feat/x', () => '')
+  expect(out.base).toBe(sha)
+  expect(maybe(w.root, 1, 'base.sha')).toBe(`${sha}\n`)
+  expect(existsSync(join(out.dir, 'feat.ts'))).toBe(true)
+  expect(fetchMain(out.dir)).toBe(sha)
+})
+
+test('a Base: branch upstream lacks throws and writes no base', () => {
+  const w = world()
+
+  expect(() => checkout(w.root, 1, 'acme/widget', BRANCH, 'feat/gone', () => '')).toThrow(/couldn't find remote ref refs\/heads\/feat\/gone/)
   expect(maybe(w.root, 1, 'base.sha')).toBeNull()
 })
 

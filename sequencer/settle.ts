@@ -163,7 +163,7 @@ function workspace(db: Db, root: string, plan: PlanRow): { language: string | nu
  * Which repository the branch is cut in and what it is called: a stranger's repo and
  * `<repo>-<issue>[-<part>]-a<attempt>` for a target, or `asm/<plan>` once its parts have landed, our own repo and `p<plan>-<slug>` for an issue
  * of ours, the target's repo and `p<plan>-<slug>` for a part of an outside plan. Every way the clone is
- * our fork and the base is that repo's `main`, or our fork's `asm/<parent>` for a part, or the branch an internal ask's `Base:` line names.
+ * our fork and the base is that repo's `main`, or our fork's `asm/<parent>` for a part, or the branch an ask's `Base:` line names.
  */
 function treeOf(db: Db, root: string, plan: PlanRow): { repo: string; branch: string; from?: string | undefined; source?: string | undefined } | null {
   if (internal(plan)) {
@@ -173,7 +173,7 @@ function treeOf(db: Db, root: string, plan: PlanRow): { repo: string; branch: st
     return { repo, branch, from: onto(db, root, plan), source: repo === fork ? upstreamOf(root, plan) ?? undefined : undefined }
   }
   const row = targetOf(db, plan)
-  return row === null ? null : { repo: row.repo, branch: assembling(db, plan) ?? branchOf(row.repo, row.issue_no, plan.retries + 1, row.part) }
+  return row === null ? null : { repo: row.repo, branch: assembling(db, plan) ?? branchOf(row.repo, row.issue_no, plan.retries + 1, row.part), from: onto(db, root, plan) }
 }
 
 /** The first line goes in the span: two plans that threw differently must not match as `shared` and turn the lane off. */

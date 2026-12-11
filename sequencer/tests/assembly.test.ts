@@ -195,9 +195,10 @@ test('a pinned part\'s send leaving asm/1 unmoved is base:unmoved', async () => 
   expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(tip)
 })
 
-/** Part 2 with no target of its own, its ask naming `Base: widget-12-a1`, checked out from `from` and built. */
+/** Part 2 with no target of its own, its ask naming `Base: widget-12-a1` (on fork and upstream), checked out from `from` and built. */
 function untargeted(a: Assembly, from: string): string {
   const sha = branched(a)
+  git(a.fork, ['push', '-q', a.upstream, 'widget-12-a1'])
   put(a.w.root, ID, 'ask.md', `${get(a.w.root, ID, 'ask.md')}\nBase: widget-12-a1\n`)
   checkout(a.w.root, ID, 'acme/widget', 'p2-x', from)
   built(a.w.root, ID, 'export const landed = true')

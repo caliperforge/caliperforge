@@ -1888,11 +1888,22 @@ test('a red cargo test failing the same tests at base passes', () => {
 
 const FALCON = 'pqc::falcon512::key_check::tests::decodable_non_ntru_keys_are_rejected'
 
-test('a justfile rust-test red on the same tests at base passes', () => {
+test('a justfile rust-test refuses only tests red at base', () => {
   const { src, base, worktrees } = committed({ justfile: KEYCHAIN_JUST })
   const heard: string[] = []
   expect(formatted((args) => (args.includes('rust-test') ? failing([FALCON]) : OK), src, base, [], heard)).toBeNull()
   expect(heard).toEqual([`just --justfile justfile rust-test: ${FALCON} already fail at base ${base.slice(0, 12)}`])
+  const panic = 'error   key rejected\n'
+  const head: Ran = { ...failing([FALCON, 'b']), output: panic + failing([FALCON, 'b']).output }
+  const there: Ran = { ...failing([FALCON]), output: panic + failing([FALCON]).output }
+  const cwds: string[] = []
+  const run: Run = (args, cwd) => {
+    if (!args.includes('rust-test')) return OK
+    cwds.push(cwd)
+    return cwd === src ? head : there
+  }
+  expect(formatted(run, src, base, [])).toMatchObject({ script: 'test', output: head.output })
+  expect(cwds).toHaveLength(2)
   expect(worktrees()).toBe(1)
 })
 

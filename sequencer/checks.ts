@@ -154,7 +154,7 @@ export function gated(src: string, list: Gate[], run: Run, excused: string[] = [
     if (theirs !== null) { said?.(theirs); continue }
     const known = gate.script === 'test' ? older(src, gate, first.output, run) : null
     if (known !== null) { said?.(known); continue }
-    const left = gate.bin === 'cargo' ? null : fresh(src, gate, first.output, run, said)
+    const left = gate.script === 'sushi' ? fresh(src, gate, first.output, run, said) : null
     if (left?.length !== 0) return { script: gate.script, command, code: first.code, output: left === null ? tail(first.output) : left.join('\n'), tests: [], retried: false, ...inherited(src, gate, first.output, run) }
   }
   return null

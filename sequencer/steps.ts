@@ -7,6 +7,7 @@ import { vouched } from '../precedents/openings.ts'
 import { parse } from '../rails/diff.ts'
 import { building, filesOf, recorded, sharing, strays as recordStrays } from '../store/files.ts'
 import { eventsOf } from '../store/events.ts'
+import { stands } from '../store/stands.ts'
 import type { Db } from '../store/index.ts'
 import { partsOf } from '../store/parts.ts'
 import { holder, waitsFor } from '../store/slot.ts'
@@ -27,10 +28,11 @@ import { stood } from './stance.ts'
 import { hardware } from './hardware.ts'
 import { opened, push, reviewable, type Wire } from './push.ts'
 import { polled } from './unpolled.ts'
-import { diffOf, maybe, put } from './workspace.ts'
+import { diffOf, drop, maybe, put } from './workspace.ts'
 import { homeOf } from './home.ts'
 import { freshBase } from './merge.ts'
 import { hold } from './hold.ts'
+import { raised } from './parks.ts'
 import { publish } from './site.ts'
 import { landed } from './landed.ts'
 import { unlanded } from './unlanded.ts'
@@ -242,17 +244,20 @@ export function measure(db: Db, root: string, plan: PlanRow, read?: Read): Outco
   if (house !== null) return { outcome: 'refuse', spans: [`house/${row.repo}.md`], note: house }
   const park = checked(db, root, plan, row, read)
   if (park === null) {
+    drop(root, plan.id, 'parks.txt')
     if (row.state === 'parked') setTargetState(db, plan.target_id, 'ready')
     return stood(db, root, plan, row, read, span, pulse)
   }
   setTargetState(db, plan.target_id, 'parked')
+  raised(db, root, plan, park, span)
   const quiet = eventsOf(db, plan.id, 'measure').at(-1)?.message === park ? { quiet: true as const } : {}
   return { outcome: 'refuse', held: true, spans: [span], note: park, ...quiet }
 }
 
 /** A target `checked()` or `hardware()` parked: its newest step 0 note is one of the questions `find()` or `hardware()` parks on. */
 function rechecks(db: Db, plan: PlanRow): boolean {
-  return target(db, plan)?.state === 'parked' && /^(?:wanted|unclaimed|shape|hardware): /.test(eventsOf(db, plan.id, 'measure').at(-1)?.message ?? '')
+  const row = target(db, plan)
+  return row?.state === 'parked' && !stands(db, plan.id, 'parked', row.repo) && /^(?:wanted|unclaimed|shape|hardware): /.test(eventsOf(db, plan.id, 'measure').at(-1)?.message ?? '')
 }
 
 function checked(db: Db, root: string, plan: PlanRow, row: Target, read: Read): string | null {

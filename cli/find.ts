@@ -20,6 +20,8 @@ const Issue = z.object({
   projectItems: z.array(z.object({ title: z.string() })),
 })
 
+const Events = z.array(z.object({ event: z.string(), actor: Login.nullable(), label: z.object({ name: z.string() }).optional() }))
+
 const Merged = z.array(z.object({
   url: z.string(),
   author: Login.nullable(),
@@ -47,7 +49,7 @@ export function find(repo: string, no: number, carded: boolean, signed: Signed |
     '--json', 'url,author,mergedBy,body,additions,deletions,files']))
   const mergers = logins(merged.map((p) => p.mergedBy))
   const answers = Object.entries({
-    wanted: wanted(row, mergers, signed, openings),
+    wanted: wanted(repo, row, mergers, signed, openings, read),
     unclaimed: unclaimed(repo, row, carded, read),
     shape: shape(merged, mergers),
   })
@@ -56,10 +58,13 @@ export function find(repo: string, no: number, carded: boolean, signed: Signed |
   return { section: `${CHECK}\n\n${lines.join('\n')}\n`, park: refused === undefined ? null : `${refused[0]}: ${refused[1].says}` }
 }
 
-function wanted(row: z.infer<typeof Issue>, mergers: string[], signed: Signed | null, openings: Opening[]): Answer {
+function wanted(repo: string, row: z.infer<typeof Issue>, mergers: string[], signed: Signed | null, openings: Opening[], read: Read): Answer {
   if (mergers.includes(row.author.login)) return { yes: true, says: `a maintainer opened it ${row.url}` }
   const said = row.comments.find((c) => mergers.includes(c.author.login))
   if (said !== undefined) return { yes: true, says: `a maintainer commented ${said.url}` }
+  const label = Events.parse(read(['api', `repos/${repo}/issues/${String(row.number)}/events?per_page=${String(WINDOW)}`]))
+    .find((e) => e.event === 'labeled' && e.actor !== null && mergers.includes(e.actor.login))?.label
+  if (label !== undefined) return { yes: true, says: `a maintainer labelled it ${label.name} ${row.url}` }
   const bodies = [row.body, ...row.comments.map((c) => c.body)].join('\n')
   const vouched = openings.find((o) => bodies.includes(o.source)
     || new RegExp(`(?<![\\w/-])${escape(o.area.replace(/:.*/s, ''))}(?![\\w/-])`).test(`${row.title}\n${row.body}`))

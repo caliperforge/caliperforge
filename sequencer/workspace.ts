@@ -157,7 +157,7 @@ export function remote(base: string, slug: string): string {
 /**
  * The ref a tree is cut from and landed on. A plan on our own repo has `origin` and `upstream` the same
  * repository -- ours -- so for it this ref is `origin/main` exactly; for a target it is the stranger's
- * default branch, which our fork may sit behind; for a part of an outside plan it is our fork's `asm/<parent>`.
+ * default branch, or the upstream branch its `Base:` line names, which our fork may sit behind; for a part of an outside plan it is our fork's `asm/<parent>`.
  */
 export const MAIN = 'refs/remotes/upstream/main'
 
@@ -165,7 +165,7 @@ export const MAIN = 'refs/remotes/upstream/main'
 export function fetchMain(dir: string): string {
   git(dir, ['fetch', '--no-tags', 'origin', '+HEAD:refs/remotes/origin/main'])
   const from = assembled(dir)
-  git(dir, from === null ? ['fetch', '--no-tags', 'upstream', `+HEAD:${MAIN}`] : ['fetch', '--no-tags', 'origin', `+${from}:${MAIN}`])
+  git(dir, ['fetch', '--no-tags', from?.startsWith('asm/') === true ? 'origin' : 'upstream', `+${from === null ? 'HEAD' : `refs/heads/${from}`}:${MAIN}`])
   return git(dir, ['rev-parse', MAIN]).trim()
 }
 

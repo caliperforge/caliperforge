@@ -18,7 +18,7 @@ import { unrelayed } from '../relayed.ts'
 import { unran } from '../reproduced.ts'
 import { languageFor } from '../route.ts'
 import type { Wire } from '../push.ts'
-import { checkout, maybe, planDir, put, SELF, srcDir } from '../workspace.ts'
+import { checkout, git, maybe, planDir, put, SELF, srcDir } from '../workspace.ts'
 import { PARENT } from '../parent.ts'
 import { gates } from '../../store/approvals.ts'
 import { pushedRow } from '../../store/deliverables.ts'
@@ -669,6 +669,7 @@ test('D5: a split whose parts all say none queues them at once', async () => {
 test('D1: an approved outside split files our parts on asm/<plan>', async () => {
   const out = world()
   approve(out.db, out.target)
+  git(join(out.root, 'remotes/acme/widget'), ['branch', 'widget-12-a1'])
   put(out.root, 1, 'ask.md', `${maybe(out.root, 1, 'ask.md') ?? ''}\nBase: widget-12-a1\n**Base:** widget-12-a1\n`)
   const log: string[] = []
   await briefed(out, 1, PARTS, log)

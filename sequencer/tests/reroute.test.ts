@@ -7,8 +7,10 @@ import { migrate, open, type Db } from '../../store/index.ts'
 import { pipeNamed, planById } from '../../store/plans.ts'
 import { question } from '../../templates/research.ts'
 import { rig } from '../../templates/rig.ts'
-import { byHand, rerouted, UNBUILT, unresearchable, WHY } from '../reroute.ts'
-import { diffOf, git, headSha, maybe, planDir, put, srcDir } from '../workspace.ts'
+import { undone } from '../../rails/completion-audit/index.ts'
+import { byHand, rerouted, returned, UNBUILT, unresearchable, WHY } from '../reroute.ts'
+import { kernel } from '../steps.ts'
+import { committed, diffOf, git, headSha, maybe, planDir, put, srcDir } from '../workspace.ts'
 
 const repo = join(import.meta.dirname, '../..')
 const ASK = 'the ask\n'
@@ -163,6 +165,36 @@ test('a cannot-be-done build moves with its diff committed', () => {
   expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research', step: 0 })
   expect([git(src, ['show', 'HEAD:a.ts']), git(src, ['status', '--porcelain'])]).toEqual(['export const a = 1\n', ''])
   expect(diffOf(home, 7)).toContain('+++ b/a.ts')
+})
+
+const MEASURED = 'D1 holds: the probe measured it.\n\n## Would be wrong if\n\nD2 fails.\n\n## Still unknown\n\nnone'
+
+const measuring = (commit: boolean) => {
+  const { db, home } = built()
+  const src = cut(home)
+  db.exec("UPDATE plans SET template = 'research', lane = 'research', step = 4 WHERE id = 7")
+  writeFileSync(join(src, 'a.ts'), 'export const a = 1\n')
+  if (commit) committed(home, 7)
+  handback(home, ...CANNOT)
+  put(home, 7, 'issue.prev.md', ISSUE)
+  put(home, 7, 'answer.md', MEASURED)
+  return { db, home }
+}
+
+test('a measured answer returns a built plan to step 3', () => {
+  const { db, home } = measuring(true)
+  expect(kernel(db, home, planById(db, 7))).toEqual({ outcome: 'pass', spans: [], note: 'measured answer: back to the machine lane at step 3', rewind: 3 })
+  expect(planById(db, 7)).toMatchObject({ template: 'pr_path', lane: 'machine' })
+  const issue = maybe(home, 7, 'issue.md') ?? ''
+  expect(issue).toBe(`${ISSUE}\n## Answer from the measurer (${new Date().toISOString().slice(0, 10)})\n\n${MEASURED}\n`)
+  const fence = maybe(home, 7, 'step-2.handback.md') ?? ''
+  expect(undone(fence, false, issue)).toMatchObject({ outcome: 'refuse', spans: ['D2'], message: 'cannot-be-done: D2' })
+  expect(undone(fence, false, issue.replace('D1 holds', 'D1 and D2 hold')).outcome).toBe('pass')
+})
+
+test('a measured answer with nothing committed is not returned', () => {
+  const { db, home } = measuring(false)
+  expect(returned(db, home, planById(db, 7))).toBeNull()
 })
 
 const HAND_RUN = '## Approach\n\nEstimate: 0 lines\n\n## Files\n\n- src/hello.ts\n'

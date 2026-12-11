@@ -4,7 +4,7 @@ import { parseDocument } from 'yaml'
 import { z } from 'zod'
 import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
-import { maybe, put } from './workspace.ts'
+import { maybe, put, tried } from './workspace.ts'
 
 export const UNRUN = 'no fork workflow runs this change; local checks stand as CI'
 
@@ -73,9 +73,14 @@ export function dispatchable(dir: string): string[] {
   return events(dir).filter(([, on]) => on !== null && 'workflow_dispatch' in on && ('push' in on || 'pull_request' in on)).map(([f]) => f)
 }
 
+/** GitHub dispatches only a workflow its default branch holds; any other answers 404. */
+export function startable(dir: string): string[] {
+  return dispatchable(dir).filter((f) => tried(dir, ['cat-file', '-e', `refs/remotes/origin/main:.github/workflows/${f}`]) !== null)
+}
+
 /** The owed workflow files with no run that a hand start can still give one. */
 export function unstarted(dir: string, absent: string[]): string[] {
-  return dispatchable(dir).filter((f) => absent.includes(`.github/workflows/${f}`))
+  return startable(dir).filter((f) => absent.includes(`.github/workflows/${f}`))
 }
 
 /** Once per tip: a tick that waits on the dispatched runs starts none again. */

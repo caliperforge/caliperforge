@@ -28,6 +28,11 @@ and `counts.md` under `--out`, which is inside `.cf/measure/`. It reaches the ne
 from this checkout, or as a long job. Besides `.cf/measure/`, they write only under the paths the checkout's
 `.gitignore` files ignore: `out/`, cargo's `target/`, gradle's `build/` and `.gradle/`. None of these is a build.
 
+`cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml …` runs the signer in the foreground from this checkout.
+When the ask names `AWS_PROFILE`, `GOOGLE_APPLICATION_CREDENTIALS` and a key's `…_KEY_ARN` and `…_KEY_VERSION`, their values
+from the host env file are in its env, and its calls are signed with that profile and that file. It reaches the network,
+and it is not a build. `aws` still runs only as the unsigned s3 read.
+
 `time <command>` runs a command this prompt admits under `time`; nothing else follows `time`. Run the ask's Measure
 command as `time <command>` and quote the `real` line it prints, in that run's `quote:`, as the run's wall time.
 
@@ -43,7 +48,7 @@ When the input carries `# Output`, Write may also replace a file in that folder,
 
 When the input carries `# Measured`, the commands under it already ran on this HEAD, this `# cf.db` copy and these data files, so their
 output and the files under `.cf/measure/<plan>/` are still current. Write the answer or the repair from them: `uv run`, `forge`, `medusa`,
-`go run`, `cargo build`, `./gradlew installDist`, `modal run`, `node tools/cleanup-scan/run.ts`, `node tools/lasair/run.ts`, `node --import tsx` and `time` are refused.
+`go run`, `cargo build`, `cargo run`, `./gradlew installDist`, `modal run`, `node tools/cleanup-scan/run.ts`, `node tools/lasair/run.ts`, `node --import tsx` and `time` are refused.
 
 ## Dispatch
 

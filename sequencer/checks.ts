@@ -8,7 +8,7 @@ import { slotWait, waits, type Waited } from '../store/readings.ts'
 import { exitedOutside } from './exited.ts'
 import { checkouts, gates, type Gate, type Outside, type OutsideLanguage, unclone, waived } from './gates.ts'
 import { free as unweigh, take } from './heavy.ts'
-import { fresh, inherited, unowned } from './inherited.ts'
+import { fresh, inherited, older, unowned } from './inherited.ts'
 import type { Outcome } from './kind.ts'
 import { lock } from './lock.ts'
 import { contained, subprojects } from './loose.ts'
@@ -152,6 +152,8 @@ export function gated(src: string, list: Gate[], run: Run, excused: string[] = [
     if (unfinished !== null) return { script: gate.script, command, code: first.code, output: tail(first.output), tests: [], retried: false, capped: true, unfinished }
     const theirs = gate.script === 'format' ? unowned(src, gate, first.output, touched, run) : null
     if (theirs !== null) { said?.(theirs); continue }
+    const known = gate.script === 'test' ? older(src, gate, first.output, run) : null
+    if (known !== null) { said?.(known); continue }
     const left = gate.bin === 'cargo' ? null : fresh(src, gate, first.output, run, said)
     if (left?.length !== 0) return { script: gate.script, command, code: first.code, output: left === null ? tail(first.output) : left.join('\n'), tests: [], retried: false, ...inherited(src, gate, first.output, run) }
   }

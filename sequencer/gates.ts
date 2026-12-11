@@ -188,7 +188,7 @@ function rust(src: string, outside: Outside, excused: string[]): Gate[] {
   const format: Gate = { script: 'format', bin: 'cargo', args: formatLine(src), dir: root, ...(outside.base === undefined ? {} : { base: outside.base }) }
   if (outside.tests !== undefined) return [format, ...outside.tests.map((args) => ({ script: args[0] === 'clippy' ? 'lint' : 'test', bin: 'cargo', args, dir: root }))]
   const lint: Gate[] = outside.ours === true ? [{ script: 'lint', bin: 'cargo', args: ['clippy', '--all-targets', '--', '-D', 'warnings'], dir: root }] : []
-  const theirs = tested(src, own)
+  const theirs = tested(src, own).map((gate) => ({ ...gate, ...(outside.base === undefined ? {} : { base: outside.base }) }))
   if (theirs.length > 0) return [format, ...lint, ...theirs]
   const crates = unique(own.map((f) => crate(src, f)).filter((c): c is Crate => c !== null))
   const through = excused.some((span) => crates.some((c) => c.name === /^-p (\S+)/.exec(span)?.[1]))

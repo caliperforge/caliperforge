@@ -53,6 +53,21 @@ export function unowned(src: string, gate: Gate, output: string, touched: string
   return there !== null && files.every((f) => there.includes(f)) ? `${gate.bin} ${gate.args.join(' ')}: ${files.join(', ')} already fail at base ${base.slice(0, 12)}, outside the diff` : null
 }
 
+const FAILED = /^test (\S+) \.\.\. FAILED$/gm
+
+/** The line excusing a red test gate whose every `test <name> ... FAILED` is red at `gate.base` too; null otherwise. */
+export function older(src: string, gate: Gate, output: string, run: Run): string | null {
+  const base = gate.base
+  const tests = failed(output)
+  if (base === undefined || tests.length === 0) return null
+  const there = atBase(src, base, (tree) => failed(run(gate.args, join(tree, gate.dir), gate.bin).output))
+  return there !== null && tests.every((t) => there.includes(t)) ? `${gate.bin} ${gate.args.join(' ')}: ${tests.join(', ')} already fail at base ${base.slice(0, 12)}` : null
+}
+
+function failed(output: string): string[] {
+  return [...new Set([...output.matchAll(FAILED)].map((m) => m[1] ?? ''))]
+}
+
 function misformatted(output: string, cwd: string, dir: string): string[] {
   return [...new Set([...output.matchAll(DIFF_IN)].map((m) => join(dir, keyOf(m[1] ?? '', cwd))))]
 }

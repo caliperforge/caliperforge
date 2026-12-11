@@ -96,7 +96,7 @@ export function built(db: Db, root: string, id: number, why: string): string {
   return lane
 }
 
-/** A plan part b moved from a built pr_path goes back to step 3, its brief carrying the measured answer. */
+/** A research plan moved from a built pr_path goes back to step 3, its brief carrying the measured answer. */
 export function returned(db: Db, root: string, plan: PlanRow): Outcome | null {
   const prev = maybe(root, plan.id, 'issue.prev.md')
   const rows = carried(maybe(root, plan.id, 'step-2.handback.md') ?? '')

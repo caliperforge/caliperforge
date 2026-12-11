@@ -12,6 +12,7 @@ tools:
   - Bash(medusa:*)
   - Bash(go run:*)
   - Bash(cargo build:*)
+  - Bash(cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml:*)
   - Bash(./gradlew installDist:*)
   - Bash(modal run:*)
   - Bash(aws s3:*)

@@ -223,7 +223,7 @@ async function gathering(db: Db, root: string, plan: PlanRow, step: Step, provid
     last}\n\n# Its sources, [source:n] counting from 1\n\n${get(root, plan.id, 'sources.json')}`}${runs === null ? '' : `\n\n# HEAD\n\n${headSha(clone ?? srcDir(root, plan.id))}`}${
     out === undefined ? '' : `\n\n# Output\n\n${out}`}${job ?? ''}${runs === 'measurer' ? ceiling(budget(db, plan.id)) : ''}${
     kept.input}${runs === null ? before('.cf/draft.md') : runs === 'measurer' && clone === null ? before('.cf/measure/draft.md') : ''}`
-  const fires: Provider = runs === null ? { ...provider, fire: (packet) => provider.fire({ ...packet, idle: Number.POSITIVE_INFINITY }) } : runs === 'measurer' && clone === null ? scratched(root, plan, provider, kept.measured) : provider
+  const fires: Provider = runs === null ? { ...provider, fire: (packet) => provider.fire({ ...packet, idle: Number.POSITIVE_INFINITY }) } : runs === 'measurer' && clone === null ? scratched(root, plan, provider, kept.measured, ask) : provider
   const draft = join(srcDir(root, plan.id), '.cf/draft.md')
   rmSync(draft, { force: true })
   const prior = runs === 'measurer' && clone === null ? transcripts(db, plan.id, step.step).length : 0

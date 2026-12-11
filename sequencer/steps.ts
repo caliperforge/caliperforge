@@ -22,6 +22,7 @@ import { approved, approvedPlan, batch, ceoApproved } from './approve.ts'
 import type { Outcome } from './kind.ts'
 import { preReview } from './rails.ts'
 import { readyGate, proven, repoOf, target, type Target } from './ready.ts'
+import { returned } from './reroute.ts'
 import { stood } from './stance.ts'
 import { hardware } from './hardware.ts'
 import { opened, push, reviewable, type Wire } from './push.ts'
@@ -140,7 +141,7 @@ export function kernel(db: Db, root: string, plan: PlanRow, wire?: Wire, read?: 
   if (step.name === 'pack') return pack(db, root, plan)
   if (step.name === 'score') return plan.template === 'bench' ? scored(db, root, plan) : score(db, root, plan, step)
   if (step.name === 'null_check') return nullChecked(db, root, plan)
-  if (step.name === 'question' || step.name === 'record') return step.name === 'question' ? question(root, plan) : record(db, root, plan, wire)
+  if (step.name === 'question' || step.name === 'record') return step.name === 'question' ? question(root, plan) : returned(db, root, plan) ?? record(db, root, plan, wire)
   if (step.name === 'read') return reading(db, root, plan)
   if (step.name === 'ideas') return ideas(db, root, plan)
   if (step.name === 'log') return log(db, root, plan)

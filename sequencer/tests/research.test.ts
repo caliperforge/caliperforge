@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -871,6 +871,23 @@ test('measure D1: a Measure line fires measurer with HEAD', async () => {
   expect(ran(w)).toEqual(['measurer'])
   expect(JSON.parse(maybe(w.root, 1, 'runs.json') ?? '')).toEqual([{ command: RUN, output: 'cold start:\n  41 ms' }])
   expect(existsSync(join(srcDir(w.root, 1), '.cf/measure/suite'))).toBe(false)
+})
+
+test('a measurer carries the credential pointers the ask names', async () => {
+  home()
+  const file = join(mkdtempSync(join(tmpdir(), 'cf-env-')), 'env')
+  const pointers = { AWS_PROFILE: 'cf-pq-spike', GOOGLE_APPLICATION_CREDENTIALS: '/keys/gcp.json', SIGNER_KEY_ARN: 'arn:aws:kms:x', SIGNER_KEY_VERSION: '3' }
+  writeFileSync(file, Object.entries({ ...pointers, AWS_SECRET_ACCESS_KEY: 'secret', MAIL_IMAP_PASSWORD: 'pw' }).map(([k, v]) => `${k}=${v}\n`).join(''))
+  chmodSync(file, 0o600)
+  vi.stubEnv('CF_ENV_FILE', file)
+  const named = [...Object.keys(pointers), 'AWS_SECRET_ACCESS_KEY', 'MAIL_IMAP_PASSWORD', 'OTHER_KEY_ARN']
+  for (const key of named) vi.stubEnv(key, '')
+  const w = researching(`${MEASURE}**Keys:** ${named.map((k) => `\`${k}\``).join(', ')}\n`)
+  const head = headed(w)
+  question(w.root, plan(w.db, 1))
+  const seen: Packet[] = []
+  await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p)))
+  expect(seen[0]?.env).toEqual({ ...pointers, TMPDIR: join(srcDir(w.root, 1), '.cf/measure/1/tmp') })
 })
 
 test('a measurer runs npm ci first only where a lockfile sits bare', async () => {

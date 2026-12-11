@@ -14,7 +14,7 @@ test('D7: the manifest runs uv and writes only .cf/measure', () => {
   expect(seat(root, 'measurer').manifest).toEqual({
     seat: 'measurer', model: 'claude-opus-5-5', effort: 'medium',
     tools: ['Read', 'Grep', 'Glob', 'WebFetch', 'Write', 'Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(go run:*)', 'Bash(cargo build:*)',
-      'Bash(./gradlew installDist:*)', 'Bash(modal run:*)', 'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(node --import tsx:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)',
+      'Bash(cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml:*)', 'Bash(./gradlew installDist:*)', 'Bash(modal run:*)', 'Bash(aws s3:*)', 'Bash(node src/cli.ts:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(node --import tsx:*)', 'Bash(git worktree add:*)', 'Bash(git submodule update --init:*)',
       'Bash(gh api:*)', 'Bash(gh workflow run:*)', 'Bash(cf research check:*)', 'Bash(time:*)', 'Bash(cat:*)'],
     write_paths: ['.cf/measure'],
   })
@@ -60,6 +60,24 @@ test('the gate admits go run, cargo build and gradlew installDist', () => {
     'time rm -rf out', 'time node scripts/x.ts', 'time go run . > out/x', 'time', 'time time go run .']) {
     expect(ran(command)).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('ruling:seat.tools') as string } })
   }
+})
+
+test('the gate runs the signer and no signed aws call', () => {
+  const { manifest, prompt } = seat(root, 'measurer')
+  const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'), true)
+  const ran = (command: string) => gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
+  const crate = 'cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml'
+  expect(ran(`${crate} --release --bin mldsa-sign -- --help`)).toEqual({ continue: true })
+  for (const command of ['aws iam list-users', 'aws kms sign --key-id x --profile cf-pq-spike', 'cargo run --manifest-path adapters/rust/Cargo.toml',
+    `${crate} && aws iam list-users`, 'cargo run']) {
+    expect(ran(command)).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: expect.stringContaining('ruling:seat.tools') as string } })
+  }
+})
+
+test('the prompt runs the signer with the named credentials', () => {
+  const signer = seat(root, 'measurer').prompt.split('\n\n').find((p) => p.includes('mldsa-signer-rs')) ?? ''
+  for (const part of ['`cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml …`', '`AWS_PROFILE`', '`GOOGLE_APPLICATION_CREDENTIALS`',
+    '`…_KEY_ARN`', '`…_KEY_VERSION`', 'host env file', 'it is not a build', 'unsigned s3 read']) expect(signer).toContain(part)
 })
 
 test('the gate runs node --import tsx and cat inside the checkout', () => {
@@ -156,7 +174,7 @@ test('the measurer checks its draft before handing in', () => {
 
 test('the prompt answers from # Measured without measuring', () => {
   const measured = seat(root, 'measurer').prompt.split('\n\n').find((p) => p.includes('`# Measured`')) ?? ''
-  for (const part of ['`.cf/measure/<plan>/`', '`uv run`', '`forge`', '`medusa`', '`go run`', '`cargo build`', '`./gradlew installDist`', '`modal run`',
+  for (const part of ['`.cf/measure/<plan>/`', '`uv run`', '`forge`', '`medusa`', '`go run`', '`cargo build`', '`cargo run`', '`./gradlew installDist`', '`modal run`',
     '`node tools/cleanup-scan/run.ts`', '`node tools/lasair/run.ts`', '`node --import tsx`', '`time`', 'are refused']) expect(measured).toContain(part)
 })
 

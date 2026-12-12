@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import type { Note } from '../../reviews/verdict.ts'
+import { without } from '../../rails/diff.ts'
 import { record as stamp } from '../../rails/record.ts'
 import { digestOf } from '../../store/approvals.ts'
 import { lastChecks } from '../../store/checks.ts'
@@ -11,7 +12,7 @@ import { verdictRows } from '../../store/verdict.ts'
 import { at } from '../../templates/pr-path.ts'
 import { landed } from '../notes.ts'
 import { checked } from '../seat.ts'
-import { diffOf, srcDir } from '../workspace.ts'
+import { checkout, diffOf, put, srcDir } from '../workspace.ts'
 import { internalPlan, plan, world } from './world.ts'
 
 const NOTE: Note = { file: 'docs/notes.md', line: 1, old: 'teh', new: 'the', why: 'typo', kind: 'text' }
@@ -51,6 +52,26 @@ test('D1 D2 a landed note re-stamps the checks pass', () => {
   const diff = diffOf(root, 1)
   expect(rows(db, 1)).toBe(2)
   expect(lastChecks(db, 1)).toEqual({ outcome: 'pass', subject_digest: digestOf(diff), message: 'checks re-stamped after notes' })
+  const { checks } = checked(db, root, plan(db, 1), srcDir(root, 1), diff)
+  expect(checks).toContain('just --justfile Justfile')
+  expect(checks).not.toContain('No gate ran for')
+})
+
+test('a landed note re-stamps a pass that left out rewritten files', () => {
+  const { db, root } = world()
+  checkout(root, 1, 'acme/widget', 'widget-12-a1')
+  record(db, 1, ['ruby/lib/pay_kit/config.rb', 'docs/notes.md'].map((path) => ({ path, is_new: false })))
+  lay(root, 1, {
+    'ruby/Justfile': 'install:\n    bundle install\n\nlint:\n    bundle exec standardrb\n\ntest:\n    x\n',
+    'ruby/lib/pay_kit/config.rb': 'x\n',
+    'docs/notes.md': 'teh notes\n',
+    'cases/a.json': '0.42',
+  })
+  put(root, 1, 'step-3.rewritten', 'cases/a.json')
+  passed(db, 1, digestOf(without(diffOf(root, 1), ['cases/a.json'])))
+  landed(db, root, plan(db, 1), at(4), [NOTE])
+  const diff = diffOf(root, 1)
+  expect(lastChecks(db, 1)).toEqual({ outcome: 'pass', subject_digest: digestOf(without(diff, ['cases/a.json'])), message: 'checks re-stamped after notes' })
   const { checks } = checked(db, root, plan(db, 1), srcDir(root, 1), diff)
   expect(checks).toContain('just --justfile Justfile')
   expect(checks).not.toContain('No gate ran for')

@@ -39,7 +39,7 @@ import { UNRUN } from '../triggers.ts'
 import { drift } from '../drift.ts'
 import { addSetting } from '../../store/drift.ts'
 import { REGISTRY } from './drifting.ts'
-import { GREETED, MANUAL, SCHEDULED, TEX } from './bases.ts'
+import { GREETED, KEYCHAIN as KEYCHAIN_DIFF, MANUAL, SCHEDULED, TEX } from './bases.ts'
 import { started } from '../signals.ts'
 import { closed } from '../unpolled.ts'
 import { approve, builds, built, CARRIED, copied, dropping, internalPlan, KOTLIN, once, ours, owning, PASS, plan, PR, REFUSE, rerunning, RUN, runsAfter, runsOn, scored, stub, tip, TYPESCRIPT, watched, WORDS, world, type World } from './world.ts'
@@ -292,6 +292,55 @@ test('a gate that rewrites a diffed file still lists its row', async () => {
   expect(seen[0]?.prompt).toContain('+// gated')
   expect(seen[0]?.prompt).toContain('# Checks that ran\n\n- kotlin | kotlin | gradle installDist test | pass')
   expect(seen[0]?.prompt).not.toContain('No gate ran for')
+})
+
+test('a TypeScript + Go diff keeps both gates after a rewrite', async () => {
+  const w = world()
+  dropPlan(w.db, 1)
+  ours(w.root, KEYCHAIN_DIFF, false, 'caliperforge/keychain-diff')
+  internalPlan(w.db, w.root, 2, undefined, undefined, undefined, 'caliperforge/keychain-diff')
+  const src = srcDir(w.root, 2)
+  const edit = (): void => {
+    built(w.root, 2, 'export const go = 1')
+    writeFileSync(join(src, 'internal/runner/cases_test.go'), 'package runner\n\n// gated\n')
+  }
+  const wire = watched([], w.root, 2)
+  for (let at = 0; at < 2; at += 1) await tick(w.db, w.root, builds(edit), undefined, undefined, wire)
+  record(w.db, 2, ['src/hello.ts', 'internal/runner/cases_test.go'].map((path) => ({ path, is_new: false })))
+  await tick(w.db, w.root, builds(edit), undefined, undefined, wire)
+  const bin = mkdtempSync(join(tmpdir(), 'cf-bin-'))
+  for (const tool of ['go', 'gofmt']) writeFileSync(join(bin, tool), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+  const path = process.env.PATH
+  process.env.PATH = `${bin}:${path ?? ''}`
+  const gated = await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire).finally(() => { process.env.PATH = path })
+  expect(gated[0]).toMatchObject({ step: 3, outcome: 'pass' })
+  expect(maybe(w.root, 2, 'step-3.rewritten')).toBe('cases/a.json')
+  execFileSync('npm', ['run', 'test'], { cwd: src, stdio: 'ignore' })
+  await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  const seen: Packet[] = []
+  await tick(w.db, w.root, stub(CARRIED, 0, PASS, (p) => seen.push(p)), undefined, undefined, wire)
+  const go = ['gofmt -s -l .', 'go vet ./...', 'go test ./...'].map((c) => `- go | . | ${c} | pass`)
+  expect(seen[0]?.prompt.split('# Checks that ran\n\n')[1]?.split('\n\n# ')[0]).toBe(['- typescript | . | npm run test | pass', ...go].join('\n'))
+})
+
+test('a pass on GitHub CI after a local rewrite keeps its gates', async () => {
+  const w = world()
+  dropPlan(w.db, 1)
+  ours(w.root, KEYCHAIN_DIFF)
+  internalPlan(w.db, w.root, 2)
+  const wire = watched([], w.root, 2)
+  for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(maybe(w.root, 2, 'step-3.rewritten')).toBe('cases/a.json')
+  record(w.db, 2, [{ path: 'cases/a.json', is_new: false }])
+  addSetting(w.db, { key: 'checks.where', value: 'ci', who: 'ceo', origin_kind: 'ruling', origin_ref: 'ceo-2026-09-26', set_at: '2026-09-26' })
+  rewind(w.db, 2, 3)
+  const fired = await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(fired[0]?.note).toContain('checks ran on GitHub CI')
+  expect(maybe(w.root, 2, 'step-3.rewritten')).toBeNull()
+  await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  const seen: Packet[] = []
+  await tick(w.db, w.root, stub(CARRIED, 0, PASS, (p) => seen.push(p)), undefined, undefined, wire)
+  expect(seen[0]?.prompt.split('# Checks that ran\n\n')[1]?.split('\n\n# ')[0]).toBe('- typescript | . | every script the checkout names (npm, the tests this plan\'s files reach) | pass')
 })
 
 test('a firing seat holds a now row the lap clears', async () => {

@@ -853,7 +853,7 @@
 - name: open_findings_at_signoff
   table: events
   column: at
-  where: "kind = 'open_findings' AND actor = 'signoff'"
+  where: "kind IN ('open_findings', 'skipped_tests') AND actor = 'signoff'"
   gap: 7d
   expected: 0
 - name: throttle_no_stuck

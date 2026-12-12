@@ -1,12 +1,27 @@
 import type { Board } from '../rails/ci-green/index.ts'
-import { parse } from '../rails/diff.ts'
-import { template } from '../store/facts.ts'
+import { parse, type FileDiff } from '../rails/diff.ts'
+import { conventionsOf } from '../rails/test-weakened/languages.ts'
+import { template, type Fact } from '../store/facts.ts'
 import type { Profile } from '../store/profile.ts'
 import { CONVENTIONAL, shaped } from './conventions.ts'
 import { BOARD, said, title } from './push.ts'
 import { diffOf, get, maybe, srcDir } from './workspace.ts'
 
 const TEST = /(^|\/)(tests?|spec|__tests__)\/|[._](test|spec)\.|Tests?\./
+const SKIPPING = /["'`]skipping\b/i
+
+/** Step 3 keeps no per-test result, so a test file the diff gives a skip line is read as not run. */
+export function tested(diff: string): { ran: string[]; skipped: string[] } {
+  const files = parse(diff).filter((f) => TEST.test(f.path))
+  const skips = (f: FileDiff): boolean => f.added.some((l) => conventionsOf(f.path).skip.test(l.text) || SKIPPING.test(l.text))
+  return { ran: files.filter((f) => !skips(f)).map((f) => f.path), skipped: files.filter(skips).map((f) => f.path) }
+}
+
+export function testedFacts(diff: string): Fact[] {
+  const { ran, skipped } = tested(diff)
+  return [...(ran.length === 0 ? [] : [{ name: 'tested in', ok: true, says: ran.join(', ') }]),
+    ...(skipped.length === 0 ? [] : [{ name: 'skipped', ok: false, says: `${skipped.join(', ')}: needs live credentials, not run` }])]
+}
 
 export function prTitle(root: string, plan: number): string {
   const subject = title(root, plan)
@@ -19,15 +34,19 @@ export function prTitle(root: string, plan: number): string {
  */
 export function prBody(no: number, root: string, plan: number, rules: Profile | null = null): string {
   const brief = get(root, plan, 'issue.md')
-  const tests = parse(diffOf(root, plan)).map((f) => f.path).filter((p) => TEST.test(p))
-  const tested = tests.length === 0 ? [] : [`Tested in ${tests.map((t) => `\`${t}\``).join(', ')}.`]
+  const { ran, skipped } = tested(diffOf(root, plan))
   const ci = green(root, plan) ? ['CI is green on our fork at this head.'] : []
   const theirs = template(srcDir(root, plan))
   const ref = refOf(theirs, rules)
-  const pieces: [RegExp, string][] = [[/what|why/i, said(brief, ['**Why:**', '**What:**']).join('\n\n')], [/test/i, [...tested, ...ci].join(' ')],
+  const checked = [...named('Tested in', ran), ...named('Needs live credentials, not run:', skipped), ...ci].join(' ')
+  const pieces: [RegExp, string][] = [[/what|why/i, said(brief, ['**Why:**', '**What:**']).join('\n\n')], [/test/i, checked],
     [/issue/i, `${ref} #${String(no)}.`], [/disclos/i, rules?.disclosure ?? '']]
   const paragraphs = theirs === undefined ? pieces.map(([, p]) => p) : filled(theirs, pieces.filter(([, p]) => p !== ''))
   return `${paragraphs.filter((p) => p !== '').join('\n\n')}\n`
+}
+
+function named(lead: string, paths: string[]): string[] {
+  return paths.length === 0 ? [] : [`${lead} ${paths.map((p) => `\`${p}\``).join(', ')}.`]
 }
 
 export function refOf(theirs: string | undefined, rules: Profile | null): 'Fixes' | 'Addresses' {

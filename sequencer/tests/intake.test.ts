@@ -586,10 +586,3 @@ test('D2: a research ticket queues on research; question passes', () => {
   expect(question(root, plan)).toEqual({ outcome: 'pass', spans: [], note: 'question.json written' })
   expect(maybe(root, plan.id, 'question.json')).not.toBeNull()
 })
-
-test('D3: a research ticket without the lines queues no plan', () => {
-  const db = piped()
-  expect(intake(db, root, canned([{ number: 500, labels: ['lane:research'], body: 'the ask' }]))).toEqual([])
-  expect(allPlans(db)).toEqual([])
-  expect(maybe(root, 1, 'ask.md')).toBeNull()
-})

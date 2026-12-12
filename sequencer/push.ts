@@ -43,7 +43,7 @@ import { clean, subjectOf } from './shape.ts'
 import { size } from './size.ts'
 import { prosed } from './tells.ts'
 import { picked, theirs } from './theirs.ts'
-import { dispatchable, fired, started, unrun, unstarted, UNRUN } from './triggers.ts'
+import { fired, startable, started, unrun, unstarted, UNRUN } from './triggers.ts'
 import { excused } from './excused.ts'
 
 interface Head { dir: string; branch: string; sha: string }
@@ -182,7 +182,7 @@ function unsent(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire): 
 }
 
 function unfired(db: Db, root: string, plan: PlanRow, repo: string, head: Head, on: At, wire: Wire): { stop: Outcome | null } | null {
-  const manual = fired(head.dir, on.branch, [...touched(root, plan.id), 'greptile.json']) ? null : dispatchable(head.dir)
+  const manual = fired(head.dir, on.branch, [...touched(root, plan.id), 'greptile.json']) ? null : startable(head.dir)
   if (manual?.length === 0) { freed(db, plan.id); unrun(db, root, plan.id, head.sha); return { stop: checked(db, root, plan, repo, UNRUN) } }
   const dark = disabled(db, root, plan.id, head.sha, on.fork, internal(plan), wire)
   if (dark === null && manual !== null) started(root, plan.id, manual, on.sha, (file) => { wire.dispatch?.(on.fork, file, on.branch) })

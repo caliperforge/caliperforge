@@ -1058,6 +1058,16 @@ test('a scheduled-only tree runs no workflows, undispatched', async () => {
   expect(eventsOf(w.db, 1, 'ci.unrun')).toEqual([])
 })
 
+test('a workflow only the branch adds runs nothing, undispatched', async () => {
+  const w = await TEX_CI()
+  const dir = srcDir(w.root, 1)
+  const sent: string[] = []
+  writeFileSync(join(dir, '.github/workflows/smoke.yml'), 'on:\n  push:\n    branches: [main]\n  workflow_dispatch:\n')
+  expect(forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', { ...watched([], w.root, 1, () => '[]'), dispatch: dispatching(sent) })).toBeNull()
+  expect(sent).toEqual([])
+  expect(maybe(w.root, 1, 'ci.unrun')).toBe(head(dir, ['rev-parse', 'HEAD']))
+})
+
 test('an unrun plan short of pre_review is refused', async () => {
   const w = await TEX_CI()
   set(w.db, 'bench.report_only_checks', 'suite.outside,reach.unmet,reach.boundary', 'ceo', '2026-11-08')
@@ -1223,6 +1233,10 @@ test('a ci-owed workflow with no run is held, then to the ceo', async () => {
 test('a skipped ci-owed workflow is dispatched once, then judged', async () => {
   const sent: string[] = []
   const [w, ci] = await owing(undefined, PATHED, sent)
+  const dir = srcDir(w.root, 1)
+  head(dir, ['add', KEYCHAIN])
+  head(dir, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'keychain'])
+  head(dir, ['update-ref', 'refs/remotes/origin/main', 'HEAD'])
   for (const at of [1, 2]) {
     expect(ci()).toMatchObject({ outcome: 'pass', held: true,
       note: expect.stringMatching(new RegExp(`has no run of \\.github/workflows/keychain-307\\.yml, tick ${String(at)} of 10$`)) as unknown })
@@ -1233,6 +1247,16 @@ test('a skipped ci-owed workflow is dispatched once, then judged', async () => {
   expect(forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', { ...watched([], w.root, 1, green), dispatch: dispatching(sent) })).toBeNull()
   expect(ciGreen(w)).toEqual([{ outcome: 'pass' }])
   expect(sent).toEqual(once)
+})
+
+test('a ci-owed workflow only the branch holds is never dispatched', async () => {
+  const sent: string[] = []
+  const [, ci] = await owing(undefined, PATHED, sent)
+  for (const at of [1, 2]) {
+    expect(ci()).toMatchObject({ outcome: 'pass', held: true,
+      note: expect.stringMatching(new RegExp(`has no run of \\.github/workflows/keychain-307\\.yml, tick ${String(at)} of 10$`)) as unknown })
+  }
+  expect(sent).toEqual([])
 })
 
 test("no ci-owed dispatch before the push's runs show", async () => {

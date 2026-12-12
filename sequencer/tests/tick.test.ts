@@ -34,7 +34,7 @@ import type { Gh } from '../../rails/ci-green/index.ts'
 import type { Fired, Outcome } from '../kind.ts'
 import { dropped } from '../dropped.ts'
 import { hold, unhold } from '../hold.ts'
-import { forkCi, rehearsalBranch, type Wire } from '../push.ts'
+import { BOARD, forkCi, rehearsalBranch, type Wire } from '../push.ts'
 import { UNRUN } from '../triggers.ts'
 import { drift } from '../drift.ts'
 import { addSetting } from '../../store/drift.ts'
@@ -981,6 +981,46 @@ test('a last green head already red is read as is, no re-run', async () => {
   expect(forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', wire)).toBeNull()
   expect(ciGreen(w)).toEqual([{ outcome: 'pass' }, { outcome: 'pass' }])
   expect(log).toEqual([])
+})
+
+/** AT_CI, never green, whose fork lists its head red on Validate and `base.sha`'s run on main as `g` says. */
+const redOnCut = async (g: { status: string; conclusion: string }, log: string[]): Promise<[World, Wire]> => {
+  const w = await AT_CI()
+  const base = { branch: 'main', sha: get(w.root, 1, 'base.sha').trim() }
+  return [w, watched([], w.root, 1, rerunning(log, w.root, 1, base, g))]
+}
+
+test('a job red at a never-green head and base.sha is the base\'s', async () => {
+  const log: string[] = []
+  const [w, wire] = await redOnCut({ status: 'completed', conclusion: 'failure' }, log)
+  expect(forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', wire)).toBeNull()
+  expect(ciGreen(w)).toEqual([{ outcome: 'pass' }])
+  expect(JSON.parse(get(w.root, 1, BOARD))).toMatchObject([{ workflow: 'Validate', base: ['validate: Install'] }])
+  expect(log).toEqual([])
+})
+
+test('a red job green at base.sha is the builder\'s', async () => {
+  const g = { status: 'completed', conclusion: 'success' }
+  const [w, wire] = await redOnCut(g, [])
+  for (let at = 0; at < 2; at += 1) forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', wire)
+  g.status = 'completed'
+  expect((await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire))[0]).toMatchObject({ step: 6, name: 'ready', outcome: 'refuse', state: 'retried' })
+  expect(plan(w.db, 1)).toMatchObject({ step: 2 })
+})
+
+test('a cancelled base run is re-run before it is compared', async () => {
+  const g = { status: 'completed', conclusion: 'cancelled' }
+  const log: string[] = []
+  const [w, wire] = await redOnCut(g, log)
+  const ci = (): unknown => forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', wire)
+
+  expect(ci()).toMatchObject({ outcome: 'pass', held: true })
+  expect(log).toEqual(['run rerun 1 --repo caliperforge/widget'])
+  expect(ci()).toMatchObject({ outcome: 'pass', held: true })
+  Object.assign(g, { status: 'completed', conclusion: 'failure' })
+  expect(ci()).toBeNull()
+  expect(ciGreen(w)).toEqual([{ outcome: 'pass' }])
+  expect(log).toHaveLength(1)
 })
 
 test('a run still going is waited on past the first-run window', async () => {

@@ -27,6 +27,7 @@ import { actors, actorSection, byType, type ByType, caught, caughtSection, costs
   measured, misses, missSection, open as openPlans, rulings, section, tail, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
 import { briefCostSection } from './brief-cost.ts'
 import { fuzzerSection, runsDir } from './fuzzer.ts'
+import { paydeskRuns, paydeskSection } from './paydesk-runs.ts'
 import { check, fill } from './digests.ts'
 import { directorSection, fixerLine, handUpLine } from './director.ts'
 import { decisionSection, driftSection } from './drift.ts'
@@ -246,7 +247,7 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     out(`last 24 h\n  ${String(d.runs)} run(s)\t${String(d.tokens)} tokens\t${d.seconds.toFixed(1)}s\n`)
     out(costSection(costs(handle), unpriced(handle)))
     out(briefCostSection(briefWeeks(handle, new Date())) + fuzzerSection(runsDir(handle), new Date()))
-    out(tailLine(tail(handle, new Date())))
+    out(paydeskSection(paydeskRuns(handle)) + tailLine(tail(handle, new Date())))
     out(refusalSection(refusalDays(handle, new Date())))
     const now = new Date()
     out(handUpLine(handUps(handle, now)))

@@ -27,7 +27,7 @@ function live(ask: string): Record<string, string> {
   }))
 }
 
-const MEASURING = ['Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(go run:*)', 'Bash(cargo build:*)', 'Bash(cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml:*)', 'Bash(./gradlew installDist:*)', 'Bash(modal run:*)', 'Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(time:*)', 'Bash(node --import tsx:*)']
+const MEASURING = ['Bash(uv run:*)', 'Bash(forge:*)', 'Bash(medusa:*)', 'Bash(go run:*)', 'Bash(cargo build:*)', 'Bash(cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml:*)', 'Bash(./gradlew installDist:*)','Bash(node tools/cleanup-scan/run.ts:*)', 'Bash(node tools/lasair/run.ts:*)', 'Bash(time:*)', 'Bash(node --import tsx:*)']
 
 /** The copy journals DELETE so a read-only open of it needs no `-shm`. */
 export function copied(db: Db, root: string, plan: PlanRow, ask: string): { input: string; saved: Ran[]; measured: boolean } {

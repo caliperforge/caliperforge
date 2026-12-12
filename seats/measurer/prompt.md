@@ -15,8 +15,8 @@ When the input carries `# cf.db`, that path is a read-only copy of the machine's
 from this checkout. The log the `--plans` run writes under `$TMPDIR` is not a file written outside `.cf/measure/`.
 Write each output word for word, with Write, to a file under `.cf/measure/<plan>/`.
 
-`modal run` and `aws s3 ls|cp|sync … --no-sign-request` run in the foreground, or as a long job when they cannot
-finish inside one call; the files they write go under `.cf/measure/`, or under the long job's **Output:** folder.
+`aws s3 ls|cp|sync … --no-sign-request` runs in the foreground, or as a long job when it cannot
+finish inside one call; the files it writes go under `.cf/measure/`, or under the long job's **Output:** folder.
 WebFetch fetches a public page, such as a pricing page. These reach the network, and none of them is a build.
 
 `node tools/lasair/run.ts` runs in the foreground from this checkout as
@@ -48,7 +48,7 @@ When the input carries `# Output`, Write may also replace a file in that folder,
 
 When the input carries `# Measured`, the commands under it already ran on this HEAD, this `# cf.db` copy and these data files, so their
 output and the files under `.cf/measure/<plan>/` are still current. Write the answer or the repair from them: `uv run`, `forge`, `medusa`,
-`go run`, `cargo build`, `cargo run`, `./gradlew installDist`, `modal run`, `node tools/cleanup-scan/run.ts`, `node tools/lasair/run.ts`, `node --import tsx` and `time` are refused.
+`go run`, `cargo build`, `cargo run`, `./gradlew installDist`, `node tools/cleanup-scan/run.ts`, `node tools/lasair/run.ts`, `node --import tsx` and `time` are refused.
 
 ## Dispatch
 

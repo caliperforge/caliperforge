@@ -106,6 +106,12 @@
   where: "kind = 'card_adopted' AND actor = 'signoff'"
   gap: 7d
   expected: 0
+- name: signoff_commit_message
+  table: events
+  column: at
+  where: "kind = 'push' AND actor = 'push' AND outcome = 'refuse' AND message LIKE 'commit message:%'"
+  gap: 7d
+  expected: 0
 - name: paydesk_attest
   table: events
   column: at

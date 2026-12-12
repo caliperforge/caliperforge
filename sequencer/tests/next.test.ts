@@ -1,7 +1,9 @@
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { fresh } from '../../checks/sqlite.ts'
 import { logged } from '../../store/events.ts'
 import { record as recordFiles } from '../../store/files.ts'
-import { amend, dial, enable, set, width } from '../../store/lanes.ts'
+import { amend, dial, enable, hours, set, width } from '../../store/lanes.ts'
 import { held, holder, take } from '../../store/leases.ts'
 import { addPipe, addPlan, pipeNamed, planRows, putPlan, WAIT, type PlanRow } from '../../store/plans.ts'
 import { at } from '../../templates/pr-path.ts'
@@ -96,17 +98,14 @@ const TABLE: Record<string, Row> = {
     id: 2,
     want: { wait: 'file_overlap', on: 1 },
   },
-  'a bench score while another leased bench plan scores': {
+  'a bench-template plan': {
     state: () => {
       const w = world()
-      for (const id of [2, 3]) {
-        putPlan(w.db, { id, pipe_id: 1, target_id: null, template: 'bench', state: 'queued', queued_at: '2026-09-18T00:00:00.000Z', step: 2, retries: 0 })
-      }
-      take(w.db, 2, NOW)
+      putPlan(w.db, { id: 2, pipe_id: 1, target_id: null, template: 'bench', state: 'queued', queued_at: '2026-09-18T00:00:00.000Z', step: 2, retries: 0 })
       return w
     },
-    id: 3,
-    want: { wait: 'bench_score_busy', on: null },
+    id: 2,
+    want: { wait: 'no_step_map', on: null },
   },
   'a queued plan behind a running one in a one-wide lane': {
     state: () => {
@@ -209,5 +208,21 @@ test('a lane a ceo or coo touched after settle stays fully off', () => {
 
 test('the table has a row for every reason a plan waits', () => {
   const decided = new Set(Object.values(TABLE).map(({ want }) => 'fire' in want ? 'fire' : want.wait))
-  expect(decided).toEqual(new Set([...WAIT.filter((w) => w !== 'no_step_map' && w !== 'bench_night'), 'fire']))
+  expect(decided).toEqual(new Set([...WAIT.filter((w) => w !== 'bench_score_busy' && w !== 'bench_night'), 'fire']))
+})
+
+/** 23:00 and 15:00 in Guatemala. */
+const NIGHT = new Date('2026-09-19T05:00:00.000Z')
+const DAY = new Date('2026-09-18T21:00:00.000Z')
+
+test('a pr_path plan on a closed lane is never offered', () => {
+  const db = fresh(join(import.meta.dirname, '../../schema'))
+  const bench = Number(pipeNamed(db, 'bench')?.id)
+  hours(db, bench, '07:00', '20:00')
+  enable(db, Number(pipeNamed(db, 'refuzz')?.id), true)
+  putPlan(db, { id: 1, pipe_id: bench, target_id: null, template: 'pr_path', state: 'queued', queued_at: '2026-09-18T13:00:00.000Z', step: 0, retries: 0,
+    lane: 'bench', seat: 'solidity_specialist', origin: 'https://github.com/caliperforge/fuzz-bench/issues/1' })
+  const offered = (now: Date) => lanes(db, now).flatMap((l) => l.plans.map((p) => p.id))
+  expect(offered(NIGHT)).toEqual([])
+  expect(offered(DAY)).toEqual([1])
 })

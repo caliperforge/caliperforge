@@ -4,13 +4,12 @@ import { dirname, join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { fresh, rejects } from '../../checks/sqlite.ts'
 import { homeOf } from '../../sequencer/home.ts'
-import { dry } from '../../sequencer/index.ts'
 import { get, git, planDir, put, srcDir } from '../../sequencer/workspace.ts'
 import { record } from '../../store/bench.ts'
 import { addRun } from '../../store/brief.ts'
 import { eventsAfter, logged, ofKind } from '../../store/events.ts'
 import { type Db, upsertRule } from '../../store/index.ts'
-import { dial, enable, lanes, set } from '../../store/lanes.ts'
+import { dial, lanes, set } from '../../store/lanes.ts'
 import { allPlans, holderOf, openPipes, pipeNamed, planById, planTitle, putPlan, type PlanRow } from '../../store/plans.ts'
 import { fingerprint, refused as refuse } from '../../store/refusals.ts'
 import { runTokens, spend } from '../../store/runs.ts'
@@ -82,15 +81,13 @@ function benchRoot(): string {
   return dir
 }
 
-test('file D1 one target queues a bench plan dry lists at step 0', () => {
+test('file D1 one target queues a bench plan at step 0', () => {
   const dir = benchRoot()
   const d = fresh(schema)
-  dial(d, 3, AT)
   const ids = fileBench(d, dir, 'euler-earn-m01', false, 'fizz_generator', AT)
   expect(ids).toHaveLength(1)
   const id = Number(ids[0])
   expect(planById(d, id)).toMatchObject({ template: 'bench', state: 'queued', step: 0, pipe_id: pipeNamed(d, 'bench')?.id })
-  expect(dry(d, new Date(AT)).would).toContainEqual({ pipe: 'bench', plan: id, step: 0, template: 'bench' })
   expect(get(dir, id, 'target.yml')).toBe(`${YML}target: euler-earn-m01\ngenerator: fizz\n`)
   expect(planTitle(d, id)).toBe('Bench: score fizz on euler-earn-m01 (catch / miss / false alarm)')
 })
@@ -325,16 +322,6 @@ test('refuzz D2 --hours 0 and --seeds 1.5 are refused', () => {
   const { dir, d } = refuzzable()
   unfiled(dir, d, '--hours takes a positive whole number, not 0', 0)
   unfiled(dir, d, '--seeds takes a positive whole number, not 1.5', 4, 1.5)
-})
-
-test('refuzz D3 the plan waits for 22:00 Guatemala time', () => {
-  const { dir, d } = refuzzable()
-  dial(d, 3, AT)
-  enable(d, Number(pipeNamed(d, 'refuzz')?.id), true)
-  const id = refuzz(d, dir, 1, 4, 2, 'ceo', 'weak or short?', AT)
-  const would = { pipe: 'refuzz', plan: id, step: 2, template: 'bench' }
-  expect(dry(d, new Date('2026-09-18T16:00:00.000Z')).would).not.toContainEqual(would)
-  expect(dry(d, new Date('2026-09-19T04:00:00.000Z')).would).toContainEqual(would)
 })
 
 test('cf bench medusa refuses bad workers or no medusa.json', () => {

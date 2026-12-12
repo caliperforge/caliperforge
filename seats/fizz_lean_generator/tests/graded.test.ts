@@ -4,11 +4,10 @@ import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 import { fresh } from '../../../checks/sqlite.ts'
 import type { Provider } from '../../../providers/kind.ts'
-import { mapOf } from '../../../sequencer/steps.ts'
 import { git, maybe, put } from '../../../sequencer/workspace.ts'
 import { eventsAfter } from '../../../store/events.ts'
 import { pipeNamed, planById, putPlan } from '../../../store/plans.ts'
-import { CEILING } from '../../../templates/bench.ts'
+import { CEILING, steps } from '../../../templates/bench.ts'
 import type { Extracted } from '../../../templates/extract.ts'
 import { fixed, graded, listed, type Touched, touched } from '../../../templates/graded.ts'
 import { grader } from '../../../templates/missed.ts'
@@ -130,7 +129,7 @@ test('a new grader keeps touched functions after out/ loses src', () => {
   const db = fresh(join(import.meta.dirname, '../../../schema'))
   const provider: Provider = { name: 'claude-agent-sdk', fire: () => Promise.reject(new Error('a grade fires no seat')) }
   const grade = (plan: number): void => {
-    grader({ db, root: home, plan: planById(db, plan), step: mapOf('bench').at(1), provider, name: 'fizz_lean_generator', dir, tmp: dir, granted: [],
+    grader({ db, root: home, plan: planById(db, plan), step: steps.find((s) => s.name === 'generate') ?? expect.fail('no generate step'), provider, name: 'fizz_lean_generator', dir, tmp: dir, granted: [],
       walls: { usd: 100, input: 0, cache_write: 0, cache_write_1h: 0, cache_read: 0, output: 0 }, ceiling: CEILING } satisfies Bench, dir)('coverage', START)
   }
   for (const [plan, from, to] of [[1, pre, fix], [2, fix, outside]] as const) {

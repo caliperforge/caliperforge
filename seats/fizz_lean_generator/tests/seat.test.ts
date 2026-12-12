@@ -7,15 +7,15 @@ import type { Packet, Provider } from '../../../providers/kind.ts'
 import { real } from '../../../runner/index.ts'
 import { seat } from '../../../runner/rules.ts'
 import { staffed } from '../../../sequencer/staffing.ts'
-import { mapOf } from '../../../sequencer/steps.ts'
 import { unhold } from '../../../sequencer/hold.ts'
 import { git, maybe, planDir, put, srcDir } from '../../../sequencer/workspace.ts'
 import { runRows } from '../../../store/events.ts'
 import { pipeNamed, planById, putPlan } from '../../../store/plans.ts'
 import { generated as generatedRuns } from '../../../store/runs.ts'
-import { CEILING, generate } from '../../../templates/bench.ts'
+import { CEILING, generate, steps } from '../../../templates/bench.ts'
 
 const root = join(import.meta.dirname, '../../..')
+const GENERATE = steps.find((s) => s.name === 'generate') ?? expect.fail('no generate step')
 const schema = join(root, 'schema')
 const AT = '2026-10-28T13:00:00.000Z'
 const TOOLS = ['Read', 'Glob', 'Grep', 'Write', 'Edit', 'Agent', 'Bash(pwd)', 'Bash(forge:*)', 'Bash(FOUNDRY_PROFILE=fuzz forge:*)', 'Bash(medusa:*)',
@@ -80,7 +80,7 @@ async function generated(generator: string, tokens = 1000, filled = FILLED, spaw
   const db = fresh(schema)
   putPlan(db, { id: 1, pipe_id: Number(pipeNamed(db, 'bench')?.id), target_id: null, template: 'bench', state: 'queued', queued_at: AT, step: 1, retries: 0 })
   const fired = stub(tokens, filled, spawns)
-  const outcome = await generate(db, tree, planById(db, 1), mapOf('bench').at(1), fired.provider)
+  const outcome = await generate(db, tree, planById(db, 1), GENERATE,fired.provider)
   return { tree, db, outcome, packets: fired.packets }
 }
 
@@ -186,7 +186,7 @@ test('D4: stop_after context parks, unhold fires the rest', async () => {
   expect(existsSync(join(planDir(tree, 1), 'src'))).toBe(false)
   unhold(db, tree, 1, 'ceo')
   const rest = stub(1000, FILLED, {})
-  expect(await generate(db, tree, planById(db, 1), mapOf('bench').at(1), rest.provider)).toMatchObject({ outcome: 'pass' })
+  expect(await generate(db, tree, planById(db, 1), GENERATE,rest.provider)).toMatchObject({ outcome: 'pass' })
   expect(rest.packets.map(phaseOf)).toEqual(['scaffold', 'coverage', 'invariants'])
   expect(JSON.parse(maybe(tree, 1, 'generate.json') ?? '{}')).toMatchObject({ tokens: 4000, seconds: 4 })
   expect(existsSync(join(planDir(tree, 1), 'src.stopped'))).toBe(false)
@@ -197,7 +197,7 @@ test('a resume whose handoff no longer passes fires nothing', async () => {
   writeFileSync(join(planDir(tree, 1), 'src.stopped', HANDOFFS, 'context.md'), (FILLED.context ?? '').replace(`## Reads\n\n${READ}\n`, ''))
   unhold(db, tree, 1, 'ceo')
   const rest = stub(1000, FILLED, {})
-  expect(await generate(db, tree, planById(db, 1), mapOf('bench').at(1), rest.provider))
+  expect(await generate(db, tree, planById(db, 1), GENERATE,rest.provider))
     .toMatchObject({ outcome: 'refuse', note: expect.stringMatching(/^context handoff refused on resume: /) as string })
   expect(rest.packets).toEqual([])
 })

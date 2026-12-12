@@ -31,6 +31,15 @@ test.each(['swift', 'kotlin', 'python', 'ruby', 'rust', 'go', 'php', 'lua', 'typ
     expect(mode).toBe('build')
   })
 
+test('a step-2 build names the removed-test line', async () => {
+  const { prompt } = await fired(2, 'rust')
+  const issue = prompt.indexOf('\n# Issue\n')
+  for (const line of ["`- removed: <exact test title> | file: <path> | why: replaced by '<new title>'`", "`why: retired by brief line '<quote>'`"]) {
+    expect(prompt.indexOf(line)).toBeGreaterThanOrEqual(0)
+    expect(prompt.indexOf(line)).toBeLessThan(issue)
+  }
+})
+
 test.each(['swift', 'kotlin', 'python', 'ruby', 'rust', 'go', 'php', 'lua', 'typescript', 'outside'])(
   'D3 a step-2 %s build holds Tight, Senior, then its prompt', async (language) => {
     const { prompt, root } = await fired(2, language)

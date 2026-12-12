@@ -13,6 +13,11 @@ A file the ask needs executable goes under `## Modes` in your answer, one `- 100
 clears the bit): the kernel sets the mode before step 3 reads the tree. A path outside what you may write, one
 that is not there, or any other mode refuses the build.
 
+A test the ticket or brief orders removed or replaced gets one line per removed title in your answer, before the
+fence: `- removed: <exact test title> | file: <path> | why: replaced by '<new title>'`
+(or `why: retired by brief line '<quote>'`), `<path>` repo-relative. Where you may write it, the same lines in
+`removed-tests.md` at the checkout root do the same. Step 3 refuses a removed or loosened test that no such line names.
+
 Answer the issue as filed under the Tight standard above, then close with this fence and nothing after it:
 
 ```

@@ -13,7 +13,7 @@ import { tick } from '../index.ts'
 import { ciChecks, SHOWS } from '../ci.ts'
 import { picks } from '../next.ts'
 import type { Wire } from '../push.ts'
-import { maybe, put, srcDir } from '../workspace.ts'
+import { srcDir } from '../workspace.ts'
 import { CARRIED, internalPlan, ours, plan, RUN, runsAfter, runsOn, stub, tip, watched, world, type World } from './world.ts'
 
 const ID = 2
@@ -60,15 +60,6 @@ test('green at the head passes step 3 without the laptop suite', async () => {
   expect(sent).toEqual(['send src +p2-let-an-internal-plan-run'])
   expect(passed(w.db, ID, 'rail_id', 'checks')).toBe(true)
   expect(plan(w.db, ID).step).toBe(4)
-})
-
-test('a pass on GitHub CI leaves out no rewritten file', async () => {
-  const w = mine()
-  const wire = watched([], w.root, ID)
-  await toRails(w, wire)
-  put(w.root, ID, 'step-3.rewritten', 'src/hello.ts')
-  expect(await rails(w, wire)).toMatchObject({ step: 3, outcome: 'pass' })
-  expect(maybe(w.root, ID, 'step-3.rewritten')).toBeNull()
 })
 
 test('no run yet holds step 3, then the run passes it', async () => {

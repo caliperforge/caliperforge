@@ -68,7 +68,7 @@ export const TEMPLATED = { ...TYPESCRIPT, '.github/pull_request_template.md': '#
 export const WORLDS: [Tree, boolean][] = [[TYPESCRIPT, true], [TYPESCRIPT, false], [KOTLIN, true], [HANDOUT, true], [RED, true],
   [MANUAL, false], [TEX, false], [SCHEDULED, false], [GREPTILED, true], [RULED, true], [TEMPLATED, true]]
 export const OURS: [Tree, boolean][] = [[TYPESCRIPT, true], [TYPESCRIPT, false], [RED, true], [GREEN, true], [NAPPING, true], [OOPS, true],
-  [BROKEN, true], [ORPHANED, true], [ATELIER, true], [SCHEDULED, false], [GREETED, true], [KEYCHAIN, false]]
+  [BROKEN, true], [ORPHANED, true], [ATELIER, true], [SCHEDULED, false], [GREETED, true], [KEYCHAIN, false], [KEYCHAIN, true]]
 
 export function key(kind: 'world' | 'ours', files: Tree, ci: boolean): string {
   const sorted = Object.entries(files).sort(([a], [b]) => a.localeCompare(b))

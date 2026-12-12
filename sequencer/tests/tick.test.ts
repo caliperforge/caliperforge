@@ -323,6 +323,26 @@ test('a TypeScript + Go diff keeps both gates after a rewrite', async () => {
   expect(seen[0]?.prompt.split('# Checks that ran\n\n')[1]?.split('\n\n# ')[0]).toBe(['- typescript | . | npm run test | pass', ...go].join('\n'))
 })
 
+test('a pass on GitHub CI after a local rewrite keeps its gates', async () => {
+  const w = world()
+  dropPlan(w.db, 1)
+  ours(w.root, KEYCHAIN_DIFF)
+  internalPlan(w.db, w.root, 2)
+  const wire = watched([], w.root, 2)
+  for (let at = 0; at < 4; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(maybe(w.root, 2, 'step-3.rewritten')).toBe('cases/a.json')
+  record(w.db, 2, [{ path: 'cases/a.json', is_new: false }])
+  addSetting(w.db, { key: 'checks.where', value: 'ci', who: 'ceo', origin_kind: 'ruling', origin_ref: 'ceo-2026-09-26', set_at: '2026-09-26' })
+  rewind(w.db, 2, 3)
+  const fired = await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(fired[0]?.note).toContain('checks ran on GitHub CI')
+  expect(maybe(w.root, 2, 'step-3.rewritten')).toBeNull()
+  await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  const seen: Packet[] = []
+  await tick(w.db, w.root, stub(CARRIED, 0, PASS, (p) => seen.push(p)), undefined, undefined, wire)
+  expect(seen[0]?.prompt.split('# Checks that ran\n\n')[1]?.split('\n\n# ')[0]).toBe('- typescript | . | every script the checkout names (npm, the tests this plan\'s files reach) | pass')
+})
+
 test('a firing seat holds a now row the lap clears', async () => {
   const w = await MEASURED()
   approve(w.db, w.target)

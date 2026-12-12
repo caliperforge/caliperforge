@@ -18,13 +18,6 @@ export function bind(root: string, plan: number, folded: string, signed: string)
   put(root, plan, PR_HEAD, `${folded} ${signed}\n`)
 }
 
-/** The PR title over the first line of the body's Summary, else its first paragraph that is no heading, cleaned as `messageOf` cleans. */
-export function prMessage(title: string, text: string, rules: Profile | null = null): string {
-  const summary = /^## Summary$(?:\n(?!## ).*)*?\n- (.*)$/m.exec(text)?.[1] ?? text.split(/\n\s*\n/).find((p) => !p.startsWith('#')) ?? ''
-  const trailer = rules?.ai_trailer === true ? rules.trailer ?? '' : ''
-  return [clean(title, rules), clean(summary, rules), trailer].filter((p) => p !== '').join('\n\n')
-}
-
 /** The PR title's type and scope over the first finding this hand-back's done G rows fixed, one body line per finding; else `messageOf`, logged once per hand-back. */
 export function roundMessage(db: Db, root: string, plan: number, rules: Profile | null = null): string {
   const rows = carried(maybe(root, plan, 'step-2.handback.md') ?? '')

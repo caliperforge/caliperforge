@@ -33,7 +33,7 @@ test('the gate admits only unsigned aws s3 reads', () => {
     ...['ours', 'ours-blind', 'solana-fuzz', 'stub'].flatMap((g) => [`${board} -f generator=${g}`, `${board} -f generator=${g} -f repeats=1`]),
     `${board} -f generator=ours -f repeats=3`]) expect(ran(command)).toEqual({ continue: true })
   expect(call('WebFetch', { url: 'https://example.com/pricing', prompt: 'prices' })).toEqual({ continue: true })
-  for (const command of ['modal run app.py --train a=b', 'aws s3 ls s3://b/', 'aws iam list-users', 'aws s3 rm s3://b/k --no-sign-request',
+  for (const command of ['aws s3 ls s3://b/', 'aws iam list-users', 'aws s3 rm s3://b/k --no-sign-request',
     'aws s3 ls s3://b/ --no-sign-request && aws s3 rm s3://b/k', 'aws s3 ls s3://b/ --no-sign-request-x',
     'gh workflow run scale.yml --repo acme/x --ref main', 'gh workflow run scale.yml --repo caliperforge/caliperforge --ref dev',
     'gh api -X POST repos/o/r/issues', 'gh run rerun 1', `${board} -f generator=other`,

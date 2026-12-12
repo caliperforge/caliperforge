@@ -8,6 +8,7 @@ import { unread } from '../../cli/inbox.ts'
 import { approvalsOf, digestOf, signersOf } from '../../store/approvals.ts'
 import { eventsOf, logged, ofKind, pointers, type Event } from '../../store/events.ts'
 import { keepEscapes } from '../../store/escapes.ts'
+import { listed } from '../../store/files.ts'
 import { amend, width } from '../../store/lanes.ts'
 import { putPlan, rewind, stampHead } from '../../store/plans.ts'
 import { flag } from '../../store/precedent-findings.ts'
@@ -34,13 +35,19 @@ const quiet = (): Pr => ({
 /** Their tracker with no open pull request and no sibling naming the issue. */
 const none = (): unknown => []
 
-/** An approved outside plan on `files` ticked to step 7, its card ready, built once. */
-function atBatch(ci: boolean, files: Record<string, string>): () => Promise<World> {
+/** An approved outside plan on `files` ticked to step 7, its card ready, built once; `built` is written at step 2 beside src/hello.ts. */
+function atBatch(ci: boolean, files: Record<string, string>, built: Record<string, string> = {}): () => Promise<World> {
   return once(async () => {
     const w = world('warm', undefined, files, ci)
     approve(w.db, w.target)
     for (let at = 0; at < 7; at += 1) {
-      if (at === 2) writeFileSync(join(srcDir(w.root, 1), 'src/hello.ts'), 'export const hello = (): string => "hey"\n')
+      if (at === 2) {
+        writeFileSync(join(srcDir(w.root, 1), 'src/hello.ts'), 'export const hello = (): string => "hey"\n')
+        for (const [path, body] of Object.entries(built)) {
+          writeFileSync(join(srcDir(w.root, 1), path), body)
+          listed(w.db, 1, path)
+        }
+      }
       await tick(w.db, w.root, stub(CARRIED), undefined, undefined, watched([], w.root, 1))
     }
     expect(plan(w.db, 1).step).toBe(7)
@@ -732,6 +739,23 @@ test('a card opened over an open finding logs open_findings', async () => {
   }
   expect(logs(CARRIED.replace('- F1 fixed: hello takes a name\n', '$&- B1 fixed: hello keeps the name\n'))).toEqual([])
   expect(logs(CARRIED)).toEqual([{ actor: 'signoff', outcome: 'refuse', message: 'B1' }])
+})
+
+const SKIPPING = atBatch(true, TYPESCRIPT, { 'src/hello.test.ts': "console.log('skipping: KMS_KEY is not set')\n", 'src/plain.test.ts': 'export {}\n' })
+
+test('a skipping test file is an open skipped fact, not tested', async () => {
+  const w = await SKIPPING()
+  const body = cardWith(w, CARRIED)
+  const tests = body.split('\n').find((l) => l.startsWith('- Tests: ')) ?? ''
+  expect(tests).toMatch(/; tested in: `src\/plain\.test\.ts`; skipped: `src\/hello\.test\.ts: needs live credentials, not run` \(open\)$/)
+  expect(body).not.toContain('All checks clean')
+  expect(eventsOf(w.db, 1, 'skipped_tests')).toEqual([{ actor: 'signoff', outcome: 'refuse', message: 'src/hello.test.ts' }])
+})
+
+test('a card with no skipping test file logs no skipped_tests', async () => {
+  const w = await AT_BATCH()
+  cardWith(w, CARRIED)
+  expect(eventsOf(w.db, 1, 'skipped_tests')).toEqual([])
 })
 
 /** The cards carry unposted PR text and sign-off answers, so they live apart from our public repo. */

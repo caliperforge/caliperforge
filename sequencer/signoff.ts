@@ -20,7 +20,7 @@ import type { Board } from '../rails/ci-green/index.ts'
 import { carried as rows } from '../rails/completion-audit/index.ts'
 import { handled } from './handled.ts'
 import { prTitle, tested, testedFacts } from './pr.ts'
-import { BOARD, headOf, opened, rehearsalBranch, reviewedWith, rulesOn, title } from './push.ts'
+import { BOARD, headOf, opened, outgoing, rehearsalBranch, reviewedWith, rulesOn, title } from './push.ts'
 import { ASKED, GRADING, SKIPPED } from './ready.ts'
 import { checked } from './seat.ts'
 import { work, type Hit } from './theirs.ts'
@@ -207,9 +207,9 @@ function bodyFor(db: Db, root: string, card: Card, desk: Desk, read: Read): stri
     text,
     fence,
     '',
-    ...unsaid(root, card.id, open === null ? text : null),
+    ...fenced('**The commit it goes out as**', open === null ? outgoing(root, card.id, s.repo, card.text) : null), ...unsaid(root, card.id, open === null ? text : null),
     ...answers(db, root, card.id), ...found(handled(root, card.id, head.sha)),
-    ...decided(asked(db, card.id)),
+    ...fenced('**The decision asked of you**', asked(db, card.id)),
     '**Answer with one label.** `go` sends it. `no` refuses it: comment on the card or on a line of the diff first and the builder reworks against your words. `talk` hands it to the COO.',
     '',
     `<sub>plan ${String(card.id)}, head ${head.sha.slice(0, 12)}, digest ${card.digest.slice(0, 12)}</sub>`,
@@ -287,10 +287,10 @@ function asked(db: Db, plan: number): string | null {
   return 'block' in read ? read.block : null
 }
 
-function decided(block: string | null): string[] {
+function fenced(heading: string, block: string | null): string[] {
   if (block === null) return []
   const fence = '`'.repeat(Math.max(3, longest(block) + 1))
-  return ['**The decision asked of you**', '', fence, block, fence, '']
+  return [heading, '', fence, block, fence, '']
 }
 
 function modes(root: string, plan: number): string[] {

@@ -13,6 +13,7 @@ import { amend, width } from '../../store/lanes.ts'
 import { putPlan, rewind, stampHead } from '../../store/plans.ts'
 import { flag } from '../../store/precedent-findings.ts'
 import { dropSignals, record as signal, type SignalRow } from '../../store/signals.ts'
+import { setEvidence } from '../../store/targets.ts'
 import { addReview } from '../../store/verdict.ts'
 import { approve as approvePublish } from '../card.ts'
 import { fold } from '../handled.ts'
@@ -179,6 +180,22 @@ test('one card per outside plan, linking nothing on their thread', async () => {
   const outside = (card?.body ?? '').replace(/```markdown[\s\S]*?\n```\n/, '').replace(/`[^`]*`/g, '')
   expect(outside).not.toMatch(/#\d|acme\/widget|github\.com\/acme/)
   expect(unread(w.root).map((e) => [e.kind, e.ticket])).toEqual([['signoff', 'acme/widget#12']])
+})
+
+test('a new pull request card shows the commit it goes out as', async () => {
+  const w = await AT_BATCH()
+  const desk = fake()
+  signoffs(w.db, w.root, desk, none)
+  expect(desk.cards.get(100)?.body).toContain('Addresses #12.\n```\n\n**The commit it goes out as**\n\n```\nhello\n\nthe ask asks for it.\n```\n\n')
+})
+
+test('a follow-up card shows no second commit block', async () => {
+  const w = await AT_BATCH()
+  setEvidence(w.db, w.target, 'https://github.com/acme/widget/pull/9')
+  const desk = fake()
+  signoffs(w.db, w.root, desk, none)
+  expect(desk.cards.get(100)?.body).toContain('**The commit message the maintainer reads**')
+  expect(desk.cards.get(100)?.body).not.toContain('**The commit it goes out as**')
 })
 
 test('a rehearsal PR card links its files view, not their thread', async () => {

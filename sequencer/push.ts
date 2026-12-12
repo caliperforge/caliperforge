@@ -23,7 +23,7 @@ import { freed, took, waitsFor } from '../store/slot.ts'
 import { GREEN, onBase } from './base.ts'
 import { CHECKS, waiting, type Check, type Row } from './card.ts'
 import { npm } from './checks.ts'
-import { bind, prMessage, roundMessage, signedAt } from './folded.ts'
+import { bind, roundMessage, signedAt } from './folded.ts'
 import { forkBranch, forkedAs, onFork } from './forked.ts'
 import { red } from './failures.ts'
 import { guard, heads } from './guard.ts'
@@ -35,6 +35,7 @@ import { resent } from './resent.ts'
 import { based, moved, retire } from './retire.ts'
 import type { Outcome } from './kind.ts'
 import { merging } from './merging.ts'
+import { outgoing, stripped } from './message.ts'
 import { owed, owing } from './owed.ts'
 import { prBody, prTitle } from './pr.ts'
 import { assembled, cloned, conflicted, diffOf, fetchMain, FORK, get, MAIN, maybe, planDir, put, repoName, srcDir, titleOf, tried } from './workspace.ts'
@@ -491,6 +492,12 @@ export function push(db: Db, root: string, plan: PlanRow, wire: Wire = WIRE): Ou
   if (target === null) return refuse('targets', `plan ${String(plan.id)} has no target row`)
   if (!cloned(srcDir(root, plan.id))) return refuse('checkout', `plan ${String(plan.id)} has no checkout to send`)
   const head = headOf(root, plan.id)
+  const rules = profile(root, target.repo, plan.id)
+  const text = maybe(root, plan.id, 'pr.md') ?? prBody(target.issue_no, root, plan.id, rules)
+  const named = prTitle(root, plan.id)
+  const open = opened(db, plan.id)
+  const broken = open === null ? stripped(root, plan.id, text, rules) : null
+  if (broken !== null) return broken
   const signed = signedAt(root, plan.id, head.sha)
   const approval = signedHead(db, plan.id, headDigest(signed))
   if (approval === null) return guard(db, root, plan.id, head.dir, `${head.branch}:refs/heads/${forkedAs(root, plan.id, head.branch)}`, wire) ?? refuse('approvals', `no ceo approval row for ${head.branch} at ${head.sha.slice(0, 12)}`)
@@ -498,13 +505,9 @@ export function push(db: Db, root: string, plan: PlanRow, wire: Wire = WIRE): Ou
   if (cold !== null) return refuse(cold, `${cold} left no passing verdict on plan ${String(plan.id)}`)
   const late = overlap(root, plan.id, head.dir, signed)
   if (late !== null) return refuse('their_work', late)
-  const rules = profile(root, target.repo, plan.id)
-  const text = maybe(root, plan.id, 'pr.md') ?? prBody(target.issue_no, root, plan.id, rules)
-  const named = prTitle(root, plan.id)
-  const open = opened(db, plan.id)
   const name = forkedAs(root, plan.id, head.branch)
   if (open === null && !onFork(head.dir, name)) {
-    squash(root, plan.id, rules, prMessage(named, text, rules))
+    squash(root, plan.id, rules, outgoing(root, plan.id, target.repo, text))
     bind(root, plan.id, headOf(root, plan.id).sha, signed)
   }
   const checks = [...CHECKS, size(target.repo), prosed(named, text), titled, merging(target.repo, wire.merged), ...(wire.card ?? [])]
@@ -518,15 +521,13 @@ export function push(db: Db, root: string, plan: PlanRow, wire: Wire = WIRE): Ou
     markPushed(db, plan.id, approval, open)
     return { outcome: 'pass', spans: [], note: `pushed ${name} onto ${open}` }
   }
-  const body = maybe(root, plan.id, 'pr.md') === null
-    ? put(root, plan.id, 'pr.md', text)
-    : join(planDir(root, plan.id), 'pr.md')
+  const body = maybe(root, plan.id, 'pr.md') === null ? put(root, plan.id, 'pr.md', text) : join(planDir(root, plan.id), 'pr.md')
   const url = wire.open(target.repo, `caliperforge:${name}`, named, body)
   markPushed(db, plan.id, approval, url)
   return { outcome: 'pass', spans: [], note: `pushed ${name} as ${url}` }
 }
 
-export { opened, prBody }
+export { opened, outgoing, prBody }
 
 /** The ready gate already consumed fork CI and the counterparty bot; push reads its rows, never reruns them. */
 function unproven(db: Db, plan: number): string | null {

@@ -182,9 +182,9 @@ export function prNumber(url: string): number {
 
 export const trunk = (fork: string, read: Read): string => z.object({ default_branch: z.string() }).parse(read(['api', `repos/${fork}`])).default_branch
 
-/** The fork's default branch holds the head's base before the head is pushed onto it. */
-export function forward(fork: string, base: string, read: Read = gh, exec: Run = run): void {
-  const branch = trunk(fork, read)
+/** The fork's `from` branch, else its default branch, holds the head's base before the head is pushed onto it. */
+export function forward(fork: string, base: string, from: string | null = null, read: Read = gh, exec: Run = run): void {
+  const branch = from ?? trunk(fork, read)
   const { status } = z.object({ status: z.string() }).parse(read(['api', `repos/${fork}/compare/${branch}...${base}`]))
   if (status === 'diverged') throw new Error(`${fork} ${branch} has diverged from ${base}`)
   if (status === 'ahead') exec(['api', '-X', 'PATCH', `repos/${fork}/git/refs/heads/${branch}`, '-f', `sha=${base}`])
@@ -195,9 +195,9 @@ export function forward(fork: string, base: string, read: Read = gh, exec: Run =
  * starts it. Its title and body name nothing upstream: a number there would put a permanent
  * "mentioned" line on the maintainer's thread.
  */
-export function rehearse(fork: string, branch: string, read: Read = gh, exec: Run = run): void {
+export function rehearse(fork: string, branch: string, onto: string | null = null, read: Read = gh, exec: Run = run): void {
   if (rehearsal(fork, branch, read) !== null) return
-  exec(['pr', 'create', '--repo', fork, '--base', trunk(fork, read), '--head', branch,
+  exec(['pr', 'create', '--repo', fork, '--base', onto ?? trunk(fork, read), '--head', branch,
     '--title', 'CI rehearsal only (do not merge)', '--body', 'Fork CI only. Do not merge.'])
 }
 

@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import { trunk } from '../cli/gh.ts'
 import type { Gh } from '../rails/ci-green/index.ts'
+import { onFork } from './forked.ts'
 import type { Wire } from './push.ts'
-import { get, maybe, put } from './workspace.ts'
+import { assembled, get, maybe, put, srcDir } from './workspace.ts'
 
 /** The `-next` branch `sent` last pushed. */
 const SENT = 'ci.sent'
@@ -37,9 +38,13 @@ export function moved(root: string, plan: number, fork: string, ci: string, wire
   put(root, plan, SENT, ci)
 }
 
-/** The move of the fork's default branch to `base.sha`, before the head goes out, starts the fork's default branch workflows. */
+/** The move of the fork's `cf.base` branch, else its default branch, to `base.sha`, before the head goes out, starts that branch's workflows. */
 export function based(root: string, plan: number, fork: string, wire: Wire): void {
   if (wire.forward === undefined) return
-  wire.forward(fork, get(root, plan, 'base.sha').trim())
-  cancel(fork, trunk(fork, wire.merged), wire.runs)
+  const dir = srcDir(root, plan)
+  const base = get(root, plan, 'base.sha').trim()
+  const from = assembled(dir)
+  if (from !== null && !onFork(dir, from)) wire.send(dir, `${base}:refs/heads/${from}`)
+  else wire.forward(fork, base, from)
+  cancel(fork, from ?? trunk(fork, wire.merged), wire.runs)
 }

@@ -55,8 +55,8 @@ export interface Wire {
   describe?: (repo: string, no: number, body: string) => void
   close: (repo: string, no: number, sha: string, comment?: string) => void
   runs: Gh
-  forward?: (fork: string, base: string) => void
-  rehearse?: (fork: string, branch: string) => void
+  forward?: (fork: string, base: string, from: string | null) => void
+  rehearse?: (fork: string, branch: string, onto: string | null) => void
   unrehearse?: (fork: string, branch: string) => void
   at?: (dir: string, ref: string) => string
   heads?: (dir: string, branch: string) => string[]
@@ -140,7 +140,7 @@ export function forkCi(db: Db, root: string, plan: PlanRow, repo: string, wire: 
   const { fork, head, ci, tip, rejected, folded, guarded } = resent(db, root, plan, repo, wire)
   if (rejected !== null) return guarded ?? { outcome: 'refuse', spans: ['fork.sent'], to: 6, note: rejected }
   if (folded !== null) return { outcome: 'pass', held: true, spans: ['fold'], note: `${folded}; sent as ${tip.slice(0, 12)}` }
-  if (!internal(plan)) { wire.rehearse?.(fork, ci); took(db, plan) }
+  if (!internal(plan)) { wire.rehearse?.(fork, ci, assembled(head.dir)); took(db, plan) }
   if (!workflows(head.dir)) { freed(db, plan.id); return checked(db, root, plan, repo) }
   const on = { fork, branch: ci, sha: tip }
   const early = unfired(db, root, plan, repo, head, on, wire)
@@ -217,9 +217,9 @@ function stalled(spans: string[], board: Board[], at: string, fork: string, tip:
 /** Step 3's pass opens the rehearsal: a review bot reads only an open pull request. */
 export function reviewable(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire = WIRE): void {
   if (internal(plan)) return
-  const { fork, ci, rejected } = sent(db, root, plan, repo, wire)
+  const { fork, head, ci, rejected } = sent(db, root, plan, repo, wire)
   if (rejected !== null) return
-  wire.rehearse?.(fork, ci)
+  wire.rehearse?.(fork, ci, assembled(head.dir))
   took(db, plan)
 }
 

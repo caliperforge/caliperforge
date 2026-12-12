@@ -34,26 +34,26 @@ function recorder(calls: string[][], fails = false, out = ''): Run {
 
 test('D2 ahead moves main', () => {
   const calls: string[][] = []
-  forward(FORK, BASE, read('ahead', []), recorder(calls))
+  forward(FORK, BASE, null, read('ahead', []), recorder(calls))
   expect(calls).toEqual([PATCH])
 })
 
 test.each(['behind', 'identical'])('D2 %s sends no PATCH', (status) => {
   const calls: string[][] = []
-  forward(FORK, BASE, read(status, []), recorder(calls))
+  forward(FORK, BASE, null, read(status, []), recorder(calls))
   expect(calls).toEqual([])
 })
 
 test('D2 diverged throws and sends nothing', () => {
   const calls: string[][] = []
-  expect(() => { forward(FORK, BASE, read('diverged', []), recorder(calls)) })
+  expect(() => { forward(FORK, BASE, null, read('diverged', []), recorder(calls)) })
     .toThrow(`${FORK} main has diverged from ${BASE}`)
   expect(calls).toEqual([])
 })
 
 test('D2 a failed PATCH propagates', () => {
   const calls: string[][] = []
-  expect(() => { forward(FORK, BASE, read('ahead', []), recorder(calls, true)) }).toThrow('422')
+  expect(() => { forward(FORK, BASE, null, read('ahead', []), recorder(calls, true)) }).toThrow('422')
   expect(calls).toEqual([PATCH])
 })
 
@@ -94,20 +94,20 @@ test('amendIssue sends nothing when the line is already there', () => {
 
 test('D3 an open rehearsal opens nothing and moves nothing', () => {
   const calls: string[][] = []
-  rehearse(FORK, BRANCH, read('ahead', [15]), recorder(calls))
+  rehearse(FORK, BRANCH, null, read('ahead', [15]), recorder(calls))
   expect(calls).toEqual([])
 })
 
 test('D3 no rehearsal opens one and moves nothing', () => {
   const calls: string[][] = []
-  rehearse(FORK, BRANCH, read('ahead', []), recorder(calls))
+  rehearse(FORK, BRANCH, null, read('ahead', []), recorder(calls))
   expect(calls).toEqual([CREATE])
 })
 
 test('D1 a master fork compares and moves master', () => {
   const asked: string[][] = []
   const calls: string[][] = []
-  forward(FORK, BASE, reads(asked, read('ahead', [], 'master')), recorder(calls))
+  forward(FORK, BASE, null, reads(asked, read('ahead', [], 'master')), recorder(calls))
   expect(asked).toEqual([['api', `repos/${FORK}`], ['api', `repos/${FORK}/compare/master...${BASE}`]])
   expect(calls).toEqual([['api', '-X', 'PATCH', `repos/${FORK}/git/refs/heads/master`, '-f', `sha=${BASE}`]])
 })
@@ -129,23 +129,48 @@ test('D3 openPr with no default branch opens nothing', () => {
 
 test('D2 a master fork rehearses against master', () => {
   const calls: string[][] = []
-  rehearse(FORK, BRANCH, read('ahead', [], 'master'), recorder(calls))
+  rehearse(FORK, BRANCH, null, read('ahead', [], 'master'), recorder(calls))
   expect(calls).toEqual([CREATE.map((a) => a === 'main' ? 'master' : a)])
 })
 
 test('D4 a repository with no default branch throws first', () => {
   const asked: string[][] = []
   const calls: string[][] = []
-  expect(() => { forward(FORK, BASE, reads(asked, () => ({})), recorder(calls)) }).toThrow()
+  expect(() => { forward(FORK, BASE, null, reads(asked, () => ({})), recorder(calls)) }).toThrow()
   expect(asked).toEqual([['api', `repos/${FORK}`]])
   expect(calls).toEqual([])
 })
 
 test('D4 a diverged master fork names master', () => {
   const calls: string[][] = []
-  expect(() => { forward(FORK, BASE, read('diverged', [], 'master'), recorder(calls)) })
+  expect(() => { forward(FORK, BASE, null, read('diverged', [], 'master'), recorder(calls)) })
     .toThrow(`${FORK} master has diverged from ${BASE}`)
   expect(calls).toEqual([])
+})
+
+const PQC = 'feat/pqc-signers'
+
+test('a named branch is compared and moved, not the default', () => {
+  const asked: string[][] = []
+  const calls: string[][] = []
+  forward(FORK, BASE, PQC, reads(asked, read('ahead', [])), recorder(calls))
+  expect(asked).toEqual([['api', `repos/${FORK}/compare/${PQC}...${BASE}`]])
+  expect(calls).toEqual([['api', '-X', 'PATCH', `repos/${FORK}/git/refs/heads/${PQC}`, '-f', `sha=${BASE}`]])
+})
+
+test('a diverged named branch throws naming it', () => {
+  const calls: string[][] = []
+  expect(() => { forward(FORK, BASE, PQC, read('diverged', []), recorder(calls)) })
+    .toThrow(`${FORK} ${PQC} has diverged from ${BASE}`)
+  expect(calls).toEqual([])
+})
+
+test('a rehearsal onto a named branch opens against it', () => {
+  const asked: string[][] = []
+  const calls: string[][] = []
+  rehearse(FORK, BRANCH, PQC, reads(asked, read('ahead', [])), recorder(calls))
+  expect(asked.filter((a) => a[0] === 'api')).toEqual([])
+  expect(calls).toEqual([CREATE.map((a) => a === 'main' ? PQC : a)])
 })
 
 test('fileIssue creates each label before the issue', () => {

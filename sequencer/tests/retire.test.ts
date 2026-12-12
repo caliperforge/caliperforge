@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import type { Gh } from '../../rails/ci-green/index.ts'
 import { based, cancel, moved } from '../retire.ts'
-import { put } from '../workspace.ts'
+import { git, put, srcDir } from '../workspace.ts'
 import { watched } from './world.ts'
 
 const FORK = 'caliperforge/widget'
@@ -107,6 +107,41 @@ test('D4 a rewritten base.sha reaches the next move', () => {
   put(at, 1, 'base.sha', 'b2\n')
   based(at, 1, FORK, wire)
   expect(log).toEqual([`forward ${FORK} a1`, `forward ${FORK} b2`])
+})
+
+const PQC = 'feat/pqc-signers'
+
+/** A checkout on `cf.base` PQC; its bare `origin` holds PQC only if `held`. */
+function cut(at: string, held: boolean): void {
+  const origin = join(at, 'origin.git')
+  const dir = srcDir(at, 1)
+  git(at, ['init', '--bare', '-q', origin])
+  git(dir, ['init', '-q'])
+  git(dir, ['config', 'cf.base', PQC])
+  git(dir, ['remote', 'add', 'origin', origin])
+  if (!held) return
+  git(dir, ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base'])
+  git(dir, ['push', '-q', 'origin', `HEAD:refs/heads/${PQC}`])
+}
+
+test('a cf.base branch the fork lacks is created at base.sha', () => {
+  const log: string[] = []
+  const at = root()
+  cut(at, false)
+  put(at, 1, 'base.sha', 'a1\n')
+  based(at, 1, FORK, { ...forwarded(log, at, PQC, ['in_progress']), merged: () => { throw new Error('the default branch is read') } })
+  expect(log).toEqual([`send src a1:refs/heads/${PQC}`, `run cancel 1 --repo ${FORK}`])
+})
+
+test('a cf.base branch the fork holds is forwarded and cancelled', () => {
+  const log: string[] = []
+  const at = root()
+  cut(at, true)
+  put(at, 1, 'base.sha', 'a1\n')
+  based(at, 1, FORK, { ...forwarded(log, at, PQC, ['in_progress']),
+    merged: () => { throw new Error('the default branch is read') },
+    forward: (fork: string, base: string, from: string | null) => void log.push(`forward ${fork} ${base} ${String(from)}`) })
+  expect(log).toEqual([`forward ${FORK} a1 ${PQC}`, `run cancel 1 --repo ${FORK}`])
 })
 
 test('a cancel that throws leaves the rest cancelled', () => {

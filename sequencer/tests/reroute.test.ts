@@ -245,3 +245,23 @@ test('a research-lane ask missing a research line stays held', () => {
   expect(byHand(db, home, planById(db, 7), 'brief_writer', HAND_RUN)).toMatchObject(HELD)
   expect(planById(db, 7).template).toBe('pr_path')
 })
+
+const copying = (...rows: string[]): string =>
+  `## Approach\n\nEstimate: 0 lines\n\n## Files\n\n${rows.map((r) => `- ${r} (new)\n`).join('')}\n## Vendored\n\n- \`fixtures-free/a.json\` — ~/cf_work/1/a.json\n`
+
+test('a 0-line brief that copies files and adds a test is built', () => {
+  const { db, home } = laned('machine', LINES)
+  expect(byHand(db, home, planById(db, 7), 'brief_writer', copying('fixtures-free/a.json', 'src/hello.test.ts'))).toBeNull()
+  expect(planById(db, 7).template).toBe('pr_path')
+})
+
+test('a 0-line brief that only copies files stays held', () => {
+  const { db, home } = laned('machine', LINES)
+  expect(byHand(db, home, planById(db, 7), 'brief_writer', copying('fixtures-free/a.json'))).toMatchObject(HELD)
+})
+
+test('a 0-line copy brief naming an unvendored source stays held', () => {
+  const { db, home } = laned('machine', LINES)
+  const brief = copying('fixtures-free/a.json', 'src/hello.test.ts', 'src/hello.ts')
+  expect(byHand(db, home, planById(db, 7), 'brief_writer', brief)).toMatchObject(HELD)
+})

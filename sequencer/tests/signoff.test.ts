@@ -13,6 +13,7 @@ import { amend, width } from '../../store/lanes.ts'
 import { putPlan, rewind, stampHead } from '../../store/plans.ts'
 import { flag } from '../../store/precedent-findings.ts'
 import { dropSignals, record as signal, type SignalRow } from '../../store/signals.ts'
+import { setEvidence } from '../../store/targets.ts'
 import { addReview } from '../../store/verdict.ts'
 import { approve as approvePublish } from '../card.ts'
 import { fold } from '../handled.ts'
@@ -179,6 +180,22 @@ test('one card per outside plan, linking nothing on their thread', async () => {
   const outside = (card?.body ?? '').replace(/```markdown[\s\S]*?\n```\n/, '').replace(/`[^`]*`/g, '')
   expect(outside).not.toMatch(/#\d|acme\/widget|github\.com\/acme/)
   expect(unread(w.root).map((e) => [e.kind, e.ticket])).toEqual([['signoff', 'acme/widget#12']])
+})
+
+test('a new pull request card shows the commit it goes out as', async () => {
+  const w = await AT_BATCH()
+  const desk = fake()
+  signoffs(w.db, w.root, desk, none)
+  expect(desk.cards.get(100)?.body).toContain('Addresses #12.\n```\n\n**The commit it goes out as**\n\n```\nhello\n\nthe ask asks for it.\n```\n\n')
+})
+
+test('a follow-up card shows no second commit block', async () => {
+  const w = await AT_BATCH()
+  setEvidence(w.db, w.target, 'https://github.com/acme/widget/pull/9')
+  const desk = fake()
+  signoffs(w.db, w.root, desk, none)
+  expect(desk.cards.get(100)?.body).toContain('**The commit message the maintainer reads**')
+  expect(desk.cards.get(100)?.body).not.toContain('**The commit it goes out as**')
 })
 
 test('a rehearsal PR card links its files view, not their thread', async () => {
@@ -493,6 +510,25 @@ test('the card lists a waived rail after Gates, else no line', async () => {
   signoffs(w.db, w.root, desk, none)
   expect(desk.cards.get(100)?.body).toContain('- Gates: pre_review pass, review pass, senior_review pass, ready pass\n'
     + `- Waived rails: checks waived at ${head.slice(0, 12)} by coo: clippy on untouched upstream code (evidence https://x/run/1)\n`)
+})
+
+test('the card shows each live run at its head, none at another', async () => {
+  const w = await AT_BATCH()
+  const runs = [{ test: 'a.test.ts', ok: true, command: 'a', log: '/x/a.log' }, { test: 'b.test.ts', ok: false, command: 'b', log: '/x/b.log' }]
+  put(w.root, 1, 'live.json', JSON.stringify({ sha: headSha(srcDir(w.root, 1)), runs }))
+  const desk = fake()
+  signoffs(w.db, w.root, desk, none)
+  const body = desk.cards.get(100)?.body ?? ''
+  const at = body.indexOf('- Live test: pass `a`, log `/x/a.log`\n- Live test: FAILED `b`, log `/x/b.log`\n')
+  expect(at).toBeGreaterThan(body.indexOf('\n- Gates: '))
+  expect(body.indexOf('\n- Gates: ')).toBeGreaterThan(-1)
+
+  put(w.root, 1, 'live.json', JSON.stringify({ sha: 'f'.repeat(40), runs }))
+  drop(w.root, 1, 'signoff')
+  const other = fake()
+  signoffs(w.db, w.root, other, none)
+  expect(other.cards.get(100)?.body).not.toContain('- Live test:')
+  drop(w.root, 1, 'live.json')
 })
 
 const [KEPT, CHANGED] = ['https://github.com/acme/widget/pull/3', 'https://github.com/acme/widget/issues/9']

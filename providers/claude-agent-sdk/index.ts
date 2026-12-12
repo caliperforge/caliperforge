@@ -8,7 +8,7 @@ import { allow } from './allow.ts'
 import { asked, WRITES, wroteOutside } from './asked.ts'
 import { catted } from './cat.ts'
 import { ghWrite } from './gh.ts'
-import { looked, within } from './looked.ts'
+import { within } from './looked.ts'
 import { cut, sealed } from './offline.ts'
 import { judged, real } from './read.ts'
 import { rigged } from './rigged.ts'
@@ -252,7 +252,6 @@ function ran(listed: Packet, args: unknown): SyncHookJSONOutput {
     return dir !== undefined && packet.refuse(`.cf/measure/${dir}`) === null ? { continue: true } : refused
   }
   if (packet.tools.includes('Bash(git worktree add:*)') && /^git(?:\s|$)/.test(rest)) return rigged(packet, rest) ? allow() : refused
-  if (packet.seat === 'researcher' && looked(packet.cwd, packet.reads ?? [], rest)) return allow()
   if (!admitted(packet.tools, rest) || OUTPUT.test(rest.replace(/['"\\]/g, '')) || (/^aws(?:\s|$)/.test(rest) && !UNSIGNED.test(rest))) return refused
   const paths = catted(rest)
   const away = paths?.map((path) => readOutside(packet.cwd, 'Read', { file_path: path }, packet.reads)).find((reason) => reason !== null)

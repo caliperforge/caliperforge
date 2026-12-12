@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { approve as approveCard } from '../../cli/batch.ts'
 import { eventsOf } from '../../store/events.ts'
 import { set } from '../../store/lanes.ts'
 import { dropPlan } from '../../store/plans.ts'
@@ -15,7 +16,7 @@ import type { Fired } from '../kind.ts'
 import { owed } from '../owed.ts'
 import { forkCi, messageOf, push, sent, type Wire } from '../push.ts'
 import { resent } from '../resent.ts'
-import { get, put, SELF, srcDir } from '../workspace.ts'
+import { get, headSha, put, SELF, srcDir } from '../workspace.ts'
 import { GREPTILED, RULED, THEIR_RULE } from './bases.ts'
 import { approve, built, CARRIED, internalPlan, ours, plan, runsOn, stub, tip, watched, world, type World } from './world.ts'
 
@@ -245,6 +246,26 @@ test('an unsigned push onto a live PR head is refused', { timeout: 90_000 }, asy
   const live = { ...wire, heads: (...[, branch]: [string, string]) => branch === 'widget-12-a1' ? ['https://github.com/acme/widget/pull/375'] : [] }
   expect(push(w.db, w.root, plan(w.db, 1), live)).toMatchObject({ outcome: 'needs_coo', spans: ['pr_head_guard'] })
   expect(push(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'refuse', spans: ['approvals'] })
+  expect(sends.slice(before).filter((l) => l.startsWith('send '))).toEqual([])
+})
+
+test('a Why line clean() breaks is refused before the squash', { timeout: 90_000 }, async () => {
+  const w = world()
+  approve(w.db, w.target)
+  const sends: string[] = []
+  const wire = watched(sends, w.root, 1)
+  for (let at = 0; at < 20 && plan(w.db, 1).step !== 7; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  expect(push(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'refuse', spans: ['approvals'] })
+  const brief = get(w.root, 1, 'issue.md').replace('the ask asks for it.', 'the maintainer asked for #390 on #384.')
+  put(w.root, 1, 'issue.md', brief)
+  approveCard(w.db, w.root, 'plan', 1, 'ceo')
+  const head = headSha(srcDir(w.root, 1))
+  const before = sends.length
+  const refused = push(w.db, w.root, plan(w.db, 1), wire)
+  expect(refused).toMatchObject({ outcome: 'refuse', spans: ['commit.message'], to: 1 })
+  expect(refused.note).toContain('"the maintainer asked for #390 on #384." goes out as "the maintainer asked for on."')
+  expect(get(w.root, 1, 'brief.refused.md')).toBe(brief)
+  expect(headSha(srcDir(w.root, 1))).toBe(head)
   expect(sends.slice(before).filter((l) => l.startsWith('send '))).toEqual([])
 })
 

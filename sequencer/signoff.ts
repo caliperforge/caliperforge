@@ -19,7 +19,7 @@ import { verdictMessage } from '../store/trail.ts'
 import type { Board } from '../rails/ci-green/index.ts'
 import { carried as rows } from '../rails/completion-audit/index.ts'
 import { handled } from './handled.ts'
-import { prTitle } from './pr.ts'
+import { prTitle, tested, testedFacts } from './pr.ts'
 import { BOARD, headOf, opened, rehearsalBranch, reviewedWith, rulesOn, title } from './push.ts'
 import { ASKED, GRADING, SKIPPED } from './ready.ts'
 import { checked } from './seat.ts'
@@ -137,8 +137,8 @@ function opening(db: Db, root: string, card: Card, desk: Desk, read: Read, now: 
   const sheeted = body.startsWith('**Fact sheet**')
   logged(db, { plan: card.id, kind: 'card_facts', actor: 'signoff', outcome: sheeted ? 'pass' : 'refuse',
     message: sheeted ? 'with fact sheet' : 'without fact sheet', pointer: made.url, run: null })
-  const open = unruled(root, card.id, headOf(root, card.id).sha).open
-  if (open.length > 0) logged(db, { plan: card.id, kind: 'open_findings', actor: 'signoff', outcome: 'refuse', message: open.join(' '), pointer: made.url, run: null })
+  const flagged = [['open_findings', unruled(root, card.id, headOf(root, card.id).sha).open], ['skipped_tests', tested(diffOf(root, card.id)).skipped]] as const
+  for (const [kind, all] of flagged) if (all.length > 0) logged(db, { plan: card.id, kind, actor: 'signoff', outcome: 'refuse', message: all.join(' '), pointer: made.url, run: null })
   save(root, card.id, { no: made.no, digest: card.digest, url: made.url, shut: false })
   tell(root, card, 'signoff', `sign it off: ${made.url}`, now)
   return { plan: card.id, card: made.no, did: 'opened' }
@@ -224,7 +224,7 @@ function sheet(db: Db, root: string, card: Card, desk: Desk, sha: string, ci: Bo
   const groups: [string, Fact[]][] = [
     ['Diff', diffFacts(diff)],
     ['Their work', theirFacts(hits)],
-    ['Tests', testFacts(db, card.id, diff, ci)],
+    ['Tests', [...testFacts(db, card.id, diff, ci), ...testedFacts(diff)]],
     ...(ci === null ? [] : [['Their CI', ciFacts(ci)] satisfies [string, Fact[]]]),
     ['Greptile', greptileFacts(db, root, card.id, sha)],
     ['Our gates', facts(db, card.id)],

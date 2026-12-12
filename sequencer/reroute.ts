@@ -12,7 +12,7 @@ import { labelled, measured } from '../templates/asked.ts'
 import { folderOf } from '../templates/folder.ts'
 import { unasked } from '../templates/research.ts'
 import { rig } from '../templates/rig.ts'
-import { estimate, files, TEST } from './brief.ts'
+import { estimate, files, section, TEST, writable } from './brief.ts'
 import { unhold } from './hold.ts'
 import type { Outcome } from './kind.ts'
 import { stray } from './rule.ts'
@@ -131,8 +131,14 @@ function researched(db: Db, root: string, plan: PlanRow): boolean {
   return true
 }
 
+function builds(brief: string): boolean {
+  const copied = section(brief, '## Vendored').split('\n').flatMap((line) => /^- `([^`]+)`/.exec(line)?.[1] ?? [])
+  const listed = files(brief)
+  return listed.length > 0 && listed.every((f) => TEST.test(f.path) || copied.includes(f.path)) && writable(brief).some((f) => TEST.test(f.path))
+}
+
 export function byHand(db: Db, root: string, plan: PlanRow, runs: string, brief: string | null): Outcome | null {
-  if (brief === null || estimate(brief) !== 0 || (files(brief).length > 0 && files(brief).every((f) => TEST.test(f.path)))) return null
+  if (brief === null || estimate(brief) !== 0 || builds(brief)) return null
   if (researched(db, root, plan)) return { outcome: 'pass', spans: [], note: `${runs}: research ask: sent to the research lane`, rewind: 0 }
   return { outcome: 'needs_ceo', spans: ['hand-run'], note: `${runs}: hand-run brief: it estimates 0 lines, so a person runs it; held until hand-run briefs have their own route` }
 }

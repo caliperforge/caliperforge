@@ -1,0 +1,17 @@
+{
+  "job": "live",
+  "date": "2026-12-07",
+  "status": "failed",
+  "counts": null,
+  "changes": {
+    "failing": [
+      "api.example.com/quote",
+      "data.example.org/feed"
+    ],
+    "passing": [],
+    "gone": [
+      "old.example.net/search"
+    ]
+  },
+  "error": "no attest config at /desk/.cf/attest/config.json"
+}

@@ -30,7 +30,7 @@ it('0159 deletes board.weekly and turns refuzz off, once', () => {
   const d = before()
   expect(setting(d, 'board.weekly')).toBe('1')
   expect(pipeNamed(d, 'refuzz')?.enabled).toBe(1)
-  expect(migrate(d, join(root, 'schema'))).toEqual(['0159_board_retired.sql'])
+  expect(migrate(d, join(root, 'schema'))).toEqual(['0159_board_retired.sql', '0160_paydesk_runs_path.sql'])
   expect(setting(d, 'board.weekly')).toBeUndefined()
   expect(pipeNamed(d, 'refuzz')?.enabled).toBe(0)
   expect(migrate(d, join(root, 'schema'))).toEqual([])

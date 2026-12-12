@@ -1,6 +1,15 @@
 greptile_files: [go/core/txutil.go, rust/src/transaction_util.rs, python/src/solana_keychain/core/transaction_util.py]
 issue_ref: Fixes
 maintainer_gated: [fork-live-gate]
+live_tests:
+  rust/src/tests/test_aws_kms_pqc_integration.rs:
+    run: [cargo, test, --manifest-path, rust/Cargo.toml, --no-default-features, --features, 'all,pqc_all,sdk-v2,integration-tests', 'tests::test_aws_kms_pqc_integration::']
+    env: { AWS_PROFILE: cf-pq-spike, AWS_REGION: us-east-2 }
+    host: [AWS_KMS_PQC_KEY_ID]
+  rust/src/tests/test_gcp_kms_pqc_integration.rs:
+    run: [cargo, test, --manifest-path, rust/Cargo.toml, --no-default-features, --features, 'all,pqc_all,sdk-v2,integration-tests', 'tests::test_gcp_kms_pqc_integration::']
+    env: { GOOGLE_APPLICATION_CREDENTIALS: ~/.config/caliperforge/gcp-pq-spike.json }
+    host: [GCP_KMS_PQC_KEY_NAME]
 disclosure: >-
   ## AI disclosure
 

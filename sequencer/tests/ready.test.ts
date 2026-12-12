@@ -1,7 +1,8 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { built as builtRow, newest } from '../../store/deliverables.ts'
+import { addSetting } from '../../store/drift.ts'
 import { eventsOf } from '../../store/events.ts'
 import { rewind } from '../../store/plans.ts'
 import { refusalsOf } from '../../store/refusals.ts'
@@ -307,6 +308,79 @@ test('a fork heard within 14 days is asked and holds', async () => {
   expect(await lap()).toMatchObject({ step: 6, outcome: 'pass', spans: ['greptile.missing'] })
   expect(reviews(log)).toHaveLength(1)
   expect(eventsOf(w.db, 1, 'greptile.silent')).toEqual([])
+})
+
+const SCRIPT = "require('fs').appendFileSync(process.env.MARK, 'ran\\n'); process.exit(Number(process.env.EXIT))"
+
+/** Maps `src/hello.ts` to a `node -e` run that marks a file under the world root, and turns the switch on unless `on` is false. */
+const mapped = (w: World, env: Record<string, string>, host: string[] = [], on = true): string => {
+  const mark = join(w.root, 'live.ran')
+  mkdirSync(join(w.root, 'profiles/acme'), { recursive: true })
+  writeFileSync(join(w.root, 'profiles/acme/widget.yml'),
+    JSON.stringify({ live_tests: { 'src/hello.ts': { run: ['node', '-e', SCRIPT], env: { MARK: mark, ...env }, host } } }))
+  if (on) addSetting(w.db, { key: 'ready.live_tests', value: '1', who: 'ceo', origin_kind: 'ruling', origin_ref: 'test', set_at: new Date().toISOString() })
+  return mark
+}
+
+/** At ready with `src/hello.ts` in the diff. */
+const edited = async (): Promise<[World, () => Promise<Fired | undefined>]> => {
+  const [w, lap] = await atReady([])
+  built(w.root, 1, 'export const bye = (): string => "bye"')
+  for (let at = 2; at < 6; at += 1) await lap()
+  expect(plan(w.db, 1).step).toBe(6)
+  return [w, lap]
+}
+
+test('a mapped live test runs once at the head and passes', async () => {
+  const [w, lap] = await edited()
+  const mark = mapped(w, { EXIT: '0' })
+  const sha = headSha(srcDir(w.root, 1))
+  const passed = { outcome: 'pass', note: expect.stringContaining(`; live src/hello.ts passed at ${sha.slice(0, 12)}`) as unknown }
+  expect(await lap()).toMatchObject({ step: 6, ...passed })
+  expect(plan(w.db, 1).step).toBe(7)
+  expect(readyGate(w.db, w.root, plan(w.db, 1), watched([], w.root, 1))).toMatchObject(passed)
+  expect(readFileSync(mark, 'utf8')).toBe('ran\n')
+  const log = join(w.root, `.cf/work/1/live-${sha.slice(0, 12)}-0.log`)
+  expect(JSON.parse(get(w.root, 1, 'live.json'))).toEqual({ sha, runs: [{ test: 'src/hello.ts', ok: true, command: `node -e ${SCRIPT}`, log }] })
+  expect(existsSync(log)).toBe(true)
+  expect(eventsOf(w.db, 1, 'live_test')).toEqual([{ actor: 'ready', outcome: 'pass', message: `node -e ${SCRIPT}` }])
+})
+
+test('a failing live test goes back to the builder', async () => {
+  const [w, lap] = await edited()
+  mapped(w, { EXIT: '3' })
+  const fired = await lap()
+  expect(fired).toMatchObject({ step: 6, outcome: 'refuse', spans: ['live_test'] })
+  expect(fired?.note).toContain(`live test \`node -e ${SCRIPT}\` failed`)
+  expect(fired?.note).toContain('/.cf/work/1/live-')
+  expect(plan(w.db, 1).step).toBe(2)
+})
+
+test('a missing host value or ~/ file is needs_coo, nothing run', async () => {
+  const [w] = await edited()
+  vi.stubEnv('CF_ENV_FILE', join(w.root, 'no-env'))
+  vi.stubEnv('CF_LIVE_TEST_KEY', '')
+  const mark = mapped(w, { EXIT: '0' }, ['CF_LIVE_TEST_KEY'])
+  const gate = (): unknown => readyGate(w.db, w.root, plan(w.db, 1), watched([], w.root, 1))
+  expect(gate()).toEqual({ outcome: 'needs_coo', spans: ['live_test.credential'], note: 'host variable CF_LIVE_TEST_KEY has no value; no live test ran' })
+  mapped(w, { EXIT: '0', CREDS: '~/.config/caliperforge/cf-live-test-absent.json' }, [], false)
+  expect(gate()).toMatchObject({ outcome: 'needs_coo', spans: ['live_test.credential'], note: expect.stringContaining('CREDS names ') as unknown })
+  vi.unstubAllEnvs()
+  expect(existsSync(mark)).toBe(false)
+  expect(maybe(w.root, 1, 'live.json')).toBeNull()
+  expect(eventsOf(w.db, 1, 'live_test')).toEqual([])
+})
+
+test('an unmapped diff or a switch off runs nothing', async () => {
+  const [w, lap] = await edited()
+  const mark = mapped(w, { EXIT: '3' }, [], false)
+  expect(readyGate(w.db, w.root, plan(w.db, 1), watched([], w.root, 1))).toMatchObject({ outcome: 'pass', spans: [] })
+  writeFileSync(join(w.root, 'profiles/acme/widget.yml'), JSON.stringify({ live_tests: { 'src/other.ts': { run: ['node', '-e', SCRIPT] } } }))
+  addSetting(w.db, { key: 'ready.live_tests', value: '1', who: 'ceo', origin_kind: 'ruling', origin_ref: 'test', set_at: new Date().toISOString() })
+  expect(await lap()).toMatchObject({ step: 6, outcome: 'pass', spans: [] })
+  expect(plan(w.db, 1).step).toBe(7)
+  expect(existsSync(mark)).toBe(false)
+  expect(maybe(w.root, 1, 'live.json')).toBeNull()
 })
 
 test('a waiver at the head passes on a spent month', async () => {

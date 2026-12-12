@@ -6,6 +6,7 @@ import { expect, it } from 'vitest'
 import { planRow } from '../runner/index.ts'
 import { record, scores } from './bench.ts'
 import { migrate, open } from './index.ts'
+import { addPlan, pipeNamed } from './plans.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -16,7 +17,8 @@ it('D4 0112 keeps an 0111 row and admits untested NULL', () => {
   }
   const db = open(':memory:')
   migrate(db, old)
-  const plan = planRow(db)
+  const plan = addPlan(db, { pipe_id: Number(pipeNamed(db, 'research')?.id), target_id: null, template: 'research', state: 'running',
+    queued_at: new Date().toISOString(), step: 0, lane: null, seat: null, origin: null })
   db.prepare(`INSERT INTO bench_scorecard (plan, target, generator, catches, false_positives, untested, tokens, seconds, x_ray)
     VALUES (?, 'a', 'fizz', 1, 0, 0, 10, 1.5, 1)`).run(plan)
   const before = db.prepare('SELECT * FROM bench_scorecard').all()

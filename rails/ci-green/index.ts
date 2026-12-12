@@ -45,7 +45,7 @@ interface Text {
 
 export type Gh = (args: string[]) => string
 
-/** One run at the head as the sign-off card shows it; `gates` is whether the verdict counts it; `base`, the `<job>: <step>` red at the last green head too. */
+/** One run at the head as the sign-off card shows it; `gates` is whether the verdict counts it; `base`, the `<job>: <step>` red at the last green head, else the base it was cut from, too. */
 export interface Board { workflow: string; status: string; conclusion: string; gates: boolean; base?: string[]; url?: string; seconds?: number }
 
 export function ciGreen(head: Head, text: Text, touched: string[], gh: Gh = shell): Verdict {

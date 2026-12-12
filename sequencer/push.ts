@@ -535,13 +535,14 @@ function unproven(db: Db, plan: number): string | null {
 
 /** Read into `FETCH_HEAD`: moving `MAIN` would change an approved card's conventions row. `^HEAD` leaves out main commits the branch merged. */
 function overlap(root: string, plan: number, dir: string, signed: string): string | null {
-  git(dir, ['fetch', '--no-tags', 'upstream', 'HEAD'])
+  const base = assembled(dir)
+  git(dir, ['fetch', '--no-tags', 'upstream', base === null ? 'HEAD' : `refs/heads/${base}`])
   const main = git(dir, ['rev-parse', 'FETCH_HEAD']).trim()
   const from = carded(root, plan, signed)
   const files = touched(root, plan)
   const late = files.length === 0 ? ''
     : git(dir, ['log', '--format=%h %s', main, `^${from ?? git(dir, ['merge-base', 'HEAD', MAIN]).trim()}`, '^HEAD', '--', ...files]).trim()
-  if (late !== '') return `upstream main moved on our files since the card: ${late.split('\n').join('; ')}`
+  if (late !== '') return `upstream ${base ?? 'main'} moved on our files since the card: ${late.split('\n').join('; ')}`
   if (from === null) put(root, plan, THEIRS, `${signed} ${main}\n`)
   return null
 }

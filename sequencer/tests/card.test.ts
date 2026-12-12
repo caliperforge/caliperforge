@@ -175,6 +175,37 @@ test('1630b D2 main moving on our file after the card refuses', async () => {
   const theirs = upstream(w, 'src/hello.ts')
   const refused = push(w.db, w.root, plan(w.db, 1), wire)
   expect(refused).toMatchObject({ outcome: 'refuse', spans: ['their_work'] })
+  expect(refused.note).toMatch(/^upstream main moved on our files since the card:/)
+  expect(refused.note).toContain(theirs)
+  expect(sent).toEqual([])
+})
+
+async function onBase(branch: string[]): Promise<World> {
+  const w = await atPush()
+  execFileSync('git', branch, { cwd: join(w.root, 'remotes/acme/widget') })
+  execFileSync('git', ['config', 'cf.base', 'feat/pqc-signers'], { cwd: srcDir(w.root, 1) })
+  return w
+}
+
+test('main moving on our file does not refuse a cf.base plan', async () => {
+  const w = await onBase(['branch', 'feat/pqc-signers'])
+  const wire = watched([], w.root, 1)
+  push(w.db, w.root, plan(w.db, 1), wire)
+  approve(w.db, w.root, 1, 'ceo')
+  upstream(w, 'src/hello.ts')
+  expect(push(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'pass', note: `pushed widget-12-a1 as ${PR}` })
+})
+
+test('the cf.base branch moving on our file refuses', async () => {
+  const w = await onBase(['checkout', '-qb', 'feat/pqc-signers'])
+  const sent: string[] = []
+  const wire = watched(sent, w.root, 1)
+  push(w.db, w.root, plan(w.db, 1), wire)
+  approve(w.db, w.root, 1, 'ceo')
+  const theirs = upstream(w, 'src/hello.ts')
+  const refused = push(w.db, w.root, plan(w.db, 1), wire)
+  expect(refused).toMatchObject({ outcome: 'refuse', spans: ['their_work'] })
+  expect(refused.note).toMatch(/^upstream feat\/pqc-signers moved on our files since the card:/)
   expect(refused.note).toContain(theirs)
   expect(sent).toEqual([])
 })

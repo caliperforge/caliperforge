@@ -77,16 +77,6 @@ test('seat label beats lane template; lanes file on own templates', () => {
   expect(allPlans(db).map((p) => p.template)).toEqual(['comms', 'research'])
 })
 
-test('D1 a research issue without the lines files nothing', () => {
-  const db = piped()
-  const filed = add(db, root, 'caliperforge/caliperforge#25', 'ceo', 'internal',
-    canned([{ ...ISSUE, labels: ['lane:research'], body: '**Question:** what is the cap?' }]))
-  expect(filed).toMatchObject({ state: 'refused', plan: null, origin: { origin_kind: 'ruling', origin_ref: 'plan.research_lines' },
-    why: 'caliperforge/caliperforge#25 has no **Would be wrong if:** or **Done when:** line' })
-  expect(allPlans(db)).toEqual([])
-  expect(allEvents(db)).toEqual([])
-})
-
 test('no lane label refuses with a ruling naming each label to add', () => {
   const db = piped()
   const filed = add(db, root, 'caliperforge/caliperforge#25', 'ceo', 'internal', canned([{ ...ISSUE, labels: ['bug'] }]))

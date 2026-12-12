@@ -2,7 +2,7 @@ import { sections, without } from '../rails/diff.ts'
 import { drop, maybe, put } from './workspace.ts'
 
 /** `after`, the post-gate diff, less each file whose section the gates changed from `before` or added; `step-3.rewritten` lists them. */
-export function rewrote(root: string, plan: number, before: string, after: string): string {
+export function rewrote(root: string, plan: number, after: string, before = after): string {
   const was = new Map(sections(before))
   const paths = sections(after).filter(([path, text]) => path !== '' && was.get(path) !== text).map(([path]) => path)
   if (paths.length > 0) put(root, plan, 'step-3.rewritten', paths.join('\n'))

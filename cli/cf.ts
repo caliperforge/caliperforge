@@ -33,7 +33,6 @@ import { registerExport } from './export.ts'
 import { registerLook } from './look.ts'
 import { registerPaydesk } from './paydesk.ts'
 import { registerRefile } from './refile.ts'
-import { registerResearch } from './research.ts'
 import { registerPrecedents } from './cf-precedents.ts'
 import { registerProbe } from './probe.ts'
 import { registerRestore } from './restore.ts'
@@ -73,7 +72,6 @@ registerRestore(cf, cli)
 registerPaydesk(cf, cli)
 registerExport(cf, cli)
 registerBench(cf, cli)
-registerResearch(cf, cli)
 registerPrecedents(cf, cli)
 registerProbe(cf, cli)
 

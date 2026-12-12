@@ -35,7 +35,7 @@ import { PROMPT, tooLong } from './prompt.ts'
 import { capped, enclosed, handover, type Handover } from './handover.ts'
 import { symbolMap } from './symbols.ts'
 import { targetOf } from './steps.ts'
-import { install, missing, mode, modules, tools, type Mode } from './checks.ts'
+import { install, missing, mode, modules, tools, unrewritten, type Mode } from './checks.ts'
 import { handedBack, narrow } from './rails.ts'
 import { classify } from './delta.ts'
 import { commanded } from './command.ts'
@@ -505,7 +505,7 @@ const TOOL: Record<string, string> = { forge: 'solidity', node: 'web', npm: 'typ
 
 function gated(db: Db, root: string, plan: PlanRow, src: string, diff: string): Gated[] | null {
   const row = lastChecks(db, plan.id)
-  if (row?.outcome !== 'pass' || row.subject_digest !== createHash('sha256').update(diff).digest('hex')) return null
+  if (row?.outcome !== 'pass' || row.subject_digest !== createHash('sha256').update(unrewritten(root, plan.id, diff)).digest('hex')) return null
   const read = profile(root, repoOf(db, plan) ?? '')
   const language = read?.rails?.checks !== undefined ? LANGUAGE[mode(src)] : undefined
   if (language === undefined) {

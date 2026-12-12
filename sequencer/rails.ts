@@ -25,7 +25,7 @@ import { profile, type Profile } from '../store/profile.ts'
 import { slotWait } from '../store/readings.ts'
 import { rebuilt } from '../store/runs.ts'
 import { builder } from '../templates/pr-path.ts'
-import { based, checks, finish, gated, mode, network, npm, own, slot, type Commands, type Failure, type Run } from './checks.ts'
+import { based, checks, finish, gated, mode, network, npm, own, rewrote, slot, type Commands, type Failure, type Run } from './checks.ts'
 import { ciChecks } from './ci.ts'
 import { clocked } from './clocked.ts'
 import { newest, ruled } from './cited.ts'
@@ -156,7 +156,7 @@ function suite(db: Db, root: string, plan: PlanRow, on: Rails, commands: Command
       drop(root, plan.id, 'step-3.capped')
       const unjudged = failed === null ? null : offline(failed) ?? based(failed)
       if (unjudged !== null) return unjudged
-      recordRail(db, join(root, 'rails', 'checks'), plan.id, checked(failed, diffOf(root, plan.id), heard), 0)
+      recordRail(db, join(root, 'rails', 'checks'), plan.id, checked(failed, rewrote(root, plan.id, diff, diffOf(root, plan.id)), heard), 0)
       if (failed !== null) return broke(db, root, plan, failed)
     } finally {
       unlock(root, plan.id)

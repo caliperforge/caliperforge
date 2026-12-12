@@ -46,6 +46,13 @@ export const GREETED = {
   'src/tests/hello.test.ts': "import { expect, test } from 'vitest'\nimport { hello } from '../hello.ts'\n\ntest('greets with hi', () => {\n  expect(hello()).toBe('hi')\n})\n",
 }
 export const ATELIER ={ ...GREEN, 'AtelierTests/FloorDecisionCardsTests.swift': 'final class FloorDecisionCardsTests: XCTestCase {}\n' }
+export const KEYCHAIN = {
+  ...TYPESCRIPT,
+  'package.json': pkg({ test: 'node -e "require(\'node:fs\').writeFileSync(\'cases/a.json\', String(Math.random()))"' }),
+  'cases/a.json': '0',
+  'go.mod': 'module github.com/caliperforge/keychain-diff\n',
+  'internal/runner/cases_test.go': 'package runner\n',
+}
 export const SCHEDULED = {
   ...TYPESCRIPT,
   '.github/workflows/weekly.yml': "on:\n  schedule:\n    - cron: '0 6 * * 1'\n  workflow_dispatch:\n",
@@ -61,7 +68,7 @@ export const TEMPLATED = { ...TYPESCRIPT, '.github/pull_request_template.md': '#
 export const WORLDS: [Tree, boolean][] = [[TYPESCRIPT, true], [TYPESCRIPT, false], [KOTLIN, true], [HANDOUT, true], [RED, true],
   [MANUAL, false], [TEX, false], [SCHEDULED, false], [GREPTILED, true], [RULED, true], [TEMPLATED, true]]
 export const OURS: [Tree, boolean][] = [[TYPESCRIPT, true], [TYPESCRIPT, false], [RED, true], [GREEN, true], [NAPPING, true], [OOPS, true],
-  [BROKEN, true], [ORPHANED, true], [ATELIER, true], [SCHEDULED, false], [GREETED, true]]
+  [BROKEN, true], [ORPHANED, true], [ATELIER, true], [SCHEDULED, false], [GREETED, true], [KEYCHAIN, false]]
 
 export function key(kind: 'world' | 'ours', files: Tree, ci: boolean): string {
   const sorted = Object.entries(files).sort(([a], [b]) => a.localeCompare(b))

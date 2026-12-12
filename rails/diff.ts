@@ -15,6 +15,17 @@ const GONE = '/dev/null'
 const FROM = /^--- (?:a\/)?(.+?)\s*$/
 const HEADER = /^\+\+\+ (?:b\/)?(.+?)\s*$/
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/
+const SECTION = /^(?=diff --git )/m
+const GIT = /^diff --git a\/.* b\/(.*)/
+
+/** Each file's section of a `git diff`, as its `b/` path and text; text with no `diff --git ` line has path ''. */
+export function sections(diff: string): [string, string][] {
+  return diff.split(SECTION).map((text) => [GIT.exec(text)?.[1] ?? '', text])
+}
+
+export function without(diff: string, paths: string[]): string {
+  return sections(diff).filter(([path]) => path === '' || !paths.includes(path)).map(([, text]) => text).join('')
+}
 
 export function parse(diff: string): FileDiff[] {
   const lines = diff.split('\n')

@@ -21,6 +21,7 @@ import { unfinished } from './unfinished.ts'
 import { binaries, installed, modules } from './wrapped.ts'
 
 export { modules }
+export { rewrote, unrewritten } from './rewritten.ts'
 
 export type Commands = NonNullable<Profile['commands']>
 

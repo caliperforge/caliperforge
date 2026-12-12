@@ -155,8 +155,8 @@ function remotes(root: string, files: Record<string, string>, ci: boolean): void
  * It carries the rules an internal checkout holds, because step 3 fills their digests in one, and a
  * workflow as the kernel's own repo does; `ci = false` is Atelier's, which runs none.
  */
-export function ours(root: string, files: Record<string, string> = TYPESCRIPT, ci = true): void {
-  copy('ours', files, ci, join(root, 'remotes', SELF))
+export function ours(root: string, files: Record<string, string> = TYPESCRIPT, ci = true, repo = SELF): void {
+  copy('ours', files, ci, join(root, 'remotes', repo))
 }
 
 function copy(kind: 'world' | 'ours', files: Record<string, string>, ci: boolean, to: string): void {
@@ -182,9 +182,9 @@ export function moveMain(root: string, name: string, body?: string): void {
 
 /** A plan filed from one of our own issues: an origin, a lane, a seat, and no target row. `plans_one_per_issue` holds one plan per url, so a second plan names a second issue. */
 export function internalPlan(db: Db, root: string, id: number, title = 'let an internal plan run', issue = 34,
-  priority = 1): number {
+  priority = 1, repo = SELF): number {
   putPlan(db, { id, pipe_id: 1, target_id: null, template: 'pr_path', state: 'queued', queued_at: '2026-09-18T00:00:00.000Z',
-    step: 0, retries: 0, lane: 'machine', seat: 'typescript_specialist', origin: `https://github.com/${SELF}/issues/${String(issue)}` })
+    step: 0, retries: 0, lane: 'machine', seat: 'typescript_specialist', origin: `https://github.com/${repo}/issues/${String(issue)}` })
   amend(db, id, { priority })
   put(root, id, 'ask.md', `# ${title}\n\n- **D1** add \`hello()\` in \`src/hello.ts\`\n`)
   return id

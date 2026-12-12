@@ -13,7 +13,8 @@ import type { Verdict } from '../../store/verdict.ts'
 import type { Ran } from '../checks.ts'
 import { live } from '../live.ts'
 import { checked } from '../seat.ts'
-import { srcDir } from '../workspace.ts'
+import { put, srcDir } from '../workspace.ts'
+import { pkg } from './bases.ts'
 
 const REPO = join(import.meta.dirname, '../..')
 
@@ -268,6 +269,37 @@ test('a green keychain-diff crate lists its three rust rows', () => {
   const rust = ['cargo fmt --all -- --check', 'cargo clippy --all-targets -- -D warnings', 'cargo test -p mldsa-signer-rs -- --test-threads=4']
     .map((c) => `- rust | prototypes/mldsa-signer-rs | ${c} | pass`)
   expect(checked(db, REPO, keychain, src, diff)).toEqual({ checks: rust.join('\n') })
+})
+
+const MIXED = ['src/hello.ts', 'internal/runner/cases_test.go']
+
+const GIT = (path: string, line = 'x'): string => `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1,1 +1,1 @@\n+${line}\n`
+
+/** A keychain-diff plan whose checks passed on MIXED, with `cases/a.json` named in `step-3.rewritten`, and its root and checkout. */
+function rewrote(): { db: Db; root: string; plan: PlanRow; src: string } {
+  const { db, plan } = target(MIXED, 'pass', MIXED.map((p) => GIT(p)).join(''))
+  const root = mkdtempSync(join(tmpdir(), 'cf-rewrote-'))
+  put(root, 1, 'step-3.rewritten', 'cases/a.json')
+  const src = srcDir(root, 1)
+  for (const dir of ['src', 'internal/runner', 'cases']) mkdirSync(join(src, dir), { recursive: true })
+  writeFileSync(join(src, 'package.json'), pkg({ test: 'x' }))
+  for (const path of ['go.mod', 'cases/a.json', ...MIXED]) writeFileSync(join(src, path), '')
+  return { db, root, src, plan: { ...plan, target_id: null, origin: 'https://github.com/caliperforge/keychain-diff/issues/1' } }
+}
+
+test('a diff moved only in rewritten files keeps its gates', () => {
+  const { db, root, plan, src } = rewrote()
+  const go = ['gofmt -s -l .', 'go vet ./...', 'go test ./...'].map((c) => `- go | . | ${c} | pass`)
+  expect(checked(db, root, plan, src, [...MIXED.map((p) => GIT(p)), GIT('cases/a.json', '0.42')].join(''))).toEqual({
+    checks: ['- typescript | . | npm run test | pass', ...go].join('\n'),
+  })
+})
+
+test('a diff moved outside rewritten files lists no gate', () => {
+  const { db, root, plan, src } = rewrote()
+  expect(checked(db, root, plan, src, [GIT('src/hello.ts'), GIT('internal/runner/cases_test.go', 'y'), GIT('cases/a.json')].join(''))).toEqual({
+    checks: '- none\n\nNo gate ran for:\n- internal/runner/cases_test.go',
+  })
 })
 
 test('D6 no seat language and no gate, no section', () => {

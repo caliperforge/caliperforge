@@ -1,10 +1,13 @@
 import { existsSync, readdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { hostValue } from '../providers/credential.ts'
 import { ready as readyRail, type Proof } from '../rails/ready/index.ts'
 import { record as recordRail } from '../rails/record.ts'
 import { parse } from '../rails/diff.ts'
 import { digestOf, headDigest } from '../store/approvals.ts'
 import { botClean, built, gated, newest, ready as readyRow, type DeliverableRow, type Made, type Proven } from '../store/deliverables.ts'
+import { setting } from '../store/drift.ts'
 import { record as recordFiles } from '../store/files.ts'
 import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
@@ -16,6 +19,7 @@ import { diffAt } from '../store/refusals.ts'
 import { graded } from '../store/signals.ts'
 import type { Step } from '../templates/pr-path.ts'
 import { writable } from './brief.ts'
+import { npm } from './checks.ts'
 import { cycle } from './cycle.ts'
 import type { Outcome } from './kind.ts'
 import { prBody, refOf } from './pr.ts'
@@ -67,11 +71,13 @@ export function readyGate(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   if (waiting !== null) return waiting
   const bot = internal(plan) ? '' : unhandled(root, plan.id, greptile(db, root, plan, repo, wire ?? WIRE, row.diff_digest))
   if (typeof bot !== 'string') return bot
+  const tested = live(db, root, plan, repo)
+  if (typeof tested !== 'string') return tested
   const fresh = clean(db, root, plan)
   botClean(db, plan.id, fresh)
   const verdict = readyRail(proofOf(db, root, plan, repo, { ...row, bot_clean: Number(fresh) }))
   recordRail(db, join(root, 'rails/ready'), plan.id, verdict, 0)
-  return { outcome: verdict.outcome, spans: verdict.spans, note: `ready: ${verdict.message}${bot}${fork === null ? '' : `; ${lastCi(db, plan.id)?.message ?? ''}`}` }
+  return { outcome: verdict.outcome, spans: verdict.spans, note: `ready: ${verdict.message}${bot}${tested}${fork === null ? '' : `; ${lastCi(db, plan.id)?.message ?? ''}`}` }
 }
 
 /** Upstream's commits and those our fork already shows are never judged: neither can be re-signed without a force push. */
@@ -119,6 +125,59 @@ function greptile(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire,
   if (ruled.length === 0) return ''
   logged(db, { plan: plan.id, kind: 'greptile.accepted', actor: 'ready', outcome: 'pass', message: ruled.join(', '), pointer: at, run: null })
   return `; Greptile scored ${at} ${String(score)}/5; the COO accepted ${ruled.join(', ')}`
+}
+
+const LIVE = 'live.json'
+
+interface Live { sha: string; runs: { test: string; ok: boolean; command: string; log: string }[] }
+
+/** Each mapped credentialed test the diff touches runs once per head; a note names a variable or file, never its value. */
+function live(db: Db, root: string, plan: PlanRow, repo: string): Outcome | string {
+  if (internal(plan) || setting(db, 'ready.live_tests') !== '1') return ''
+  const paths = new Set(parse(diffOf(root, plan.id)).map((f) => f.path))
+  const touched = Object.entries(profile(root, repo, plan.id)?.live_tests ?? {}).filter(([test]) => paths.has(test))
+  if (touched.length === 0) return ''
+  const sha = headOf(root, plan.id).sha
+  const saved = JSON.parse(maybe(root, plan.id, LIVE) ?? 'null') as Live | null
+  if (saved?.sha === sha) return liveVerdict(saved)
+  const envs: Record<string, string>[] = []
+  for (const [, entry] of touched) {
+    const env = envOf(entry)
+    if (typeof env === 'string') return { outcome: 'needs_coo', spans: ['live_test.credential'], note: `${env}; no live test ran` }
+    envs.push(env)
+  }
+  const runs = touched.map(([test, { run }], n) => {
+    const [bin, ...args] = run
+    const ran = npm(args, srcDir(root, plan.id), bin, undefined, undefined, envs[n])
+    const log = put(root, plan.id, `live-${sha.slice(0, 12)}-${String(n)}.log`, ran.output)
+    const command = run.join(' ')
+    logged(db, { plan: plan.id, kind: 'live_test', actor: 'ready', outcome: ran.ok ? 'pass' : 'refuse', message: command, pointer: log, run: null })
+    return { test, ok: ran.ok, command, log }
+  })
+  put(root, plan.id, LIVE, `${JSON.stringify({ sha, runs }, null, 2)}\n`)
+  return liveVerdict({ sha, runs })
+}
+
+function liveVerdict({ sha, runs }: Live): Outcome | string {
+  const failed = runs.find((r) => !r.ok)
+  return failed === undefined ? runs.map((r) => `; live ${r.test} passed at ${sha.slice(0, 12)}`).join('')
+    : { outcome: 'refuse', spans: ['live_test'], to: 2, note: `live test \`${failed.command}\` failed at ${sha.slice(0, 12)}; log ${failed.log}` }
+}
+
+/** The entry's env with each `~/` file resolved and each host variable filled, or the first one missing. */
+function envOf({ env, host }: { env: Record<string, string>; host: string[] }): Record<string, string> | string {
+  const out: Record<string, string> = {}
+  for (const [key, value] of Object.entries(env)) {
+    const path = value.startsWith('~/') ? join(homedir(), value.slice(2)) : value
+    if (path !== value && !existsSync(path)) return `${key} names ${path}, which does not exist`
+    out[key] = path
+  }
+  for (const key of host) {
+    const value = hostValue(key)
+    if (value === null) return `host variable ${key} has no value`
+    out[key] = value
+  }
+  return out
 }
 
 function asked(db: Db, root: string, plan: number, sha: string, fork: string, wire: Wire): string | null {

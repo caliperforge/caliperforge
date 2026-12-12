@@ -1,0 +1,7 @@
+- name: live_test
+  switch: { key: ready.live_tests, value: '1' }
+  evidence: live_test events, one per mapped credentialed test ready ran at an outside head
+  table: events
+  column: at
+  where: "kind = 'live_test'"
+  gap: 30d

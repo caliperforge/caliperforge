@@ -47,6 +47,11 @@ export const Profile = z.strictObject({
   finish_minutes: z.int().positive().optional(),
   greptile_files: z.array(z.string()).optional(),
   maintainer_gated: z.array(z.string()).optional(),
+  live_tests: z.record(z.string(), z.strictObject({
+    run: z.array(z.string()).min(1),
+    env: z.record(z.string(), z.string()).default({}),
+    host: z.array(z.string()).default([]),
+  })).optional(),
 })
 
 export type Profile = z.infer<typeof Profile>

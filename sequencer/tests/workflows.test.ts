@@ -37,16 +37,26 @@ test('a workflow whose on is an unresolved alias is waited on', () => {
 const HELLO = ['src/hello.ts', 'greptile.json']
 
 test('D1 no push or pull request filter takes the branch', () => {
-  expect(fired(tree({ 'ci.yml': 'on:\n  push:\n    branches: [main]\n' }), 'x-next', HELLO)).toBe(false)
-  expect(fired(tree({ 'ci.yml': "on:\n  pull_request:\n    paths: ['**.tex']\n" }), 'x-next', HELLO)).toBe(false)
-  expect(fired(tree({ 'ci.yml': "on:\n  push:\n    paths-ignore: ['src/**', '*.json']\n" }), 'x-next', HELLO)).toBe(false)
-  expect(fired(tree({ 'ci.yml': "on:\n  push:\n    tags: ['v*']\n" }), 'x-next', HELLO)).toBe(false)
+  expect(fired(tree({ 'ci.yml': 'on:\n  push:\n    branches: [main]\n' }), 'x-next', 'main', HELLO)).toBe(false)
+  expect(fired(tree({ 'ci.yml': "on:\n  pull_request:\n    paths: ['**.tex']\n" }), 'x-next', 'main', HELLO)).toBe(false)
+  expect(fired(tree({ 'ci.yml': "on:\n  push:\n    paths-ignore: ['src/**', '*.json']\n" }), 'x-next', 'main', HELLO)).toBe(false)
+  expect(fired(tree({ 'ci.yml': "on:\n  push:\n    tags: ['v*']\n" }), 'x-next', 'main', HELLO)).toBe(false)
 })
 
 test('D1 a bare push, a matched path or a bad yml fires', () => {
-  expect(fired(tree({ 'ci.yml': 'on: push\n' }), 'x-next', HELLO)).toBe(true)
-  expect(fired(tree({ 'ci.yml': "on:\n  pull_request:\n    paths: ['**.tex']\n" }), 'x-next', ['docs/a.tex'])).toBe(true)
-  expect(fired(tree({ 'ci.yml': 'on:\n  push:\n    branches: [main]\n', 'broken.yml': 'on: [push\n' }), 'x-next', HELLO)).toBe(true)
+  expect(fired(tree({ 'ci.yml': 'on: push\n' }), 'x-next', 'main', HELLO)).toBe(true)
+  expect(fired(tree({ 'ci.yml': "on:\n  pull_request:\n    paths: ['**.tex']\n" }), 'x-next', 'main', ['docs/a.tex'])).toBe(true)
+  expect(fired(tree({ 'ci.yml': 'on:\n  push:\n    branches: [main]\n', 'broken.yml': 'on: [push\n' }), 'x-next', 'main', HELLO)).toBe(true)
+})
+
+test('a pull_request branch filter is matched against the base', () => {
+  const both = tree({ 'ci.yml': 'on:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n' })
+  expect(fired(both, 'x-next', 'feat/pqc-signers', HELLO)).toBe(false)
+  expect(fired(both, 'x-next', 'main', HELLO)).toBe(true)
+  const ignoring = tree({ 'ci.yml': "on:\n  pull_request:\n    branches-ignore: ['feat/**']\n" })
+  expect(fired(ignoring, 'x-next', 'feat/pqc-signers', HELLO)).toBe(false)
+  expect(fired(ignoring, 'x-next', 'main', HELLO)).toBe(true)
+  expect(fired(tree({ 'ci.yml': 'on: pull_request\n' }), 'x-next', 'feat/pqc-signers', HELLO)).toBe(true)
 })
 
 const repoRoot = join(import.meta.dirname, '../..')
@@ -69,7 +79,7 @@ test('our ci cancels a branch\'s older run, never main\'s', () => {
 })
 
 test('D2 our own ci still fires on a push of any branch', () => {
-  expect(fired(repoRoot, 'x-next', ['src/a.ts'])).toBe(true)
+  expect(fired(repoRoot, 'x-next', 'main', ['src/a.ts'])).toBe(true)
   expect(workflows(repoRoot)).toBe(true)
 })
 

@@ -1068,6 +1068,18 @@ test('a workflow only the branch adds runs nothing, undispatched', async () => {
   expect(maybe(w.root, 1, 'ci.unrun')).toBe(head(dir, ['rev-parse', 'HEAD']))
 })
 
+test('a pull request onto a base no workflow takes runs nothing', async () => {
+  const w = await railedOn(TEX)
+  const dir = srcDir(w.root, 1)
+  const sent: string[] = []
+  writeFileSync(join(dir, '.github/workflows/ci.yml'), 'on:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n')
+  head(dir, ['config', 'cf.base', 'feat/pqc-signers'])
+  expect(forkCi(w.db, w.root, plan(w.db, 1), 'acme/widget', { ...watched([], w.root, 1, () => '[]'), dispatch: dispatching(sent) })).toBeNull()
+  expect(ciVerdict()).toMatchObject({ message: expect.stringMatching(new RegExp(`^${UNRUN}`)) as unknown })
+  expect(sent).toEqual([])
+  expect(maybe(w.root, 1, 'ci.unrun')).toBe(head(dir, ['rev-parse', 'HEAD']))
+})
+
 test('an unrun plan short of pre_review is refused', async () => {
   const w = await TEX_CI()
   set(w.db, 'bench.report_only_checks', 'suite.outside,reach.unmet,reach.boundary', 'ceo', '2026-11-08')

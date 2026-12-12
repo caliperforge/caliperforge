@@ -51,20 +51,23 @@ function paths(filter: Filter, touched: string[]): boolean {
   return ignored === undefined || touched.some((p) => !matched(ignored, p))
 }
 
-function pushes(filter: Filter, branch: string, touched: string[]): boolean {
+function branched(filter: Filter, branch: string): boolean {
   const { branches, 'branches-ignore': ignored } = filter
-  const tagged = filter.tags !== undefined || filter['tags-ignore'] !== undefined
-  if (branches === undefined && ignored === undefined && tagged) return false
-  const on = branches === undefined ? ignored === undefined || !matched(ignored, branch) : matched(branches, branch)
-  return on && paths(filter, touched)
+  return branches === undefined ? ignored === undefined || !matched(ignored, branch) : matched(branches, branch)
 }
 
-/** Whether some workflow runs on a push of `touched` to `branch`, or on the rehearsal pull request carrying them. */
-export function fired(dir: string, branch: string, touched: string[]): boolean {
+function pushes(filter: Filter, branch: string, touched: string[]): boolean {
+  const tagged = filter.tags !== undefined || filter['tags-ignore'] !== undefined
+  if (filter.branches === undefined && filter['branches-ignore'] === undefined && tagged) return false
+  return branched(filter, branch) && paths(filter, touched)
+}
+
+/** Whether some workflow runs on a push of `touched` to `branch`, or on the rehearsal pull request carrying them onto `base`. */
+export function fired(dir: string, branch: string, base: string, touched: string[]): boolean {
   return events(dir).some(([, on]) => on === null || (['push', 'pull_request'] as const).filter((e) => e in on).some((e) => {
     const filter = Filter.safeParse(on[e])
     if (!filter.success) return true
-    return e === 'push' ? pushes(filter.data, branch, touched) : paths(filter.data, touched)
+    return e === 'push' ? pushes(filter.data, branch, touched) : branched(filter.data, base) && paths(filter.data, touched)
   }))
 }
 

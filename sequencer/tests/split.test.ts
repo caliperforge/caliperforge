@@ -233,6 +233,7 @@ test('D1, D2: a research part asks its own question', () => {
 test('a parent After: line gates no part', async () => {
   const w = mine()
   end(w.db, internalPlan(w.db, w.root, 77, 't', 77), 'done')
+  upsertRule(w.db, { id: 'typescript_specialist', kind: 'roster', path: 'seats/typescript_specialist', content_hash: 'a'.repeat(64), loaded_at: '2026-11-23' })
   pushed(w, 77)
   put(w.root, ID, 'ask.md', '# t\n\nAfter: #77\n\n- **D1** x\n')
   await briefed(w, ID, AFTER(['none', 'none']), [])

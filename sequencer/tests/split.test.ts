@@ -8,7 +8,7 @@ import { tick } from '../index.ts'
 import { assembly, onto } from '../home.ts'
 import { following, languages, parted, released } from '../split.ts'
 import { inputs } from '../output.ts'
-import { built, MEASURE, misrouted, moved, rerouted, UNBUILT, WHY } from '../reroute.ts'
+import { built, MEASURE, misrouted, moved, UNBUILT, WHY } from '../reroute.ts'
 import { holdOf } from '../../store/holds.ts'
 import { upsertRule } from '../../store/index.ts'
 import { take } from '../../store/leases.ts'
@@ -832,7 +832,6 @@ test('a part the measurer sent to build stays on build', () => {
   expect(built(w.db, w.root, a, UNBUILT)).toBe(lane)
   expect(plan(w.db, a)).toMatchObject({ template: parent.template, pipe_id: parent.pipe_id, lane, state: 'queued', step: 0 })
   expect(ofKind(w.db, 'return').map((e) => [e.plan, e.message])).toEqual([[a, `research → ${lane}: the measurer needs a build`]])
-  expect(rerouted(w.db, w.root, plan(w.db, a), '**Measure:** runs a day, by cf measure')).toBe(false)
   expect(plan(w.db, a)).toMatchObject({ template: parent.template, lane })
 })
 
@@ -849,8 +848,8 @@ test.each([
   expect(ofKind(w.db, 'return')).toEqual([])
 })
 
-test('a part the director sent to research stays there', () => {
-  const { w, a } = forced((w, a) => { holdOn(w.db, a, 'what does it count?', null); expect(rerouted(w.db, w.root, plan(w.db, a), '**Measure:** runs a day, by cf measure')).toBe(true) })
+test('a part whose ask carries a Measure line stays on research', () => {
+  const { w, a } = forced((w, a) => { appendFileSync(join(planDir(w.root, a), 'ask.md'), '\n## Ruling\n\n**Measure:** runs a day, by cf measure\n'); moved(w.db, w.root, a) })
   misrouted(w.db, w.root, new Date())
   expect(plan(w.db, a)).toMatchObject({ template: 'research', lane: 'research' })
   expect(ofKind(w.db, 'return').filter((e) => e.actor === 'tick')).toEqual([])

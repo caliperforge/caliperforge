@@ -8,11 +8,8 @@ import { tick } from '../index.ts'
 import { assembly, onto } from '../home.ts'
 import { following, languages, parted, released } from '../split.ts'
 import { inputs } from '../output.ts'
-import { built, MEASURE, misrouted, moved, UNBUILT, WHY } from '../reroute.ts'
-import { holdOf } from '../../store/holds.ts'
+import { built, MEASURE, UNBUILT, WHY } from '../reroute.ts'
 import { upsertRule } from '../../store/index.ts'
-import { take } from '../../store/leases.ts'
-import { openRefusals, refused } from '../../store/refusals.ts'
 import { refilled } from '../refill.ts'
 import { unrelayed } from '../relayed.ts'
 import { unran } from '../reproduced.ts'
@@ -28,10 +25,10 @@ import { question } from '../../templates/research.ts'
 import { refile } from '../../cli/refile.ts'
 import { measure } from '../steps.ts'
 import { logged, ofKind, pointers, runLogged, runRows } from '../../store/events.ts'
-import { LANE, priority } from '../../store/lanes.ts'
+import { priority } from '../../store/lanes.ts'
 import { setLimit } from '../../store/limits.ts'
 import { addPart, allParts, queuePart } from '../../store/parts.ts'
-import { allPlans, dropPlan, end, finish, holdOn, pipeNamed, planRows, putPlan } from '../../store/plans.ts'
+import { allPlans, dropPlan, end, finish, putPlan } from '../../store/plans.ts'
 import { afterOf, recordListing } from '../../store/tickets.ts'
 import { approve, CARRIED, internalPlan, ours, plan, stub, watched, world, type World } from './world.ts'
 
@@ -719,24 +716,27 @@ const COUNT = ['  - title: count it', '    what: count the runs', '    why: y', 
   '    measure: runs a day, by cf measure']
 const FENCE = (...parts: string[][]): string => ['---', 'outcome: split', 'parts:', ...parts.flat(), '---', ''].join('\n')
 
-test('a measure part goes to the measurer; the rest build', () => {
+test('a measure part on our repo is one COO gate; the rest build', () => {
   const w = mine()
-  put(w.root, ID, 'ask.md', '# t\n\n**Measure:** the parent counts too\n')
-  parted(w.db, w.root, plan(w.db, ID), split(FENCE(BUILD, COUNT)) ?? [], watched([], w.root, ID))
-  const [a, b] = [partPlan(w, 0) ?? 0, partPlan(w, 1) ?? 0]
-  expect(allPlans(w.db).filter((p) => p.template === 'pr_path' && p.id !== ID).map((p) => p.id)).toEqual([a])
-  expect(plan(w.db, b)).toMatchObject({ template: 'research', lane: 'research', seat: LANE.research.seat, state: 'queued' })
-  expect(maybe(w.root, b, 'ask.md')).toContain('**Measure:** runs a day, by cf measure')
-  expect(question(w.root, plan(w.db, b))).toMatchObject({ outcome: 'pass' })
+  const log: string[] = []
+  const parts = split(FENCE(BUILD, COUNT)) ?? []
+  parted(w.db, w.root, plan(w.db, ID), parts, watched(log, w.root, ID))
+  parted(w.db, w.root, plan(w.db, ID), parts, watched(log, w.root, ID))
+  expect(log.filter((l) => l.startsWith('file '))).toEqual(['file caliperforge/caliperforge 34a: build it'])
+  const a = partPlan(w, 0) ?? 0
+  expect(allPlans(w.db).filter((p) => p.id !== ID).map((p) => [p.id, p.template])).toEqual([[a, 'pr_path']])
+  expect(allParts(w.db).filter((p) => p.parent === ID).map((p) => p.n)).toEqual([0])
+  expect(maybe(w.root, ID, 'ask.md')?.match(/^COO gate: .*$/gm)).toEqual(['COO gate: count it: runs a day, by cf measure; ends: the numbers are written'])
 })
 
-test('a lone measure part goes to the measurer as a measurement', () => {
+test('a lone measure part on our repo waits for the COO', () => {
   const w = mine()
-  const said: string[] = []
-  parted(w.db, w.root, plan(w.db, ID), split(FENCE(COUNT)) ?? [], { ...watched([], w.root, ID), comment: (...args) => void said.push(args[2]) })
-  expect(allParts(w.db).filter((p) => p.parent === ID)).toHaveLength(1)
-  expect(plan(w.db, partPlan(w, 0) ?? 0)).toMatchObject({ template: 'research', lane: 'research', seat: LANE.research.seat, state: 'queued' })
-  expect(said).toEqual(['The brief writer found this is a measurement, not a build: #901. #901 started. This issue closes when every one lands.'])
+  const log: string[] = []
+  expect(parted(w.db, w.root, plan(w.db, ID), split(FENCE(COUNT)) ?? [], watched(log, w.root, ID))).toEqual({ outcome: 'needs_ceo',
+    spans: ['split'], note: 'every part is a COO gate: count it: runs a day, by cf measure: 1 parts wait for the COO' })
+  expect(log).toEqual([])
+  expect(allParts(w.db).filter((p) => p.parent === ID)).toEqual([])
+  expect(maybe(w.root, ID, 'question.md')).toContain(`a. count it\n**What:** count the runs\n**Why:** y\n**When it ends:** the numbers are written\n${MEASURE} runs a day, by cf measure`)
 })
 
 const FUZZ = 'export const fuzz = 1\n'
@@ -790,42 +790,13 @@ test('a parent diff that does not apply refuses the checkout', () => {
   expect(maybe(w.root, ID, 'base.sha')).toBeNull()
 })
 
-function forced(send = (w: World, a: number): void => { moved(w.db, w.root, a) }): { w: World; a: number; b: number } {
+function forced(): { w: World; a: number } {
   const w = mine()
-  put(w.root, ID, 'ask.md', '# t\n\n**Measure:** the parent counts too\n')
   parted(w.db, w.root, plan(w.db, ID), split(FENCE(BUILD, COUNT)) ?? [], watched([], w.root, ID))
-  const [a, b] = [partPlan(w, 0) ?? 0, partPlan(w, 1) ?? 0]
-  send(w, a)
-  return { w, a, b }
+  const a = partPlan(w, 0) ?? 0
+  w.db.exec(`UPDATE plans SET template = 'research', lane = 'research' WHERE id = ${String(a)}`)
+  return { w, a }
 }
-
-test('a part on research by its parent Measure goes back to build', () => {
-  const { w, a, b } = forced()
-  put(w.root, a, 'refusal.md', 'nothing found\n')
-  refused(w.db, { plan: a, step: 1, fingerprint: 'f'.repeat(64), diff: null })
-  holdOn(w.db, a, 'nothing found', ID, '2026-12-01T00:00:00.000Z')
-  misrouted(w.db, w.root, new Date())
-  const parent = plan(w.db, ID)
-  const lane = parent.lane ?? 'machine'
-  expect(plan(w.db, a)).toMatchObject({ template: parent.template, pipe_id: parent.pipe_id, lane,
-    seat: parent.seat ?? LANE.machine.seat, state: 'queued', step: 0, retries: 0, wait_reason: null })
-  expect(holdOf(w.db, a)).toEqual({ held_by: null, held_why: null })
-  expect(planRows(w.db).find((r) => r.id === a)).toMatchObject({ waits_on: null, held_until: null })
-  expect(openRefusals(w.db, a)).toEqual([])
-  expect([maybe(w.root, a, 'refusal.md'), maybe(w.root, a, 'refusal.prev.md')]).toEqual([null, 'nothing found\n'])
-  expect(ofKind(w.db, 'return').map((e) => [e.plan, e.message])).toEqual([[a, `research → ${lane}: its own lines carry no **Measure:**`]])
-  expect(plan(w.db, b)).toMatchObject({ template: 'research', lane: 'research' })
-})
-
-test('a research part of a research parent goes to machine', () => {
-  const { w, a, b } = forced()
-  w.db.exec(`UPDATE plans SET template = 'research', lane = 'research', pipe_id = ${String(pipeNamed(w.db, 'research')?.id)} WHERE id = ${String(ID)}`)
-  misrouted(w.db, w.root, new Date())
-  expect(plan(w.db, a)).toMatchObject({ template: 'pr_path', pipe_id: pipeNamed(w.db, 'internal')?.id, lane: 'machine',
-    seat: LANE.machine.seat, state: 'queued', step: 0 })
-  expect(ofKind(w.db, 'return').map((e) => [e.plan, e.message])).toEqual([[a, 'research → machine: its own lines carry no **Measure:**']])
-  expect(plan(w.db, b)).toMatchObject({ template: 'research', lane: 'research' })
-})
 
 test('a part the measurer sent to build stays on build', () => {
   const { w, a } = forced()
@@ -836,26 +807,6 @@ test('a part the measurer sent to build stays on build', () => {
   expect(plan(w.db, a)).toMatchObject({ template: parent.template, pipe_id: parent.pipe_id, lane, state: 'queued', step: 0 })
   expect(ofKind(w.db, 'return').map((e) => [e.plan, e.message])).toEqual([[a, `research → ${lane}: the measurer needs a build`]])
   expect(plan(w.db, a)).toMatchObject({ template: parent.template, lane })
-})
-
-test.each([
-  { by: 'done', set: (w: World, a: number) => { end(w.db, a, 'done') } },
-  { by: 'refused', set: (w: World, a: number) => { end(w.db, a, 'refused') } },
-  { by: 'a live lease', set: (w: World, a: number) => { take(w.db, a) } },
-])('a research part stays put under $by', ({ set }) => {
-  const { w, a } = forced()
-  set(w, a)
-  const before = plan(w.db, a)
-  misrouted(w.db, w.root, new Date())
-  expect(plan(w.db, a)).toEqual(before)
-  expect(ofKind(w.db, 'return')).toEqual([])
-})
-
-test('a part whose ask carries a Measure line stays on research', () => {
-  const { w, a } = forced((w, a) => { appendFileSync(join(planDir(w.root, a), 'ask.md'), '\n## Ruling\n\n**Measure:** runs a day, by cf measure\n'); moved(w.db, w.root, a) })
-  misrouted(w.db, w.root, new Date())
-  expect(plan(w.db, a)).toMatchObject({ template: 'research', lane: 'research' })
-  expect(ofKind(w.db, 'return').filter((e) => e.actor === 'tick')).toEqual([])
 })
 
 test('an outside measure part is one COO gate on the parent', () => {

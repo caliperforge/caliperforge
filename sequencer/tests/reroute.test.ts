@@ -2,23 +2,17 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { logged } from '../../store/events.ts'
-import { migrate, open, type Db } from '../../store/index.ts'
+import { migrate, open } from '../../store/index.ts'
 import { planById } from '../../store/plans.ts'
-import { rig } from '../../templates/rig.ts'
 import { undone } from '../../rails/completion-audit/index.ts'
-import { byHand, moved, returned, UNBUILT, unresearchable, WHY } from '../reroute.ts'
+import { byHand, returned } from '../reroute.ts'
 import { kernel } from '../steps.ts'
-import { committed, diffOf, git, headSha, maybe, put, srcDir } from '../workspace.ts'
+import { committed, git, headSha, maybe, put, srcDir } from '../workspace.ts'
 
 const repo = join(import.meta.dirname, '../..')
 const ASK = 'the ask\n'
 const ISSUE = '# Issue\n\nthe brief\n'
 const REFUSAL = 'step 3 rails refused\n'
-const ANSWER = `**Question:** how long does a tick take?
-**Would be wrong if:** a tick logs no time
-**Done when:** the time is measured
-**Measure:** time one tick`
 
 function built() {
   const db = open(':memory:')
@@ -42,89 +36,9 @@ function cut(home: string): string {
   return src
 }
 
-const RIGGED = `${ASK}**Measure:** time the cold start of caliperforge/fuzz-rig\n`
-
-const sentBack = (db: Db, home: string, message: string, why = 'it reads the built binary'): void => {
-  put(home, 7, 'ask.md', `${maybe(home, 7, 'ask.md') ?? ''}\n${WHY}\n\n${why}\n`)
-  logged(db, { plan: 7, kind: 'return', actor: 'tick', outcome: 'pass', message: `research → machine: ${message}`, pointer: null, run: null })
-}
-
-test('a fuzz-rig send-back with no clone moves to research', () => {
-  const { db, home } = built()
-  put(home, 7, 'ask.md', RIGGED)
-  sentBack(db, home, UNBUILT)
-  expect(unresearchable(db, home, planById(db, 7))).toBeNull()
-})
-
-test('a fuzz-rig send-back from its clone is refused', () => {
-  const { db, home } = built()
-  put(home, 7, 'ask.md', RIGGED)
-  sentBack(db, home, `${UNBUILT} in ${rig(RIGGED, planById(db, 7)) ?? ''}`)
-  expect(unresearchable(db, home, planById(db, 7))).toBe('the measurer sent it back for a build')
-})
-
-test('a plain send-back on an ask off fuzz-rig is refused', () => {
-  const { db, home } = built()
-  sentBack(db, home, UNBUILT)
-  expect(unresearchable(db, home, planById(db, 7))).toBe('the measurer sent it back for a build')
-})
-
-test('a reasonless send-back moves', () => {
-  const { db, home } = built()
-  sentBack(db, home, UNBUILT, '')
-  expect(unresearchable(db, home, planById(db, 7))).toBeNull()
-})
-
-const row = (id: string, status: string, pointer = ''): string => `  - id: ${id}\n    status: ${status}\n${pointer === '' ? '' : `    pointer: ${pointer}\n`}`
+const row = (id: string, status: string): string => `  - id: ${id}\n    status: ${status}\n`
 const handback = (home: string, ...rows: string[]): void => void put(home, 7, 'step-2.handback.md', `---\ndone:\n${rows.join('')}---\n`)
 const CANNOT = [row('D1', 'cannot-be-done'), row('D2', 'cannot-be-done')]
-
-test('a send-back handed back all cannot-be-done moves', () => {
-  const { db, home } = built()
-  sentBack(db, home, UNBUILT)
-  handback(home, ...CANNOT)
-  expect(unresearchable(db, home, planById(db, 7))).toBeNull()
-})
-
-test('a diff of only a done .gitignore row moves', () => {
-  const { db, home } = built()
-  sentBack(db, home, UNBUILT)
-  writeFileSync(join(srcDir(home, 7), 'a.ts'), 'export const a = 1\n')
-  handback(home, row('D1', 'cannot-be-done'), row('D2', 'done', '.gitignore:1'))
-  expect(unresearchable(db, home, planById(db, 7))).toBeNull()
-})
-
-test('a send-back with a done source row is refused', () => {
-  const { db, home } = built()
-  sentBack(db, home, UNBUILT)
-  handback(home, row('D1', 'cannot-be-done'), row('D2', 'done', 'src/a.ts:1'))
-  const before = planById(db, 7)
-  expect(unresearchable(db, home, before)).toBe('the measurer sent it back for a build')
-})
-
-test('a build with a diff is not moved to research', () => {
-  const { db, home } = built()
-  writeFileSync(join(srcDir(home, 7), 'a.ts'), 'export const a = 1\n')
-  for (const refusal of [REFUSAL, 'step 3 rails refused by pre_review\n\ncompletion-audit: brief-wrong: the brief names no file\n']) {
-    put(home, 7, 'refusal.md', refusal)
-    const before = planById(db, 7)
-    expect(unresearchable(db, home, before)).toBe('its builder already changed files')
-    expect([maybe(home, 7, 'ask.md'), maybe(home, 7, 'issue.md')]).toEqual([ASK, ISSUE])
-  }
-})
-
-test('a cannot-be-done build moves with its diff committed', () => {
-  const { db, home } = built()
-  const src = cut(home)
-  writeFileSync(join(src, 'a.ts'), 'export const a = 1\n')
-  put(home, 7, 'refusal.md', 'step 3 rails refused by pre_review\n\ncompletion-audit: cannot-be-done: D1, D2\n\nspans:\n  - D1\n  - D2\n')
-  handback(home, row('D1', 'cannot-be-done'), row('D2', 'done', 'src/a.ts:1'))
-  expect(unresearchable(db, home, planById(db, 7))).toBeNull()
-  moved(db, home, 7)
-  expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research' })
-  expect([git(src, ['show', 'HEAD:a.ts']), git(src, ['status', '--porcelain'])]).toEqual(['export const a = 1\n', ''])
-  expect(diffOf(home, 7)).toContain('+++ b/a.ts')
-})
 
 const MEASURED = 'D1 holds: the probe measured it.\n\n## Would be wrong if\n\nD2 fails.\n\n## Still unknown\n\nnone'
 
@@ -156,71 +70,25 @@ test('a measured answer with nothing committed is not returned', () => {
   expect(returned(db, home, planById(db, 7))).toBeNull()
 })
 
-const HAND_RUN = '## Approach\n\nEstimate: 0 lines\n\n## Files\n\n- src/hello.ts\n'
-const LINES = `**Question:** how long does a tick take?
-**Would be wrong if:** a tick logs no time
-**Done when:** the time is measured
-`
 const HELD = { outcome: 'needs_ceo', spans: ['hand-run'] }
 
-const laned = (lane: string, ask: string) => {
-  const { db, home } = built()
-  db.exec(`UPDATE plans SET lane = '${lane}' WHERE id = 7`)
-  put(home, 7, 'ask.md', ask)
-  return { db, home }
-}
-
-test('a research-lane hand-run brief with research lines moves', () => {
-  const { db, home } = laned('research', LINES)
-  expect(byHand(db, home, planById(db, 7), 'brief_writer', HAND_RUN))
-    .toEqual({ outcome: 'pass', spans: [], note: 'brief_writer: research ask: sent to the research lane', rewind: 0 })
-  expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research' })
-})
-
-test('a machine-lane hand-run brief with no Measure stays held', () => {
-  const { db, home } = laned('machine', LINES)
-  expect(byHand(db, home, planById(db, 7), 'brief_writer', HAND_RUN)).toMatchObject(HELD)
-  expect(planById(db, 7).template).toBe('pr_path')
-})
-
-test('a machine-lane brief with a reasonless send-back moves', () => {
-  const { db, home } = laned('machine', `${ANSWER}\n`)
-  sentBack(db, home, UNBUILT, '')
-  expect(byHand(db, home, planById(db, 7), 'brief_writer', HAND_RUN))
-    .toEqual({ outcome: 'pass', spans: [], note: 'brief_writer: research ask: sent to the research lane', rewind: 0 })
-  expect(planById(db, 7)).toMatchObject({ template: 'research', lane: 'research' })
-})
-
-test('a research-lane plan with a target stays held', () => {
-  const { db, home } = laned('research', LINES)
-  handback(home, ...CANNOT)
-  const plan = { ...planById(db, 7), target_id: 1 }
-  expect(unresearchable(db, home, plan)).toBe('it is not a pr_path or research job of ours')
-  expect(byHand(db, home, plan, 'brief_writer', HAND_RUN)).toMatchObject(HELD)
-})
-
-test('a research-lane ask missing a research line stays held', () => {
-  const { db, home } = laned('research', ASK)
-  expect(byHand(db, home, planById(db, 7), 'brief_writer', HAND_RUN)).toMatchObject(HELD)
-  expect(planById(db, 7).template).toBe('pr_path')
+test('a 0-line hand-run brief stays held', () => {
+  expect(byHand('brief_writer', '## Approach\n\nEstimate: 0 lines\n\n## Files\n\n- src/hello.ts\n')).toEqual({ ...HELD,
+    note: 'brief_writer: hand-run brief: it estimates 0 lines, so a person runs it; held until hand-run briefs have their own route' })
 })
 
 const copying = (...rows: string[]): string =>
   `## Approach\n\nEstimate: 0 lines\n\n## Files\n\n${rows.map((r) => `- ${r} (new)\n`).join('')}\n## Vendored\n\n- \`fixtures-free/a.json\` — ~/cf_work/1/a.json\n`
 
 test('a 0-line brief that copies files and adds a test is built', () => {
-  const { db, home } = laned('machine', LINES)
-  expect(byHand(db, home, planById(db, 7), 'brief_writer', copying('fixtures-free/a.json', 'src/hello.test.ts'))).toBeNull()
-  expect(planById(db, 7).template).toBe('pr_path')
+  expect(byHand('brief_writer', copying('fixtures-free/a.json', 'src/hello.test.ts'))).toBeNull()
 })
 
 test('a 0-line brief that only copies files stays held', () => {
-  const { db, home } = laned('machine', LINES)
-  expect(byHand(db, home, planById(db, 7), 'brief_writer', copying('fixtures-free/a.json'))).toMatchObject(HELD)
+  expect(byHand('brief_writer', copying('fixtures-free/a.json'))).toMatchObject(HELD)
 })
 
 test('a 0-line copy brief naming an unvendored source stays held', () => {
-  const { db, home } = laned('machine', LINES)
   const brief = copying('fixtures-free/a.json', 'src/hello.test.ts', 'src/hello.ts')
-  expect(byHand(db, home, planById(db, 7), 'brief_writer', brief)).toMatchObject(HELD)
+  expect(byHand('brief_writer', brief)).toMatchObject(HELD)
 })

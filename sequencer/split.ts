@@ -20,7 +20,7 @@ import { words } from './signals.ts'
 import { landed } from './landed.ts'
 import { firstLine } from './unpolled.ts'
 import { handed, preread, relayed } from './relayed.ts'
-import { MEASURE, moved, own } from './reroute.ts'
+import { MEASURE } from './reroute.ts'
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'
 const CUT = 6000
@@ -30,7 +30,8 @@ const CUT = 6000
  * land, carrying the parent's lane; every part with no `after` is queued at the parent's priority and the parent's
  * issue says where its work went. The parent plan ends here with no build. A split of somebody else's
  * approved ticket is filed on our repo as internal-only parts titled `p<plan><letter>: …` that build against
- * `asm/<plan>`, pushed to our fork at the parent's `base.sha` before any part is filed; an unapproved one, or one whose every part is a measure part, is not the machine's to file: the parts wait for a person instead.
+ * `asm/<plan>`, pushed to our fork at the parent's `base.sha` before any part is filed; an unapproved one is not the machine's to file: the parts wait for a person instead.
+ * On any repo a measure part is a gate line on the parent's ask, not a plan, and a split whose every part is one waits for a person.
  * Filing is resumable -- a part already on file is not filed twice -- so a `gh` that fails half way is
  * a blip the next tick finishes.
  */
@@ -49,8 +50,8 @@ export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire:
     if (!internal(plan)) wire.send(srcDir(root, plan.id), `${get(root, plan.id, 'base.sha').trim()}:refs/heads/asm/${String(plan.id)}`)
     const said = comments(parent === null ? [] : wire.thread?.(homeOf(plan), parent) ?? [], source)
     const carry = [section, said].filter((s) => s !== '').join('\n\n').replace(/^(?:Base:|\*\*Base:\*\*) .*$\n?/gm, (line) => internal(plan) ? line : '')
-    const gated = plan.target_id === null ? [] : parts.filter((p): p is Part & { measure: string } => p.measure !== undefined)
-    const kept = [...parts.keys()].filter((n) => plan.target_id === null || parts[n]?.measure === undefined)
+    const gated = parts.filter((p): p is Part & { measure: string } => p.measure !== undefined)
+    const kept = [...parts.keys()].filter((n) => parts[n]?.measure === undefined)
     const urls = new Map(kept.map((n) => [n, filed(db, plan, parent === null ? `p${String(plan.id)}` : String(parent), parts, n, carry, wire)]))
     const on = (n: number): string => ref(urls.get(n) ?? '')
     const started = kept.filter((n) => waited(parts, n) === null)
@@ -61,7 +62,7 @@ export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire:
     const fresh = gates.filter((g) => !(ask ?? '').split('\n').includes(g))
     if (fresh.length > 0) put(root, plan.id, 'ask.md', `${(ask ?? '').trimEnd()}\n\n${fresh.join('\n')}\n`)
     if (parent !== null) {
-      wire.comment(homeOf(plan), parent, `The brief writer found this ${parts.length === 1 ? 'is a measurement, not a build' : `is ${String(parts.length)} jobs, not one`}: ${[...kept.map(on), ...gated.map((p) => `the COO gate "${p.title}"`)].join(', ')}. ${[`${started.map(on).join(', ')} started`, ...waits].join('; ')}. This issue closes when every ${gated.length === 0 ? 'one' : 'filed part'} lands.`)
+      wire.comment(homeOf(plan), parent, `The brief writer found this is ${String(parts.length)} jobs, not one: ${[...kept.map(on), ...gated.map((p) => `the COO gate "${p.title}"`)].join(', ')}. ${[`${started.map(on).join(', ')} started`, ...waits].join('; ')}. This issue closes when every ${gated.length === 0 ? 'one' : 'filed part'} lands.`)
     }
     return { outcome: 'pass', spans: [], split: true, note: [`split into ${kept.map(on).join(', ')}; ${started.map(on).join(', ')} queued`, ...gates].join('; ') }
   } catch (error) {
@@ -161,8 +162,9 @@ export function claimed(db: Db, root: string, issue: { url: string; title: strin
 
 /** Why a split cannot be filed by the machine, or null when it can. */
 function unfileable(db: Db, plan: PlanRow, parts: Part[]): string | null {
-  if (internal(plan)) return originIssue(plan) === null ? 'the plan names no issue of ours to split' : null
-  return !approved(db, plan) ? 'an unapproved ticket on somebody else\'s repository is split by the COO, not the machine' : parts.some((p) => p.measure === undefined) ? null : `every part is a COO gate: ${parts.map((p) => `${p.title}: ${p.measure ?? ''}`).join('; ')}`
+  if (internal(plan) && originIssue(plan) === null) return 'the plan names no issue of ours to split'
+  if (!internal(plan) && !approved(db, plan)) return 'an unapproved ticket on somebody else\'s repository is split by the COO, not the machine'
+  return parts.some((p) => p.measure === undefined) ? null : `every part is a COO gate: ${parts.map((p) => `${p.title}: ${p.measure ?? ''}`).join('; ')}`
 }
 
 /** The parent's ask or comments without an `After:` gate and with each `## ` heading made `### `, which `afterOf` and `said` would read as the part's. */
@@ -181,9 +183,8 @@ function filed(db: Db, plan: PlanRow, prefix: string, parts: Part[], n: number, 
   const title = `${prefix}${letter(n)}: ${part.title}`
   const of = `${letter(n)} of ${String(parts.length)}`
   const id = String(plan.id)
-  const asked = plan.template !== 'research' && part.measure === undefined ? [] : [`**Question:** ${part.what}`,
-    `**Would be wrong if:** it leaves out what this part asks, or answers what another part of #${prefix} asks`, `**Done when:** ${part.ends}`,
-    ...(part.measure === undefined ? [] : [`${MEASURE} ${part.measure}`])]
+  const asked = plan.template !== 'research' ? [] : [`**Question:** ${part.what}`,
+    `**Would be wrong if:** it leaves out what this part asks, or answers what another part of #${prefix} asks`, `**Done when:** ${part.ends}`]
   const body = [`**What:** ${part.what}`, `**Why:** ${part.why}`, `**When it ends:** ${part.ends}`, ...asked, '',
     internal(plan) ? `Part ${of} of #${prefix}, split by the brief writer.`
       : `Internal only: part ${of} of plan ${id}, split by the brief writer; it builds against asm/${id} on our fork and opens no pull request upstream.`,
@@ -208,7 +209,7 @@ export function fixed(db: Db, root: string, parent: PlanRow, signal: SignalRow, 
   // Not through covered() in ticket.ts: a part names its parent's files, so the open parent would cover it.
   const url = wire.file(homeOf(parent), title, body, labels(parent))
   addPart(db, { parent: parent.id, n, url, title, body, after: null })
-  return made(db, root, parent, n, { url, title, body }, false)
+  return made(db, root, parent, n, { url, title, body })
 }
 
 /** A part whose `After:` issue is closed is queued, once the plan of ours behind that issue has landed; `open` is every open issue number of `repo`. */
@@ -228,14 +229,13 @@ function queue(db: Db, root: string, parent: PlanRow, n: number): number | null 
   if (row.plan !== null) return row.plan
   const held = planOfOrigin(db, row.url)
   if (held !== null) return linkPart(db, parent.id, n, held)
-  return made(db, root, parent, n, row, own(row.body))
+  return made(db, root, parent, n, row)
 }
 
-function made(db: Db, root: string, parent: PlanRow, n: number, row: { url: string; title: string; body: string }, measured: boolean): number {
+function made(db: Db, root: string, parent: PlanRow, n: number, row: { url: string; title: string; body: string }): number {
   const id = inheritedBy(db, root, parent.id, n, queuePart(db, parent, n, row.url, parent.lane ?? 'machine', parent.seat ?? LANE.machine.seat))
-  if (measured) moved(db, root, id)
   logged(db, { plan: id, kind: 'filed', actor: 'split', outcome: 'pass', message: row.url, pointer: null, run: null })
-  put(root, id, 'ask.md', preread(db, root, measured ? null : parent.id, `# ${row.title}\n\n${handed(db, root, parent.id, n, row.body)}`))
+  put(root, id, 'ask.md', preread(db, root, parent.id, `# ${row.title}\n\n${handed(db, root, parent.id, n, row.body)}`))
   return id
 }
 

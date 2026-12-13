@@ -9,11 +9,10 @@ import { building, filesOf, recorded, sharing, strays as recordStrays } from '..
 import { eventsOf } from '../store/events.ts'
 import { stands } from '../store/stands.ts'
 import type { Db } from '../store/index.ts'
-import { partsOf } from '../store/parts.ts'
 import { holder, waitsFor } from '../store/slot.ts'
-import { builderRan, held, internal, needsCeo, newestOfOrigin, originIssue, originRef, planById, waiting, type PlanRow, type Wait } from '../store/plans.ts'
+import { builderRan, held, internal, needsCeo, newestOfOrigin, originIssue, originRef, waiting, type PlanRow, type Wait } from '../store/plans.ts'
 import { setTargetState, targetRef } from '../store/targets.ts'
-import { afters, completed } from '../store/tickets.ts'
+import { afterOf, afters } from '../store/tickets.ts'
 import { ideas, log, reading, steps as account } from '../templates/account.ts'
 import { capture, desk, facts, gather, pack, score, steps as comms } from '../templates/comms.ts'
 import { at, last, steps, type Step } from '../templates/pr-path.ts'
@@ -30,11 +29,10 @@ import { polled } from './unpolled.ts'
 import { diffOf, drop, maybe, put } from './workspace.ts'
 import { homeOf } from './home.ts'
 import { freshBase } from './merge.ts'
-import { hold } from './hold.ts'
+import { hold, restart } from './hold.ts'
 import { raised } from './parks.ts'
 import { publish } from './site.ts'
-import { landed } from './landed.ts'
-import { unlanded } from './unlanded.ts'
+import { unmet } from './unmet.ts'
 import { running } from './long-job.ts'
 
 interface StepMap {
@@ -176,11 +174,11 @@ export function heldOn(db: Db, plan: PlanRow): number | null {
   return building(db, plan.id, recorded(db, plan.id))?.plan ?? null
 }
 
-/** A ticket with an `After:` line is not briefed until the plan of each issue it names lands; one that never will is held for a person. */
+/** A ticket, ask or brief with an `After:` line is not briefed until the plan of each issue it names lands; one that never will is held for a person. */
 function after(db: Db, root: string, plan: PlanRow, read?: Read): Outcome | null {
   const ref = originRef(plan)
   if (ref === null) return null
-  for (const row of afters(db, ref.repo, ref.no)) {
+  for (const row of afters(db, ref.repo, ref.no, named(root, plan))) {
     const planless = newestOfOrigin(db, `https://github.com/${ref.repo}/issues/${String(row.n)}`) === undefined
     if (row.open && read !== undefined && planless) add(db, root, `${ref.repo}#${String(row.n)}`, 'after', undefined, read)
     const gate = unmet(db, ref.repo, row)
@@ -195,28 +193,21 @@ function after(db: Db, root: string, plan: PlanRow, read?: Read): Outcome | null
   return null
 }
 
-/** Why `After: #n` still holds, and the plan to wait on when one is open; null once #n has landed. */
-function unmet(db: Db, repo: string, { n, closed_at }: { n: number; closed_at: string | null }): { on: number | null; issue: string; why: string } | null {
-  const found = newestOfOrigin(db, `https://github.com/${repo}/issues/${String(n)}`)
-  const pred = found === undefined ? undefined : { ...found, closed_at }
-  if (pred?.state === 'done' && (landed(db, pred.id) || met(db, pred.id))) return null
-  const part = pred?.state === 'done' ? unlanded(db, pred.id) : null
-  const on = part === null ? pred : { ...part, closed_at: pred?.closed_at ?? null }
-  const issue = part === null ? `#${String(n)}` : `#${String(originIssue(part))}`
-  const named = part === null ? issue : `${issue} (part of #${String(n)})`
-  const pushing = on?.state === 'done' && partsOf(db, on.id).length === 0
-  const open = on?.closed_at === null && (pushing || ['queued', 'running', 'blocked_on_ceo'].includes(on.state))
-  const why = on === undefined ? `#${String(n)} has no plan`
-    : open ? `waits for ${named}, plan ${String(on.id)}, to land`
-    : on.state === 'done' && !pushing ? `#${String(n)} split, and no open part of it has a plan`
-    : on.closed_at === null ? (part === null ? `#${String(n)}'s plan ${String(on.id)} ended ${on.state}` : `${named} ended ${on.state}`)
-    : `#${String(n)} closed without plan ${String(on.id)} landing`
-  return { on: open ? on.id : null, issue, why }
+/** A build whose `After:` has not landed goes back to step 0 without a checkout, where `after` holds it. */
+export function early(db: Db, root: string, plan: PlanRow): Outcome | null {
+  const ref = originRef(plan)
+  if (ref === null) return null
+  for (const row of afters(db, ref.repo, ref.no, named(root, plan))) {
+    const gate = unmet(db, ref.repo, row)
+    if (gate === null) continue
+    restart(db, root, plan.id, 0)
+    return { outcome: 'pass', spans: [gate.issue], note: gate.why, rewind: 0 }
+  }
+  return null
 }
 
-function met(db: Db, parent: number): boolean {
-  const parts = partsOf(db, parent)
-  return parts.length > 0 && parts.every((p) => landed(db, p.plan) || (p.plan !== null && planById(db, p.plan).state === 'done' && completed(db, p.url)))
+function named(root: string, plan: PlanRow): number[] {
+  return [...afterOf(maybe(root, plan.id, 'ask.md') ?? ''), ...afterOf(maybe(root, plan.id, 'issue.md') ?? '')]
 }
 
 export function measure(db: Db, root: string, plan: PlanRow, read?: Read): Outcome {

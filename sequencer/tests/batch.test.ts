@@ -904,21 +904,20 @@ test('a signal starts the plan the map says it starts', async () => {
   expect(plan(w.db, 1)).toMatchObject({ step: 4, state: 'running' })
   expect(started(w.db, signal(w.db, 'ci_red', 'ci', null))).toMatchObject({ template: 'pr_path', step: 2 })
   expect(plan(w.db, 1)).toMatchObject({ step: 2, state: 'running' })
-  const comms = started(w.db, signal(w.db, 'merge', 'maintainer', null))
-  expect(comms).toMatchObject({ template: 'comms', step: 0 })
-  expect(plan(w.db, Number(comms?.plan))).toMatchObject({ template: 'comms', state: 'queued' })
-  expect(ofKind(w.db, 'filed').map((e) => ({ plan: e.plan, actor: e.actor })))
-    .toEqual([{ plan: comms?.plan, actor: 'merge signal' }])
-  expect(pipeNamed(w.db, 'comms')?.enabled).toBe(1)
+  expect(started(w.db, signal(w.db, 'merge', 'maintainer', null))).toBeNull()
+  expect(ofKind(w.db, 'filed')).toEqual([])
+  expect(pipeNamed(w.db, 'comms')).toBeNull()
 })
 
-test('an outside merge signal replayed files one ship-post plan', async () => {
+test('an outside merge signal files no comms plan', async () => {
   const w = await PUSHED()
+  const { step, state } = plan(w.db, 1)
   const merge = signal(w.db, 'merge', 'maintainer', null)
-  expect(started(w.db, merge)).toMatchObject({ template: 'comms' })
   expect(started(w.db, merge)).toBeNull()
-  expect(titles(w.db, 'comms')).toEqual(['ship post acme/widget#7'])
-  expect(ofKind(w.db, 'filed').map((e) => e.message)).toEqual(['acme/widget#7'])
+  expect(started(w.db, merge)).toBeNull()
+  expect(titles(w.db, 'comms')).toEqual([])
+  expect(plan(w.db, 1)).toMatchObject({ step, state })
+  expect(ofKind(w.db, 'filed')).toEqual([])
 })
 
 test('a merge signal on an internal plan files nothing', async () => {

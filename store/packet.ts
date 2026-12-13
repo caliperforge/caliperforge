@@ -9,7 +9,9 @@ export function packetOf(db: Db, plan: number) {
   const { title } = db.prepare('SELECT title FROM plans WHERE id = ?').get(plan) as { title: string | null }
   const day = /\d{4}-\d{2}-\d{2}$/.exec(title ?? '')?.[0] ?? new Date(Date.now() + minutes * 60000).toISOString().slice(0, 10)
   const learned = db.prepare('SELECT items FROM desk_learnings WHERE date = ?').get(day) as { items: string } | undefined
-  return { day, learned: JSON.parse(learned?.items ?? '[]') as unknown[], ...between(db, day, day) }
+  const merged = db.prepare(`SELECT s.repo || '#' || s.pr FROM signals s JOIN plans p ON p.id = s.plan
+    WHERE s.kind = 'merge' AND p.origin IS NULL AND date(s.at, ?) = ? ORDER BY s.id`).pluck().all(`${String(minutes)} minutes`, day) as string[]
+  return { day, learned: JSON.parse(learned?.items ?? '[]') as unknown[], merged, ...between(db, day, day) }
 }
 
 /** What was learned, drifted, decided, landed and refused on the local dates from `from` to `to`, the newest 60 decisions and refusals kept. */

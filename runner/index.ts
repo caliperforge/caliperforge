@@ -4,7 +4,7 @@ import type { Packet, Provider, Refusal } from '../providers/kind.ts'
 import { runLogged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { observed, wall } from '../store/lanes.ts'
-import { addPipe, addPlan, pipeNamed } from '../store/plans.ts'
+import { addPlan, pipeNamed } from '../store/plans.ts'
 import { load, seat, tight, type Seat } from './rules.ts'
 
 /** The tick's own state inside a plan checkout. A seat writes the repository, never the machine's notes about it. */
@@ -74,7 +74,6 @@ export async function fire(
 }
 
 export function planRow(db: Db): number {
-  if (pipeNamed(db, 'p3-slice') === null) addPipe(db, { name: 'p3-slice', enabled: 0, window_start: '00:00', window_end: '23:59', max_concurrent: 1 })
-  return addPlan(db, { pipe_id: Number(pipeNamed(db, 'p3-slice')?.id), target_id: null, template: 'research', state: 'running',
+  return addPlan(db, { pipe_id: Number(pipeNamed(db, 'refuzz')?.id), target_id: null, template: 'research', state: 'running',
     queued_at: new Date().toISOString(), step: 0, lane: null, seat: null, origin: null })
 }

@@ -6,7 +6,6 @@ import { PARKED } from '../store/parked.ts'
 import { inWindow, live, planById, type PipeRow, type PlanRow, type Wait } from '../store/plans.ts'
 import { overBudget } from '../store/refusals.ts'
 import type { Step } from '../templates/pr-path.ts'
-import { fuzzes, fuzzLane } from './night.ts'
 import { polling } from './polling.ts'
 import { blocked, heldOn, mapOf, overlapping } from './steps.ts'
 
@@ -20,7 +19,7 @@ interface Offer {
 }
 
 /** The templates a step map exists for. A lane whose map is unwritten is on with nothing to step. */
-const MAPPED = new Set(['pr_path', 'comms', 'research', 'bench', 'account'])
+const MAPPED = new Set(['pr_path', 'comms', 'research', 'account'])
 
 const OFF = new Set<Wait>(PARKED)
 
@@ -53,17 +52,13 @@ export function offered(db: Db, now: Date, mine: Lease | null = null): Offer[] {
 }
 
 /**
- * Every enabled lane in its window with its plans, a closed lane with its fuzzing bench plans while `fuzzLane` opens it,
- * and a lane settle switched off, in its window, at width 1 with the fixes the director filed for its stop.
+ * Every enabled lane in its window with its plans, and a lane settle switched off, in its window, at width 1 with the fixes the director filed for its stop.
  */
 export function lanes(db: Db, now: Date): { pipe: PipeRow; plans: PlanRow[] }[] {
   const when = hhmm(db, now)
   return pipes(db).flatMap((pipe) => {
     if (pipe.enabled === 0) return inWindow(pipe, when) ? fixing(db, pipe) : []
-    if (inWindow(pipe, when)) return [{ pipe, plans: live(db, pipe) }]
-    const fuzz = fuzzLane(db, pipe, when)
-    const plans = live(db, pipe).filter((p) => fuzzes(p, mapOf(p.template).at(p.step)))
-    return fuzz === null || plans.length === 0 ? [] : [{ pipe: fuzz, plans }]
+    return inWindow(pipe, when) ? [{ pipe, plans: live(db, pipe) }] : []
   })
 }
 

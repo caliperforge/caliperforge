@@ -434,7 +434,6 @@ test('D1 return --at 3 resumes a built plan and logs why', () => {
 })
 
 test.each([
-  ['bench', ['target.yml', 'generate.json', 'src/test/fizz']],
   ['research', ['answer.md', 'sources.json']],
 ])('D2 return --at 2 on a %s plan keeps its checkout', (template, paths) => {
   const { db, home } = heldAt(template, 1)
@@ -469,28 +468,12 @@ function said(db: ReturnType<typeof open>, home: string, args: string[]): string
 
 const stopped = (home: string): unknown => existsSync(join(home, STOPPED)) ? JSON.parse(readFileSync(join(home, STOPPED), 'utf8')) : null
 
-test('unhold to step 1 keeps a bench plan\'s checkout', () => {
+test('unhold to step 1 clears a bench plan\'s checkout', () => {
   const { db, home } = graded('scaffold')
+  inputs(home, ['base.sha'])
   expect(unhold(db, home, 7, 'ceo', 1)).toBe(1)
-  expect(stopped(home)).toEqual({ phase: 'scaffold', sum: { tokens: 5 }, smoked: 'smoked' })
-  expect(existsSync(join(home, '.cf/work/7/src/test/fizz/Properties.sol'))).toBe(true)
-})
-
-test('cf return --to 1 prints the lean phase it resumes at', () => {
-  const { db, home } = graded('scaffold')
-  expect(said(db, home, ['return', '7', '--to', '1', '--by', 'ceo'])).toEqual(['plan 7 queued at step 1\n', '  resumes at coverage\n'])
-})
-
-test.each([
-  ['context', null],
-  ['scaffold', { phase: 'context', sum: { tokens: 5 }, smoked: 'smoked' }],
-])('--from-phase %s rewrites what the run resumes after', (phase, kept) => {
-  const { db, home } = graded('scaffold')
-  const batches = join(home, '.cf/work/7', HANDOFF, 'batches.json')
-  writeFileSync(batches, '{"packets":[],"done":[]}')
-  expect(said(db, home, ['return', '7', '--to', '1', '--from-phase', phase, '--by', 'ceo'])).toEqual(['plan 7 queued at step 1\n', `  resumes at ${phase}\n`])
-  expect(stopped(home)).toEqual(kept)
-  expect(existsSync(batches)).toBe(false)
+  expect(existsSync(join(home, '.cf/work/7/src'))).toBe(false)
+  expect(maybe(home, 7, 'base.sha')).toBeNull()
 })
 
 test.each([

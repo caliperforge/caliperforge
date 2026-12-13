@@ -196,7 +196,7 @@ export function early(db: Db, root: string, plan: PlanRow): Outcome | null {
   for (const row of afters(db, ref.repo, ref.no, named(root, plan))) {
     const gate = unmet(db, ref.repo, row)
     if (gate === null) continue
-    restart(db, root, plan.id, 0)
+    restart(root, plan.id, 0)
     return { outcome: 'pass', spans: [gate.issue], note: gate.why, rewind: 0 }
   }
   return null

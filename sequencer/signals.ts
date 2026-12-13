@@ -129,17 +129,12 @@ export function daily(db: Db, now: Date): void {
   file(db, `daily ${day}`, null, now, 'daily clock', day)
 }
 
-const WEEKLY: Record<number, string | undefined> = { 4: 'growth' }
-
-/** The week's growth comms plan, filed once on local Thursday, and the weekly post plan from Thursday 07:00, on a comms lane someone left on. */
+/** The weekly post plan, filed once from local Thursday 07:00 on a comms lane someone left on. */
 export function weekly(db: Db, now: Date): void {
   const local = new Date(now.getTime() + zone(db) * 60000)
-  const dow = local.getUTCDay()
-  const kind = WEEKLY[dow]
-  if (kind === undefined || !commsOn(db)) return
-  const day = local.toISOString().slice(0, 10)
-  file(db, `${kind} ${day}`, null, now, 'weekly clock', day)
-  if (dow === 4 && hhmm(db, now) >= '07:00') file(db, `weekly ${shift(day, -3)}`, null, now, 'weekly clock', shift(day, -3))
+  if (local.getUTCDay() !== 4 || hhmm(db, now) < '07:00' || !commsOn(db)) return
+  const monday = shift(local.toISOString().slice(0, 10), -3)
+  file(db, `weekly ${monday}`, null, now, 'weekly clock', monday)
 }
 
 /** From Friday 18:00 local, a Monday-to-Sunday week with no weekly post on the desk raises one card and one inbox event. */

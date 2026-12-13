@@ -9,7 +9,7 @@ import { clearWaitsOn, holdOn, planById } from '../store/plans.ts'
 import { WHY } from '../store/refusals.ts'
 import { type At, forward } from './forward.ts'
 import { COUNTS } from './push.ts'
-import { afresh, ahead, drop, maybe, planDir, put } from './workspace.ts'
+import { afresh, drop, maybe, planDir, put } from './workspace.ts'
 
 /**
  * A held job stays `blocked_on_ceo` with this note beside it, never `halted`: halted is terminal, and a tick reaps
@@ -69,11 +69,11 @@ export function unhold(db: Db, root: string, plan: number, actor: string, to?: n
   clearWaitsOn(db, plan)
   for (const key of COUNTS) drop(root, plan, key)
   drop(root, plan, NOTE)
-  return restart(db, root, plan, step)
+  return restart(root, plan, step)
 }
 
-export function restart(db: Db, root: string, plan: number, step: number): number {
-  if (step <= 1 && !(planById(db, plan).template === 'research' && ahead(root, plan))) fresh(root, plan)
+export function restart(root: string, plan: number, step: number): number {
+  if (step <= 1) fresh(root, plan)
   afresh(root, plan, step)
   return step
 }

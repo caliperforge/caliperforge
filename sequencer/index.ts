@@ -14,7 +14,7 @@ import { answer } from './finding.ts'
 import type { Fired } from './kind.ts'
 import { reprice } from './priority.ts'
 import { rescored } from './ready.ts'
-import { daily, paydesk, started, weekly } from './signals.ts'
+import { daily, started, weekly } from './signals.ts'
 import { accounts } from './accounts.ts'
 import { WIRE, type Wire } from './push.ts'
 import { due, type Entry, stuck } from './drift.ts'
@@ -54,7 +54,7 @@ export async function tick(db: Db, root: string, provider: Provider, now: Date =
   relane(db)
   misrouted(db, root, now)
   longJobs(db, root, now); rehold(db, root, now)
-  if (registry !== undefined) await watched(db, root, registry, now, read, labels)
+  if (registry !== undefined) watched(db, root, registry, now, read, labels)
   if (labels !== undefined) { (lines ?? []).push(...landless(db, root, labels), ...intake(db, root, labels), ...refill(db, root, labels, now)); await harvested(db, root, provider, now, labels) }
   if (labels !== undefined) (lines ?? []).push(...unrelayed(db, root, (wire ?? WIRE).runs))
   if (labels !== undefined) await parities(db, root, provider, now, labels)
@@ -84,12 +84,11 @@ export async function tick(db: Db, root: string, provider: Provider, now: Date =
   return out
 }
 
-async function watched(db: Db, root: string, registry: Entry[], now: Date, read: (repo: string, no: number) => Pr,
-  labels?: Read): Promise<void> {
+function watched(db: Db, root: string, registry: Entry[], now: Date, read: (repo: string, no: number) => Pr,
+  labels?: Read): void {
   due(db, registry, now, read, labels)
   stuck(db, root, registry, now)
   sunday(db, root, now)
-  if (registry.some((e) => e.name === 'paydesk_live')) await paydesk(db, root, now, registry.some((e) => e.name === 'paydesk_attest'))
   if (registry.some((e) => e.name === 'site_data')) sitedata(db, root, now)
 }
 

@@ -7,12 +7,12 @@ import { gates } from '../../store/approvals.ts'
 import { pushedRow } from '../../store/deliverables.ts'
 import { addRule, migrate, open } from '../../store/index.ts'
 import { addPart } from '../../store/parts.ts'
-import { addPlan, end, planById, planRows, PlanRow } from '../../store/plans.ts'
+import { addPlan, advance, end, planById, planRows, PlanRow } from '../../store/plans.ts'
 import { recordListing } from '../../store/tickets.ts'
 import { released } from '../fixer.ts'
 import { fireSeat } from '../seat.ts'
 import { maybe, planDir, put, srcDir } from '../workspace.ts'
-import { early, measure } from '../steps.ts'
+import { early, kernel, measure } from '../steps.ts'
 import { at } from '../../templates/pr-path.ts'
 import type { Provider } from '../../providers/kind.ts'
 
@@ -191,6 +191,30 @@ test('a landed brief After lets the build fire', () => {
   pushed(db, one ?? 0)
   put(root, two, 'issue.md', '# second\n\nAfter: #1\n')
   expect(early(db, root, plan(db, two))).toBeNull()
+})
+
+const railed = (s: ReturnType<typeof seeded>) => {
+  advance(s.db, plan(s.db, s.two), 3)
+  put(s.root, s.two, 'issue.md', '# second\n\n## Answer from the director (2026-09-28)\n\nAfter: #1\n')
+  put(s.root, s.two, 'base.sha', 'abc\n')
+  mkdirSync(srcDir(s.root, s.two), { recursive: true })
+  return kernel(s.db, s.root, plan(s.db, s.two))
+}
+
+test('a ruled After at the rails sends the job back to wait on it', () => {
+  const s = seeded({ state: 'running' }, 'second')
+  expect(railed(s)).toMatchObject({ outcome: 'pass', rewind: 0, spans: ['#1'] })
+  expect(existsSync(join(planDir(s.root, s.two), 'src'))).toBe(false)
+  expect(maybe(s.root, s.two, 'base.sha')).toBeNull()
+  expect(measure(s.db, s.root, plan(s.db, s.two))).toMatchObject({ held: true, spans: ['#1'] })
+  expect(row(s.db, s.two)).toMatchObject({ waits_on: s.one, held_why: `waits for #1, plan ${String(s.one)}, to land` })
+})
+
+test('a ruled After with no plan at the rails holds for the COO', () => {
+  const s = seeded(null, 'second')
+  expect(railed(s)).toMatchObject({ rewind: 0, spans: ['#1'], note: '#1 has no plan' })
+  expect(measure(s.db, s.root, plan(s.db, s.two)).held).toBe(true)
+  expect(row(s.db, s.two)).toMatchObject({ waits_on: null, held_by: 'coo', held_why: '#1 has no plan' })
 })
 
 test('a ruled ask After gates beside an earlier one', () => {

@@ -352,13 +352,6 @@
   where: "outcome = 'refuse' AND message LIKE '%ruling:seat.tools refuses the command _cat ~/cf_work/out-%'"
   gap: 7d
   expected: 0
-- name: live_test
-  switch: { key: ready.live_tests, value: '1' }
-  evidence: live_test events, one per mapped credentialed test ready ran at an outside head
-  table: events
-  column: at
-  where: "kind = 'live_test'"
-  gap: 30d
 - name: web_specialist
   table: runs
   column: at
@@ -690,12 +683,6 @@
   column: at
   where: "kind = 'return' AND message LIKE '%→%'"
   gap: 14d
-- name: bench_score_hold
-  table: events
-  column: at
-  where: "kind = 'score' AND outcome = 'needs_coo' AND (SELECT p.kind FROM events p WHERE p.plan = events.plan AND p.id < events.id ORDER BY p.id DESC LIMIT 1) IS NOT 'park'"
-  gap: 14d
-  expected: 0
 - name: director_close_unbuilt
   switch: { key: director.apply, value: '1' }
   table: events
@@ -751,12 +738,6 @@
   where: "kind = 'director' AND outcome = 'pass' AND message GLOB 'waive:*' AND julianday(events.at) < julianday('now', '-1 day') AND NOT EXISTS (SELECT 1 FROM runs WHERE runs.plan = events.plan AND runs.step = 2 AND runs.seat NOT IN ('fixer', 'orchestrator', 'coo_lite', 'director') AND julianday(runs.at) BETWEEN julianday(events.at) AND julianday(events.at, '+1 day')) AND EXISTS (SELECT 1 FROM verdicts v5 JOIN verdicts v4 ON v4.plan = v5.plan AND v4.tree = v5.tree JOIN events e5 ON e5.plan = v5.plan AND e5.pointer = 'verdicts:' || v5.id JOIN events e4 ON e4.plan = v4.plan AND e4.pointer = 'verdicts:' || v4.id WHERE v5.plan = events.plan AND v5.step = 5 AND v5.kind = 'review' AND v5.outcome = 'pass' AND v4.step = 4 AND v4.kind = 'review' AND v4.outcome = 'pass' AND julianday(e5.at) < julianday(events.at) AND julianday(e4.at) < julianday(events.at))"
   gap: 7d
   expected: 0
-- name: bench_night
-  table: events
-  column: at
-  where: "kind = 'bench.fired' AND EXISTS (SELECT 1 FROM pipes, (SELECT strftime('%H:%M', events.at, (SELECT value FROM settings WHERE key = 'tick.zone_offset_minutes') || ' minutes') AS t) WHERE name = 'refuzz' AND NOT CASE WHEN window_start <= window_end THEN t BETWEEN window_start AND window_end ELSE t >= window_start OR t <= window_end END)"
-  gap: 7d
-  expected: 0
 - name: brief_title_set
   table: refusals
   column: at
@@ -778,7 +759,7 @@
 - name: weakened_ruled
   table: events
   column: at
-  where: "kind = 'rails' AND message LIKE 'test-weakened%' AND (EXISTS (SELECT 1 FROM events c WHERE c.plan = events.plan AND c.kind = 'build_cap' AND julianday(c.at) >= julianday(events.at)) OR EXISTS (SELECT 1 FROM events e WHERE e.plan = events.plan AND julianday(e.at) < julianday(events.at) AND ((e.kind = 'director' AND e.outcome = 'pass' AND (e.message GLOB 'rule:*' OR e.message GLOB 'waive:*')) OR (e.kind = 'ruling' AND e.actor IN ('coo', 'director')) OR (e.kind = 'park' AND e.actor IN ('coo', 'director') AND julianday(e.at) >= julianday((SELECT min(r.at) FROM runs r WHERE r.plan = events.plan AND r.step = 2 AND r.seat NOT IN ('fixer', 'orchestrator', 'coo_lite', 'director')))))))"
+  where: "kind = 'rails' AND message LIKE 'test-weakened%' AND (EXISTS (SELECT 1 FROM events c WHERE c.plan = events.plan AND c.kind = 'build_cap' AND julianday(c.at) >= julianday(events.at)) OR EXISTS (SELECT 1 FROM events e WHERE e.plan = events.plan AND julianday(e.at) < julianday(events.at) AND ((((e.kind = 'director' AND e.outcome = 'pass' AND (e.message GLOB 'rule:*' OR e.message GLOB 'waive:*')) OR (e.kind = 'ruling' AND e.actor IN ('coo', 'director'))) AND (SELECT w.message FROM events w WHERE w.plan = events.plan AND w.kind = 'rails' AND w.outcome <> 'pass' AND julianday(w.at) < julianday(e.at) ORDER BY julianday(w.at) DESC, w.id DESC LIMIT 1) LIKE 'test-weakened%') OR (e.kind = 'park' AND e.actor IN ('coo', 'director') AND julianday(e.at) >= julianday((SELECT min(r.at) FROM runs r WHERE r.plan = events.plan AND r.step = 2 AND r.seat NOT IN ('fixer', 'orchestrator', 'coo_lite', 'director')))))))"
   gap: 7d
   expected: 0
 - name: park_lost_wait

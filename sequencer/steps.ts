@@ -126,7 +126,7 @@ export function parked(db: Db, plan: PlanRow): string | null {
 
 export function kernel(db: Db, root: string, plan: PlanRow, wire?: Wire, read?: Read): Outcome {
   const step = mapOf(plan.template).at(plan.step)
-  if (step.name === 'rails') return freshBase(db, root, plan) ?? strayed(db, root, plan) ?? railed(db, root, plan, wire)
+  if (step.name === 'rails') return early(db, root, plan) ?? freshBase(db, root, plan) ?? strayed(db, root, plan) ?? railed(db, root, plan, wire)
   if (step.name === 'measure') return measure(db, root, plan, read)
   if (step.name === 'ready') return readyGate(db, root, plan, wire)
   if (step.name === 'batch') return batch(db, root, plan, wire)
@@ -193,7 +193,7 @@ function after(db: Db, root: string, plan: PlanRow, read?: Read): Outcome | null
   return null
 }
 
-/** A build whose `After:` has not landed goes back to step 0 without a checkout, where `after` holds it. */
+/** A build or a rails lap whose `After:` has not landed goes back to step 0 without a checkout, where `after` holds it. */
 export function early(db: Db, root: string, plan: PlanRow): Outcome | null {
   const ref = originRef(plan)
   if (ref === null) return null

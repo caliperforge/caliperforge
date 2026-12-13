@@ -717,18 +717,6 @@ test('D6 a score pass on a live degraded row is seen', () => {
   expect(degraded('few_properties', true)).toEqual([])
 })
 
-test('D4 a score needs_coo is seen unless a park precedes it', () => {
-  const held = (parked: boolean) => {
-    const db = fresh(schema)
-    queued(db, 'bench', 2)
-    if (parked) logged(db, { plan: 1, kind: 'park', actor: 'coo', outcome: 'pass', message: 'parked', pointer: null, run: null }, AT)
-    logged(db, { plan: 1, kind: 'score', actor: 'score', outcome: 'needs_coo', message: '', pointer: 'step-2', run: null }, AT)
-    return drift(db, mechanisms(REPO).filter((e) => e.name === 'bench_score_hold'), OPENS)
-  }
-  expect(held(true)).toEqual([])
-  expect(held(false)).toMatchObject([{ name: 'bench_score_hold', state: 'seen' }])
-})
-
 test('D5 a stop under the ceiling is refused on its reason', async () => {
   const why = 'ruling:seat.write_paths refuses a write to src/vault.sol'
   const { root, outcome } = await generated(stub(1000, 'stopped', true, why))

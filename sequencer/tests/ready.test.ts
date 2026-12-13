@@ -9,7 +9,7 @@ import { refusalsOf } from '../../store/refusals.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { tick } from '../index.ts'
 import type { Fired } from '../kind.ts'
-import { headOf, type Wire } from '../push.ts'
+import { GRADES, headOf, type Wire } from '../push.ts'
 import { cycle } from '../cycle.ts'
 import { ASKED, CREDITS, proved, readyGate, SKIPPED } from '../ready.ts'
 import { mapOf } from '../steps.ts'
@@ -265,11 +265,15 @@ test('a waiver at the head passes to step 7, Greptile unasked', async () => {
 
 const ago = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString()
 
-test('a fork silent past 14 days is asked and passes to step 7', async () => {
+test('a fork silent past 14 days passes after its window', async () => {
   const log: string[] = []
   const last = ago(SILENT + 1)
   const silent = { ...UNSCORED, heard: (): string => last }
   const [w, lap] = await atReady(log, silent)
+  expect(await lap()).toMatchObject({ step: 6, outcome: 'pass', spans: ['greptile.missing'],
+    note: expect.stringContaining('has no Greptile score yet, tick 1 of 45') as unknown })
+  expect(eventsOf(w.db, 1, 'greptile.silent')).toEqual([])
+  put(w.root, 1, GRADES, `${headSha(srcDir(w.root, 1))} 45`)
   expect(await lap()).toMatchObject({ step: 6, outcome: 'pass', spans: [],
     note: expect.stringContaining(`; no Greptile score: Greptile silent on caliperforge/widget since ${last.slice(0, 10)}`) as unknown })
   expect(plan(w.db, 1).step).toBe(7)
@@ -288,9 +292,21 @@ test('an unselected fork refuses ready and asks nothing', async () => {
   expect(maybe(w.root, 1, ASKED)).toBeNull()
 })
 
-test('a silent fork whose selection cannot be listed names the 403', async () => {
-  const [, lap] = await atReady([], { ...UNSCORED, heard: () => ago(SILENT + 1), greptile: () => 'unlisted' })
-  expect((await lap())?.note).toContain('; Greptile\'s installation on caliperforge selects repositories this gh credential cannot list (HTTP 403)')
+test('an unlisted silent fork holds on greptile.missing', async () => {
+  const [w, lap] = await atReady([], { ...UNSCORED, heard: () => ago(SILENT + 1), greptile: () => 'unlisted' })
+  const fired = await lap()
+  expect(fired).toMatchObject({ step: 6, outcome: 'pass', spans: ['greptile.missing'] })
+  expect(fired?.note).not.toContain('HTTP 403')
+  expect(eventsOf(w.db, 1, 'greptile.silent')).toEqual([])
+})
+
+test('a score arriving during the wait on a silent fork is judged', async () => {
+  const [w, lap] = await atReady([], { ...UNSCORED, heard: () => ago(SILENT + 1) })
+  expect(await lap()).toMatchObject({ step: 6, outcome: 'pass', spans: ['greptile.missing'] })
+  scored(w.root, 1, 5)
+  expect(await lap()).toMatchObject({ step: 6, outcome: 'pass', spans: [] })
+  expect(plan(w.db, 1).step).toBe(7)
+  expect(eventsOf(w.db, 1, 'greptile.silent')).toEqual([])
 })
 
 test('a spent cycle on a silent fork passes, Greptile unasked', async () => {

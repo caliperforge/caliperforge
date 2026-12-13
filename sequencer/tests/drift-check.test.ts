@@ -33,11 +33,11 @@ test('fresh', () => {
   expect(drift(d, [COO, { ...COO, name: 'six', gap: '24h' }], NOW)).toEqual([])
   expect(REGISTRY.map((e) => e.name)).toEqual(['director', 'fixer', 'swift_review', 'kotlin_review',
     'python_review', 'ruby_review', 'rust_review', 'go_review', 'php_review', 'typescript_review', 'empty_repo_hold', 'research_after_empty_build', 'split_measure_only', 'after_split_parent_met', 'github_read_bare_repo', 'greptile_cycle', 'maintainer_gated', 'signoff_one_card', 'signoff_commit_message','file_overlap_cross_repo', 'filed_resume_step', 'long_job_credential', 'intake_swallow_once', 'fetcher_search', 'measurer_fuzzrig', 'brief_writer', 'seed_no_overlap', 'brief_submodule_row', 'seat_tools_names_row', 'director_no_refile', 'limits_written', 'measure_output_kept', 'heavy_slot', 'stale_cover', 'files_row_prose', 'rulings_private', 'text_review',
-    'writer_catchup', 'writer_log', 'writer_ship', 'writer_weekly', 'measure_compact', 'backup_prune', 'disk_floor', 'research_pr_path_moved', 'scratch_prune', 'director_widen_lane_cap', 'outbound_pr_guard', 'director_refile_family', 'rig_output_kept', 'handback_tree_moved', 'own_gradle_gate', 'growth_lead', 'growth_packet_empty', 'growth_packet_size', 'npm_ci_before_go', 'memory_wait', 'tick_overlap', 'ci_private_actions', 'research_reads_own_output', 'live_test', 'web_specialist', 'go_specialist', 'php_specialist', 'ruby_specialist', 'python_specialist', 'lua_specialist', 'rust_specialist', 'gardener', 'records', 'dispositions', 'proposals',
+    'writer_catchup', 'writer_log', 'writer_ship', 'writer_weekly', 'measure_compact', 'backup_prune', 'disk_floor', 'research_pr_path_moved', 'scratch_prune', 'director_widen_lane_cap', 'outbound_pr_guard', 'director_refile_family', 'rig_output_kept', 'handback_tree_moved', 'own_gradle_gate', 'growth_lead', 'growth_packet_empty', 'growth_packet_size', 'npm_ci_before_go', 'memory_wait', 'tick_overlap', 'ci_private_actions', 'research_reads_own_output', 'web_specialist', 'go_specialist', 'php_specialist', 'ruby_specialist', 'python_specialist', 'lua_specialist', 'rust_specialist', 'gardener', 'records', 'dispositions', 'proposals',
     'ratchet_refuse', 'intake', 'stuck_plans', 'science_pull', 'director_look', 'typescript_specialist',
     'daily_learnings', 'review_examples', 'director_fix_reach', 'tick_deps', 'watch', 'director_widen', 'target_parked_once', 'director_ceiling',
     'close_landed', 'handback_not_done', 'ruling_files', 'needs_ceo_actor', 'build_cap', 'ready_proof_stuck', 'card_facts',
-    'director_findings', 'director_rule_dropped', 'rule_to_build', 'blind_review', 'drift_recovered', 'drift_refile', 'capture_swallowed_once', 'design_lead', 'daily_live','site_data', 'site_pipe', 'lane_back_on', 'house_generator', 'design_on_main', 'earth_lodge_site', 'site_push', 'director_design_waive', 'gpg_lock_hold', 'bench_no_properties', 'fork_actions_off', 'director_repeat_return', 'fork_unrun', 'refile_carries', 'offline_hold', 'research_quote_text', 'research_moving_ref', 'ruling_unmoved', 'director_to_fixer', 'return_at', 'bench_score_hold', 'director_close_unbuilt', 'waits_closed_released','outside_records', 'base_recut', 'comms_not_a_post', 'bench_cost_wall', 'bench_degraded', 'fork_ready_ci', 'waive_resumes_stop', 'bench_night', 'brief_title_set', 'ai_stance', 'live_tree_behind', 'weakened_ruled', 'park_lost_wait', 'bench_dry', 'phase_refused_twice', 'review_fence_refused', 'bench_grade_cannot_run', 'research_question_ruled', 'lane_fix_runs','filed_covered', 'greptile_every_head', 'greptile_silent', 'open_findings_at_signoff', 'throttle_no_stuck', 'director_silent_run', 'director_repark_held', 'plan_add_landed'])
+    'director_findings', 'director_rule_dropped', 'rule_to_build', 'blind_review', 'drift_recovered', 'drift_refile', 'capture_swallowed_once', 'design_lead', 'daily_live','site_data', 'site_pipe', 'lane_back_on', 'house_generator', 'design_on_main', 'earth_lodge_site', 'site_push', 'director_design_waive', 'gpg_lock_hold', 'bench_no_properties', 'fork_actions_off', 'director_repeat_return', 'fork_unrun', 'refile_carries', 'offline_hold', 'research_quote_text', 'research_moving_ref', 'ruling_unmoved', 'director_to_fixer', 'return_at', 'director_close_unbuilt', 'waits_closed_released','outside_records', 'base_recut', 'comms_not_a_post', 'bench_cost_wall', 'bench_degraded', 'fork_ready_ci', 'waive_resumes_stop', 'brief_title_set', 'ai_stance', 'live_tree_behind', 'weakened_ruled', 'park_lost_wait', 'bench_dry', 'phase_refused_twice', 'review_fence_refused', 'bench_grade_cannot_run', 'research_question_ruled', 'lane_fix_runs','filed_covered', 'greptile_every_head', 'greptile_silent', 'open_findings_at_signoff', 'throttle_no_stuck', 'director_silent_run', 'director_repark_held', 'plan_add_landed'])
   expect(drift(d, REGISTRY, NOW).map((r) => r.name)).not.toContain('build_cap')
   expect(drift(d, REGISTRY, NOW).map((r) => r.name)).not.toContain('site_pipe')
   expect(drift(d, REGISTRY, NOW).map((r) => r.name)).not.toContain('director_widen')
@@ -315,6 +315,23 @@ test('weakened_ruled sees a ruling or a cap, not a pre-build park', () => {
   expect(drift(capped, ruled, NOW)).toEqual([])
   cap(1, '2026-10-02 10:00:00')
   expect(drift(capped, ruled, NOW)).toMatchObject([{ name: 'weakened_ruled', state: 'seen', newest: '2026-10-02 09:00:00' }])
+})
+
+test('weakened_ruled counts a ruling only on a weakened refusal', () => {
+  const ruled = REGISTRY.filter((e) => e.name === 'weakened_ruled')
+  const log = (d: Db, kind: string, actor: string, outcome: Event['outcome'], message: string, at: string): number =>
+    logged(d, { plan: 1, kind, actor, outcome, message, pointer: null, run: null }, at)
+  const rulings: [string, string, string][] = [['director', 'director', 'rule: x'], ['ruling', 'coo', 'x'], ['ruling', 'director', 'x']]
+  for (const [kind, actor, message] of rulings) {
+    const d = db()
+    log(d, 'rails', 'tick', 'refuse', 'authority: x', '2026-10-02 09:00:00')
+    log(d, kind, actor, 'pass', message, '2026-10-02 09:05:00')
+    log(d, 'rails', 'tick', 'refuse', 'test-weakened: x', '2026-10-02 09:10:00')
+    expect(drift(d, ruled, NOW)).toEqual([])
+    log(d, kind, actor, 'pass', message, '2026-10-02 09:15:00')
+    log(d, 'rails', 'tick', 'refuse', 'test-weakened: x', '2026-10-02 09:20:00')
+    expect(drift(d, ruled, NOW)).toMatchObject([{ name: 'weakened_ruled', state: 'seen', newest: '2026-10-02 09:20:00' }])
+  }
 })
 
 test("handback_tree_moved skips a filed ticket's resume_at wake", () => {

@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -10,8 +10,11 @@ import { addPart } from '../../store/parts.ts'
 import { addPlan, end, planById, planRows, PlanRow } from '../../store/plans.ts'
 import { recordListing } from '../../store/tickets.ts'
 import { released } from '../fixer.ts'
-import { maybe } from '../workspace.ts'
-import { measure } from '../steps.ts'
+import { fireSeat } from '../seat.ts'
+import { maybe, planDir, put, srcDir } from '../workspace.ts'
+import { early, measure } from '../steps.ts'
+import { at } from '../../templates/pr-path.ts'
+import type { Provider } from '../../providers/kind.ts'
 
 const repo = join(import.meta.dirname, '../..')
 const home = 'caliperforge/caliperforge'
@@ -22,16 +25,16 @@ function listing(number: number, body: string, closedAt: string | null = null, s
     labels: [{ name: 'lane:machine' }], createdAt: '2026-09-27', closedAt, stateReason }
 }
 
-function seeded(first: { state: PlanRow['state']; closedAt?: string; template?: PlanRow['template'] } | null) {
+function seeded(first: { state: PlanRow['state']; closedAt?: string; template?: PlanRow['template'] } | null, body = 'second\n\nAfter: #1\n') {
   const db = open(':memory:')
   migrate(db, join(repo, 'schema'))
   db.exec("INSERT INTO pipes (id, name, enabled, window_start, window_end, max_concurrent) VALUES (99, 'after', 1, '00:00', '23:59', 2)")
-  recordListing(db, home, [listing(1, 'first', first?.closedAt ?? null), listing(2, 'second\n\nAfter: #1\n')], false)
+  recordListing(db, home, [listing(1, 'first', first?.closedAt ?? null), listing(2, body)], false)
   const plan = (no: number, state: PlanRow['state'], template: PlanRow['template'] = 'pr_path') => addPlan(db, { pipe_id: 99, target_id: null, template, state,
     queued_at: '2026-09-28', lane: 'machine', seat: 'typescript_specialist', origin: `https://github.com/${home}/issues/${String(no)}`, step: 0 })
   const one = first === null ? null : plan(1, first.state, first.template)
   const two = plan(2, 'running')
-  return { db, root: mkdtempSync(join(tmpdir(), 'cf-after-')), one, two }
+  return { db, root: mkdtempSync(join(tmpdir(), 'cf-after-')), one, two, plan }
 }
 
 const viewed = (labels: readonly string[]): Read => (args) => {
@@ -156,6 +159,48 @@ test('D3 an After refused research plan holds for the COO', () => {
   expect(measure(db, root, plan(db, two)).held).toBe(true)
   expect(row(db, two)).toEqual({ state: 'blocked_on_ceo', step: 0, waits_on: null, held_by: 'coo',
     held_why: `#1's plan ${String(one)} ended refused` })
+})
+
+const unfired: Provider = { name: 'claude-agent-sdk', fire: () => Promise.reject(new Error('the builder fired')) }
+
+const briefed = (s: ReturnType<typeof seeded>) => {
+  put(s.root, s.two, 'issue.md', '# second\n\nAfter: #1\n')
+  put(s.root, s.two, 'base.sha', 'abc\n')
+  mkdirSync(srcDir(s.root, s.two), { recursive: true })
+  return fireSeat(s.db, s.root, plan(s.db, s.two), at(2), unfired)
+}
+
+test('a brief After in flight sends the build back to wait on it', async () => {
+  const s = seeded({ state: 'running' }, 'second')
+  expect(await briefed(s)).toMatchObject({ outcome: 'pass', rewind: 0, spans: ['#1'] })
+  expect(existsSync(join(planDir(s.root, s.two), 'src'))).toBe(false)
+  expect(maybe(s.root, s.two, 'base.sha')).toBeNull()
+  expect(measure(s.db, s.root, plan(s.db, s.two))).toMatchObject({ held: true, spans: ['#1'] })
+  expect(row(s.db, s.two)).toMatchObject({ waits_on: s.one, held_why: `waits for #1, plan ${String(s.one)}, to land` })
+})
+
+test('a brief After with no plan is never built', async () => {
+  const s = seeded(null, 'second')
+  expect(await briefed(s)).toMatchObject({ rewind: 0, spans: ['#1'], note: '#1 has no plan' })
+  expect(measure(s.db, s.root, plan(s.db, s.two)).held).toBe(true)
+  expect(row(s.db, s.two)).toMatchObject({ waits_on: null, held_by: 'coo', held_why: '#1 has no plan' })
+})
+
+test('a landed brief After lets the build fire', () => {
+  const { db, root, one, two } = seeded({ state: 'done' }, 'second')
+  pushed(db, one ?? 0)
+  put(root, two, 'issue.md', '# second\n\nAfter: #1\n')
+  expect(early(db, root, plan(db, two))).toBeNull()
+})
+
+test('a ruled ask After gates beside an earlier one', () => {
+  const { db, root, one, two, plan: add } = seeded({ state: 'running' }, 'second')
+  put(root, two, 'ask.md', '# second\n\nAfter: #9\n\n## Ruling\n\nAfter: #1\n')
+  expect(measure(db, root, plan(db, two))).toMatchObject({ held: true, spans: ['#9'] })
+  const nine = add(9, 'done')
+  pushed(db, nine)
+  expect(measure(db, root, plan(db, two))).toMatchObject({ held: true, spans: ['#1'] })
+  expect(row(db, two)).toMatchObject({ waits_on: one })
 })
 
 test('D4 an After refused leaves its reason with the COO', () => {

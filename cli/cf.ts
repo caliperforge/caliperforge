@@ -31,7 +31,6 @@ import { registerAdopt, registerApprovals, registerTargets } from './cf-targets.
 import { registerDesk } from './desk.ts'
 import { registerExport } from './export.ts'
 import { registerLook } from './look.ts'
-import { registerPaydesk } from './paydesk.ts'
 import { registerRefile } from './refile.ts'
 import { registerPrecedents } from './cf-precedents.ts'
 import { registerProbe } from './probe.ts'
@@ -69,7 +68,6 @@ registerLook(cf, cli)
 registerSite(cf, cli)
 registerRefile(cf, cli)
 registerRestore(cf, cli)
-registerPaydesk(cf, cli)
 registerExport(cf, cli)
 registerBench(cf, cli)
 registerPrecedents(cf, cli)

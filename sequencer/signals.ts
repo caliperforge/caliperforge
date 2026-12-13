@@ -1,11 +1,11 @@
 import type { Desk, Read } from '../cli/gh.ts'
 import { all, notify, record as keep, type Event } from '../cli/inbox.ts'
-import { commsLane, fileComms } from '../store/comms.ts'
+import { fileComms } from '../store/comms.ts'
 import { weeklyIn } from '../store/desk.ts'
 import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { hhmm, zone } from '../store/lanes.ts'
-import { internal, needsCeo, pipeNamed, planById, type PlanRow, rewind } from '../store/plans.ts'
+import { needsCeo, pipeNamed, planById, type PlanRow, rewind } from '../store/plans.ts'
 import { clear } from '../store/refusals.ts'
 import type { SignalRow } from '../store/signals.ts'
 import { rowsAt } from './findings.ts'
@@ -18,7 +18,7 @@ import { maybe, put } from './workspace.ts'
 
 interface Started {
   signal: number
-  template: 'pr_path' | 'comms'
+  template: 'pr_path'
   plan: number
   step: number
 }
@@ -38,8 +38,7 @@ const BUILD_STEP = 2
  * reviewers. Either way the refusal count starts over, and the inbox says who asked. A changes-requested review on an assembled pull request becomes one fix part.
  */
 export function started(db: Db, signal: SignalRow, root?: string, wire: Wire = WIRE): Started | null {
-  if (signal.plan === null) return null
-  if (signal.kind === 'merge') return comms(db, signal, signal.plan)
+  if (signal.plan === null || signal.kind === 'merge') return null
   if (older(db, signal, signal.plan)) return null
   if (signal.kind === 'bot_review' && (signal.score ?? 5) >= 5) return null
   if (signal.kind === 'comment' && signal.author === 'ci') return null
@@ -120,16 +119,6 @@ export function overruled(ask: string): string {
 /** A signal older than the plan is recorded, never replayed (ruling `signals.pre_adoption`). */
 function older(db: Db, signal: SignalRow, plan: number): boolean {
   return Date.parse(signal.at) < Date.parse(planById(db, plan).queued_at)
-}
-
-/** A merged outside pull request files one comms plan to post it, on a comms lane made on if missing. */
-function comms(db: Db, signal: SignalRow, from: number): Started | null {
-  const merged = planById(db, from)
-  if (internal(merged)) return null
-  commsLane(db)
-  const ticket = `${signal.repo}#${String(signal.pr)}`
-  const plan = file(db, `ship post ${ticket}`, merged.target_id, new Date(), 'merge signal', ticket)
-  return plan === null ? null : { signal: signal.id, template: 'comms', plan, step: 0 }
 }
 
 /** The day's comms plan, filed once from 20:30 local on a comms lane someone left on. */

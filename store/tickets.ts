@@ -9,7 +9,7 @@ export const HISTORY = 5000
 
 const PART = /^(\d+)[a-z]\b/
 
-const AFTER = /^After: (#\d+(?:, #\d+)*)$/m
+const AFTER = /^After: (#\d+(?:, #\d+)*)$/gm
 
 const WAVE = /^wave:(\d+)$/
 
@@ -34,15 +34,15 @@ export function partOf(title: string): number | null {
 }
 
 export function afterOf(body: string): number[] {
-  const hit = AFTER.exec(body)?.[1]
-  return hit === undefined ? [] : hit.split(', ').map((n) => Number(n.slice(1)))
+  return [...body.matchAll(AFTER)].flatMap((m) => (m[1] ?? '').split(', ').map((n) => Number(n.slice(1))))
 }
 
-export function afters(db: Db, repo: string, no: number): { n: number; closed_at: string | null; open: boolean }[] {
+export function afters(db: Db, repo: string, no: number, named: number[] = []): { n: number; closed_at: string | null; open: boolean }[] {
+  const own = db.prepare('SELECT after FROM tickets WHERE repo = ? AND number = ?').get(repo, no) as { after: string | null } | undefined
+  const ns = [...new Set([...JSON.parse(own?.after ?? '[]') as number[], ...named])]
   const rows = db.prepare(`SELECT a.value AS n, c.closed_at, c.number IS NOT NULL AND c.closed_at IS NULL AS open
-    FROM tickets t, json_each(t.after) a
-    LEFT JOIN tickets c ON c.repo = t.repo AND c.number = a.value WHERE t.repo = ? AND t.number = ? ORDER BY a.key`)
-    .all(repo, no) as { n: number; closed_at: string | null; open: number }[]
+    FROM json_each(?) a LEFT JOIN tickets c ON c.repo = ? AND c.number = a.value ORDER BY a.key`)
+    .all(JSON.stringify(ns), repo) as { n: number; closed_at: string | null; open: number }[]
   return rows.map((r) => ({ ...r, open: r.open === 1 }))
 }
 

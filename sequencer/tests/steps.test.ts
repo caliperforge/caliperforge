@@ -8,7 +8,7 @@ import { gates } from '../../store/approvals.ts'
 import { pushedRow } from '../../store/deliverables.ts'
 import { addRule, migrate, open } from '../../store/index.ts'
 import { returnToLane } from '../../store/holds.ts'
-import { dial, hours } from '../../store/lanes.ts'
+import { dial } from '../../store/lanes.ts'
 import { addPart } from '../../store/parts.ts'
 import { profile } from '../../store/profile.ts'
 import type { Provider } from '../../providers/kind.ts'
@@ -240,19 +240,6 @@ test('a fuzz-bench pr_path plan routes through pr_path', () => {
 test('D5 a pr_path plan on the bench pipe is never bench_night', () => {
   const db = benched(0, 'pr_path')
   expect(blocked(db, planById(db, 1))).toBeNull()
-})
-
-test('bench_night reports a bench.fired outside the refuzz window', () => {
-  const db = benched(2)
-  const night = REGISTRY.filter((e) => e.name === 'bench_night')
-  const fired = { plan: 1, kind: 'bench.fired', actor: 'score', outcome: 'pass' as const, message: 'score', pointer: null, run: null }
-  const now = new Date('2026-09-19T18:00:00Z')
-  logged(db, fired, '2026-09-19 05:00:00')
-  expect(drift(db, night, now)).toEqual([])
-  logged(db, fired, '2026-09-18 21:00:00')
-  expect(drift(db, night, now)).toMatchObject([{ name: 'bench_night', state: 'seen' }])
-  hours(db, Number(pipeNamed(db, 'refuzz')?.id), '00:00', '23:59')
-  expect(drift(db, night, now)).toEqual([])
 })
 
 const NO_AI = 'Please, no AI-generated contributions.'

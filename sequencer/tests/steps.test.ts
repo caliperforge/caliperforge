@@ -149,10 +149,10 @@ test('a comms plan steps through templates/comms.ts', () => {
     { step: 7, name: 'grow', fires: 'seat', runs: 'growth_lead' }])
 })
 
-test('D5: a step no map has throws; research has five', () => {
+test('a step no map has throws; research has none', () => {
   expect(() => mapOf('comms').at(9)).toThrow('comms has no step 9')
-  expect(() => mapOf('research').at(5)).toThrow('research has no step 5')
-  expect(mapOf('research').steps.map((s) => s.name)).toEqual(['question', 'gather', 'check', 'review', 'record'])
+  expect(() => mapOf('research').at(0)).toThrow('research has no step 0')
+  expect(mapOf('research').steps).toEqual([])
 })
 
 const POST = 'Post: AI finds bugs faster than people fix them'

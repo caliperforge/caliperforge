@@ -13,6 +13,7 @@ import type { PlanRow } from '../store/plans.ts'
 import { addTarget, newestAccount, type Target } from '../store/targets.ts'
 import { DEFAULT_BUILDER, type Step } from './pr-path.ts'
 import { FENCE, sourced } from './research.ts'
+export { check } from './research.ts'
 
 const row = (name: string, step: number): Step =>
   ({ step, name, seat: DEFAULT_BUILDER, fires: 'kernel', runs: name, gate: false, writes_verdict: false, verdict_gate: null })

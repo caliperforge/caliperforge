@@ -3,30 +3,28 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Read } from '../../cli/gh.ts'
-import { gate, readOutside } from '../../providers/claude-agent-sdk/index.ts'
+import { gate } from '../../providers/claude-agent-sdk/index.ts'
 import type { Packet, Provider } from '../../providers/kind.ts'
-import { CAP_MAX } from '../../runner/packet.ts'
 import { posts } from '../../store/desk.ts'
-import { eventsOf, kindsOf, runAt, runRows } from '../../store/events.ts'
+import { eventsOf, runAt, runRows } from '../../store/events.ts'
 import { addRule } from '../../store/index.ts'
 import { get, LANE, set } from '../../store/lanes.ts'
-import { returnToLane } from '../../store/holds.ts'
 import { reader } from '../../store/metrics.ts'
-import { dropPlan, end, held, planById, planRows, putPlan } from '../../store/plans.ts'
-import { fingerprint, refusalsOf, refused, WHY } from '../../store/refusals.ts'
+import { dropPlan, planById, putPlan } from '../../store/plans.ts'
+import { fingerprint, refused } from '../../store/refusals.ts'
 import { pending } from '../../store/transcript.ts'
-import { answered, check, drafted, gather, question, record, sourced } from '../../templates/research.ts'
-import { hold } from '../hold.ts'
-import { tick } from '../index.ts'
+import type { Step } from '../../templates/pr-path.ts'
+import { answered, check, drafted, gather, question, record, sourced, steps } from '../../templates/research.ts'
 import { disk, longJobs } from '../long-job.ts'
 import { memory } from '../memory.ts'
 import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
 import { output } from '../output.ts'
-import { mapOf } from '../steps.ts'
 import { drop, headSha, maybe, planDir, put, srcDir } from '../workspace.ts'
 import { git } from './bases.ts'
 import { PASS, plan, stub, watched, world, type World } from './world.ts'
+
+const [, GATHER, , REVIEW] = steps as [Step, Step, Step, Step, Step]
 
 const ASK = '# The cap\n\n**Question:** what is the cap?\n**Would be wrong if:** a page names another cap\n**Done when:** a quote names it\n'
 
@@ -36,8 +34,6 @@ const source = (quote: string): string =>
   `The cap is 3 [source:1].${SECTIONS}\n\n---\nsources:\n  - url: https://a.example/doc\n    fetched_at: 2026-10-04T10:00:00Z\n${quote}    claim: The cap is 3\n---\n`
 
 const FOUND = source('    quote: The cap is 3.\n')
-
-const REFUSE = 'The answer goes past its quote.\n\n---\noutcome: refuse\nclass: correctness\nspans:\n  - answer.md:1\n---\n'
 
 const researching = (ask = ASK, target_id: number | null = 1, origin: string | null = null): World => {
   const w = world()
@@ -80,16 +76,6 @@ const checked = (answer: string, sources = SOURCES, ask = ASK, w = researching(a
   put(w.root, 1, 'answer.md', answer)
   return check(w.db, w.root, plan(w.db, 1))
 }
-
-test('D1: a full ask walks question to record and is done', async () => {
-  const w = researching()
-  for (let n = 0; n < 6 && plan(w.db, 1).state !== 'done'; n += 1) await tick(w.db, w.root, seats(FOUND))
-  expect(plan(w.db, 1).state).toBe('done')
-  expect(kindsOf(w.db, 1)).toEqual(['question', 'gather', 'check', 'review', 'record'].map((kind) => ({ kind, outcome: 'pass' })))
-  expect(ran(w)).toEqual(['researcher', 'senior_review'])
-  for (const name of ['question.json', 'sources.json', 'answer.md', 'review.md']) expect(maybe(w.root, 1, name)).not.toBeNull()
-  expect(maybe(w.root, 1, 'answer.md')).toBe(`The cap is 3 [source:1].${SECTIONS}`)
-})
 
 test('check: two claims on one page pass, fetched once', async () => {
   expect(await checked('# Cap\n\nThe cap is 3 [source:1]. It is 3. [source:1]')).toMatchObject({ outcome: 'pass' })
@@ -230,16 +216,6 @@ test('unsourced and quote_missing refuse before claim_unquoted', async () => {
   expect(await checked(SINCE)).toMatchObject({ spans: ['research.quote_missing'] })
 })
 
-test('a date off its quote goes back to gather unreviewed', async () => {
-  const w = researching()
-  const reply = FOUND.replace('The cap is 3 [source:1].', 'The cap is 3 since 2026-12-02 [source:1].')
-  for (let n = 0; n < 6 && !kindsOf(w.db, 1).some((e) => e.kind === 'check'); n += 1) await tick(w.db, w.root, seats(reply))
-  expect(kindsOf(w.db, 1).at(-1)).toEqual({ kind: 'check', outcome: 'refuse' })
-  expect(maybe(w.root, 1, 'refusal.md')).toContain('"2026-12-02" in "The cap is 3 since 2026-12-02 [source:1]."')
-  expect(plan(w.db, 1).step).toBe(1)
-  expect(ran(w)).toEqual(['researcher'])
-})
-
 const HTML = '<html><head><style>p { color: red }</style><SCRIPT type="x">var decoy = "The cap is 9."</script></head>'
   + '<body><p>Explore and contribute to open issues: <a href="x">GitHub Issues</a> &amp; more</p></body></html>'
 
@@ -281,23 +257,7 @@ test('check: no sources passes without fetching', async () => {
   expect(fetched).not.toHaveBeenCalled()
 })
 
-test('D2: an ask with no wrong-if line is refused at step 0', async () => {
-  const w = researching(ASK.replace(/\*\*Would be wrong if:\*\*.*\n/, ''))
-  await tick(w.db, w.root, seats(FOUND))
-  expect(eventsOf(w.db, 1, 'question')).toEqual([{ actor: 'question', outcome: 'refuse', message: 'ask.md has no **Would be wrong if:** line' }])
-  expect(plan(w.db, 1).step).toBe(0)
-  expect(maybe(w.root, 1, 'question.json')).toBeNull()
-})
-
 const RULING = '\n## Answer from the director (2026-10-22)\n\nCount only the hosted cap.\n'
-
-test('D2: a ruling beside an ask with no wrong-if still refuses', async () => {
-  const w = researching(ASK.replace(/\*\*Would be wrong if:\*\*.*\n/, ''))
-  put(w.root, 1, 'issue.md', RULING)
-  await tick(w.db, w.root, seats(FOUND))
-  expect(eventsOf(w.db, 1, 'question')).toEqual([{ actor: 'question', outcome: 'refuse', message: 'ask.md has no **Would be wrong if:** line' }])
-  expect(plan(w.db, 1).step).toBe(0)
-})
 
 const PARENT = '## Parent ticket\n\n**Question:** parent q\n**Would be wrong if:** parent w\n**Done when:** parent d\n'
 
@@ -363,7 +323,7 @@ test('part D3: a parent-only Question is refused, unfired', async () => {
 test('D3: an unquoted source is refused at gather', async () => {
   const w = researching()
   question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), seats(source(''))))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, seats(source(''))))
     .toMatchObject({ outcome: 'refuse', spans: ['researcher.unquoted'] })
   expect(maybe(w.root, 1, 'answer.md')).toBeNull()
 })
@@ -372,7 +332,7 @@ const RULE = '## What\n\nPick by the seven-part selection rule: newest first.\n'
 
 const gathered = async (w: World, reply = FOUND): Promise<[Awaited<ReturnType<typeof gather>>, string]> => {
   let prompt = ''
-  const outcome = await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), stub(reply, 0, reply, (packet) => { prompt = packet.prompt }))
+  const outcome = await gather(w.db, w.root, plan(w.db, 1), GATHER, stub(reply, 0, reply, (packet) => { prompt = packet.prompt }))
   return [outcome, prompt]
 }
 
@@ -437,7 +397,7 @@ const draftOf = (w: World): string => {
 }
 
 const drafting = (w: World, reply: string, draft: string): ReturnType<typeof gather> =>
-  gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), stub(reply, 0, reply, () => { writeFileSync(draftOf(w), draft) }))
+  gather(w.db, w.root, plan(w.db, 1), GATHER, stub(reply, 0, reply, () => { writeFileSync(draftOf(w), draft) }))
 
 test('draft D1: a fenceless reply hands in the checked draft', async () => {
   const w = researching()
@@ -461,18 +421,6 @@ test('draft D4: a fenced reply wins over the draft', async () => {
   expect((await drafting(w, FOUND, source(''))).note).toBe('researcher: answer.md written, sources.json written with 1 source(s)')
 })
 
-test('D4: two fence faults go round, one twice stops', async () => {
-  const w = researching()
-  await tick(w.db, w.root, seats(FOUND))
-  await tick(w.db, w.root, seats('The cap is 3.'))
-  const unclaimed = FOUND.replace('    claim: The cap is 3\n', '')
-  await tick(w.db, w.root, seats(unclaimed))
-  expect(maybe(w.root, 1, 'refusal.md')).not.toContain('# Stopped')
-  expect(plan(w.db, 1).state).not.toBe('blocked_on_ceo')
-  await tick(w.db, w.root, seats(unclaimed))
-  expect(maybe(w.root, 1, 'refusal.md')).toContain(`# Stopped\n\n${WHY.repeat}.`)
-})
-
 test('gather D2: a ``` wrapped fence passes, answer.md unwrapped', async () => {
   const w = researching()
   question(w.root, plan(w.db, 1))
@@ -493,7 +441,7 @@ test('gather D6: the researcher checks its draft, never idled', async () => {
   const w = researching()
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
-  await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), stub(FOUND, 0, FOUND, (packet) => { seen.push(packet) }))
+  await gather(w.db, w.root, plan(w.db, 1), GATHER, stub(FOUND, 0, FOUND, (packet) => { seen.push(packet) }))
   expect(seen[0]?.prompt).toContain('cf research check .cf/draft.md')
   expect(seen[0]?.idle).toBe(Number.POSITIVE_INFINITY)
 })
@@ -534,66 +482,11 @@ test('gather: the newest ruling sits right before the last answer', async () => 
   expect((await gathered(w))[1]).toContain(`${head}\n\n**Ruling 2**\n\nKeep the cap line.\n\n${RULING.trim()}\n\n${last}`)
 })
 
-test('D4: a senior_review refuse sends the plan back to gather', async () => {
-  const w = researching()
-  for (let n = 0; n < 4; n += 1) await tick(w.db, w.root, seats(FOUND, REFUSE))
-  expect(eventsOf(w.db, 1, 'review')).toMatchObject([{ actor: 'senior_review', outcome: 'refuse' }])
-  expect(plan(w.db, 1).step).toBe(1)
-})
-
-test('review D1/D2: the review packet names the closing sections', async () => {
-  const w = researching()
-  const packets: Packet[] = []
-  const provider = seats(FOUND)
-  const seen: Provider = { ...provider, fire: (packet) => { packets.push(packet); return provider.fire(packet) } }
-  for (let n = 0; n < 6 && plan(w.db, 1).state !== 'done'; n += 1) await tick(w.db, w.root, seen)
-  const packet = packets.find((p) => p.prompt.includes('You judge a research answer'))
-  const review = (packet?.prompt ?? '').replace(/\s+/g, ' ')
-  expect(review).toContain('`answer.md` always ends with `## Would be wrong if` and then `## Still unknown`, whatever `done_when` lists.')
-  expect(review).toContain('Sentences under `### Not found`, `## Not found`, `## Method` and `## Still unknown` carry no `[source:n]`.')
-  expect(review).toContain('When `# Diff` ends with `# Output`, the job wrote its files in that folder. Open them, check each against the quotes in '
-    + '`sources.json`, and quote at least one line from a file you opened.')
-  expect(review).not.toContain('# Output ')
-  expect(packet?.reads).toBeUndefined()
-  expect(packet?.tools).toEqual(['Read'])
-  expect(packet?.steps).toBe(CAP_MAX)
-})
-
-test('review: Output is the one read path, never written', async () => {
-  const out = join(home(), 'cf_work/x')
-  const w = researching(`${ASK}**Output:** ~/cf_work/x/\n`)
-  headed(w)
-  const seen: Packet[] = []
-  const review = (): Packet | undefined => seen.find((p) => p.prompt.includes('You judge a research answer'))
-  for (let n = 0; n < 6 && review() === undefined; n += 1) await tick(w.db, w.root, measuring(FOUND, (p) => seen.push(p)))
-  const packet = review()
-  expect(packet?.reads).toEqual([out])
-  expect(packet?.tools).toEqual(expect.arrayContaining(['Glob', 'Grep']))
-  expect(packet?.prompt).toContain(`# Output\n\n${out}`)
-  expect(packet?.refuse(join(out, 'a.md'))).not.toBeNull()
-  expect(packet?.steps).toBe(CAP_MAX)
-})
-
 test('a review stopped at max_turns refuses with that span', async () => {
   const { w } = reviewed()
   const provider = seats(FOUND)
   const stopped: Provider = { ...provider, fire: async (packet) => ({ ...await provider.fire(packet), ended: 'stopped', exit: 1, stop_reason: 'max_turns' }) }
-  expect(await answered(w.db, w.root, plan(w.db, 1), mapOf('research').at(3), stopped)).toMatchObject({ outcome: 'refuse', spans: ['max_turns'] })
-})
-
-test("review: reads the plan's own measure folder", async () => {
-  const measure = join(home(), 'cf_work/measure/1')
-  mkdirSync(join(measure, 'job5'), { recursive: true })
-  writeFileSync(join(measure, 'job5/job.log'), 'ok\n')
-  const w = researching()
-  const packets: Packet[] = []
-  const provider = seats(FOUND)
-  const seen: Provider = { ...provider, fire: (packet) => { packets.push(packet); return provider.fire(packet) } }
-  for (let n = 0; n < 6 && plan(w.db, 1).state !== 'done'; n += 1) await tick(w.db, w.root, seen)
-  const packet = packets.find((p) => p.prompt.includes('You judge a research answer'))
-  expect(packet?.reads).toContain(measure)
-  expect(packet?.tools).toEqual(expect.arrayContaining(['Glob', 'Grep']))
-  expect(readOutside(packet?.cwd ?? '', 'Read', { file_path: join(measure, 'job5/job.log') }, packet?.reads)).toBeNull()
+  expect(await answered(w.db, w.root, plan(w.db, 1), REVIEW, stopped)).toMatchObject({ outcome: 'refuse', spans: ['max_turns'] })
 })
 
 const ANSWER = `The cap is 3 [source:1].${SECTIONS}`
@@ -856,7 +749,7 @@ test('measure D1: a Measure line fires measurer with HEAD', async () => {
   const head = headed(w)
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p))))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), (p) => seen.push(p))))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
   const [packet] = seen
   expect(packet?.prompt).toContain(`# HEAD\n\n${head}`)
@@ -884,7 +777,7 @@ test('a measurer carries the credential pointers the ask names', async () => {
   const head = headed(w)
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
-  await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p)))
+  await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), (p) => seen.push(p)))
   expect(seen[0]?.env).toEqual({ ...pointers, TMPDIR: join(srcDir(w.root, 1), '.cf/measure/1/tmp') })
 })
 
@@ -900,7 +793,7 @@ test('a measurer runs npm ci first only where a lockfile sits bare', async () =>
       order.push(`${args.join(' ')} ${cwd}`)
       return { ok: true, output: '' }
     }
-    await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), () => order.push('fire')), undefined, run)
+    await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), () => order.push('fire')), undefined, run)
     expect(order).toEqual([...locked ? [`ci --include=dev ${srcDir(w.root, 1)}`] : [], 'fire'])
   }
 })
@@ -912,7 +805,7 @@ test('a measurer whose npm ci fails is refused unfired', async () => {
   writeFileSync(join(srcDir(w.root, 1), 'package-lock.json'), '{}')
   question(w.root, plan(w.db, 1))
   const run = (): { ok: false; code: string; output: string } => ({ ok: false, code: '1', output: 'npm error missing tsx' })
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), () => undefined), undefined, run))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), () => undefined), undefined, run))
     .toEqual({ outcome: 'refuse', spans: ['measure.install'], note: 'npm ci exited 1: npm error missing tsx' })
   expect(ran(w)).toEqual([])
 })
@@ -938,12 +831,12 @@ test('the measurer is told the tokens left under the ceiling', async () => {
   w.db.exec('UPDATE runs SET input_tokens = 300, output_tokens = 100')
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
-  await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p)))
+  await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), (p) => seen.push(p)))
   expect(seen[0]?.prompt).toContain('# Ceiling\n\n600')
   const asked = researching()
   set(asked.db, 'plan.token_ceiling', '1000', 'ceo', '2026-12-03')
   const plain: Packet[] = []
-  await gather(asked.db, asked.root, plan(asked.db, 1), mapOf('research').at(1),
+  await gather(asked.db, asked.root, plan(asked.db, 1), GATHER,
     { name: 'claude-agent-sdk', fire: (p) => { plain.push(p); return seats(FOUND).fire(p) } })
   expect(plain[0]?.prompt).not.toContain('# Ceiling')
 })
@@ -966,7 +859,7 @@ test('a measurer on our checkout gets a read-only copy of cf.db', async () => {
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
   const gathered = (transcript = TRANSCRIPT) =>
-    gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p), transcript))
+    gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), (p) => seen.push(p), transcript))
   expect(await gathered()).toMatchObject({ outcome: 'pass' })
   const copy = join(srcDir(w.root, 1), '.cf/measure/1/cf.db')
   expect(seen[0]?.prompt).toContain('# cf.db\n\n.cf/measure/1/cf.db')
@@ -1005,7 +898,7 @@ test('a measurer remakes its copy and drops saved output on change', async () =>
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
   const runsAt: (string | null)[] = []
-  const gathered = (transcript = TRANSCRIPT) => gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1),
+  const gathered = (transcript = TRANSCRIPT) => gather(w.db, w.root, plan(w.db, 1), GATHER,
     measuring(fence(entry(head)), (p) => { seen.push(p); runsAt.push(maybe(w.root, 1, 'runs.json')) }, transcript))
   const copy = join(src, '.cf/measure/1/cf.db')
   await gathered()
@@ -1049,7 +942,7 @@ test('fuzz-rig: the measurer runs in a fresh clone of main', async () => {
   headed(w)
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(sha)), (p) => seen.push(p))))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(sha)), (p) => seen.push(p))))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
   const [packet] = seen
   expect(packet?.cwd).toBe(clone)
@@ -1071,7 +964,7 @@ test('fuzz-rig: an ask filed on fuzz-rig runs in its clone', async () => {
   headed(w)
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(sha)), (p) => seen.push(p))))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(sha)), (p) => seen.push(p))))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
   const [packet] = seen
   expect(packet?.cwd).toBe(clone)
@@ -1084,7 +977,7 @@ test('fuzz-rig: a clone npm ci cannot install is refused', async () => {
   const w = researching(RIGGED)
   fuzzRig(w, false)
   question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry('x')), () => undefined)))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry('x')), () => undefined)))
     .toEqual({ outcome: 'refuse', spans: ['measure.clone'], note: `fuzz-rig clone at ${clone}: npm ci exited 1` })
   expect(ran(w)).toEqual([])
 })
@@ -1098,7 +991,7 @@ test('fuzz-rig: a long job runs in its clone, kept on re-gather', async () => {
   const sha = fuzzRig(w)
   headed(w)
   question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(`${PWD}**Output:** ~/cf_work/measure/1/job5/\n`, () => undefined, '')))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(`${PWD}**Output:** ~/cf_work/measure/1/job5/\n`, () => undefined, '')))
     .toMatchObject({ outcome: 'pass', held: true })
   expect(JSON.parse(maybe(w.root, 1, 'job.json') ?? '')).toMatchObject({ out: join(dir, 'cf_work/out-1') })
   const log = join(dir, 'cf_work/out-1/job.log')
@@ -1106,7 +999,7 @@ test('fuzz-rig: a long job runs in its clone, kept on re-gather', async () => {
   expect(readFileSync(log, 'utf8')).toBe(`${realpathSync(clone)}\n`)
   longJobs(w.db, w.root, new Date())
   const cites = `  - run:\n      command: pwd -P\n      commit: ${sha}\n      quote: ${realpathSync(clone)}\n      claim: The job ran in the clone\n`
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(cites), () => undefined, '')))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(cites), () => undefined, '')))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
   expect(existsSync(log)).toBe(true)
   expect(headSha(clone)).toBe(sha)
@@ -1118,7 +1011,7 @@ test("a non-fuzz-rig measurer's long job runs in srcDir", async () => {
   const w = researching(MEASURE)
   headed(w)
   question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(`${PWD}**Output:** ~/cf_work/job/\n`, () => undefined, '')))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(`${PWD}**Output:** ~/cf_work/job/\n`, () => undefined, '')))
     .toMatchObject({ outcome: 'pass', held: true })
   await vi.waitFor(() => { expect(existsSync(join(dir, 'cf_work/job/job.exit'))).toBe(true) })
   expect(readFileSync(join(dir, 'cf_work/job/job.log'), 'utf8')).toBe(`${realpathSync(srcDir(w.root, 1))}\n`)
@@ -1167,14 +1060,14 @@ const suited = (scored = true): World => {
 
 const installed = async (w: World): Promise<string> => {
   const head = headed(w)
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), () => undefined)))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), () => undefined)))
     .toMatchObject({ outcome: 'pass' })
   expect(ran(w)).toEqual(['measurer'])
   return join(srcDir(w.root, 1), '.cf/measure/suite')
 }
 
 const unsuited = async (w: World): Promise<unknown> => {
-  const got = await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry('x')), () => undefined))
+  const got = await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry('x')), () => undefined))
   expect(ran(w)).toEqual([])
   return got
 }
@@ -1212,7 +1105,7 @@ test('suite D4: a pre_fix the remote lacks is refused', async () => {
 
 test('suite: a Suite plan with no scored suite is refused', async () => {
   const w = suited(false)
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry('x')), () => undefined)))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry('x')), () => undefined)))
     .toEqual({ outcome: 'refuse', spans: ['ask.md'], note: 'plan 2 has no fuzz-bench/suites/fizz/euler-earn-m01' })
   expect(ran(w)).toEqual([])
   expect(eventsOf(w.db, 1, 'research.unsuited')).toMatchObject([{ message: '**Suite:** 2: plan 2 has no fuzz-bench/suites/fizz/euler-earn-m01' }])
@@ -1225,7 +1118,7 @@ const regathered = async (...left: string[]): Promise<unknown> => {
   const head = headed(w)
   question(w.root, plan(w.db, 1))
   for (const transcript of left) {
-    expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), () => undefined, transcript)))
+    expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), () => undefined, transcript)))
       .toMatchObject({ outcome: 'pass' })
   }
   return JSON.parse(maybe(w.root, 1, 'runs.json') ?? '')
@@ -1256,7 +1149,7 @@ test('fetch D1: a Measure line with Output fires measurer', async () => {
   const head = headed(w)
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p))))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), (p) => seen.push(p))))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
   const [packet] = seen
   expect(packet?.prompt).toContain(`# Output\n\n${out}`)
@@ -1274,7 +1167,7 @@ test('fetch D1: an Output line fires fetcher into its folder', async () => {
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
   let made = false
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => { seen.push(p); made = existsSync(out) })))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), (p) => { seen.push(p); made = existsSync(out) })))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('fetcher: answer.md written') as unknown })
   const [packet] = seen
   expect(made).toBe(true)
@@ -1301,7 +1194,7 @@ test('a prose Output fires measurer into the plan folder', async () => {
   const head = headed(w)
   question(w.root, plan(w.db, 1))
   const seen: Packet[] = []
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => seen.push(p))))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), (p) => seen.push(p))))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
   expect(seen[0]?.prompt).toContain(`# Output\n\n${out}`)
   expect(seen[0]?.reads).toEqual([out])
@@ -1320,7 +1213,7 @@ test('long job D2: a Run reply launches into the ask Output', async () => {
   const w = researching(`${MEASURE}**Output:** ~/cf_work/timed/\n`)
   headed(w)
   question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring('**Run:** echo measured\n', () => undefined)))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring('**Run:** echo measured\n', () => undefined)))
     .toMatchObject({ outcome: 'pass', held: true, note: 'long job started: echo measured' })
   expect(JSON.parse(maybe(w.root, 1, 'job.json') ?? '')).toMatchObject({ command: 'echo measured', out })
 })
@@ -1342,7 +1235,7 @@ test('ruling D1/D2: a measurer needs_build reruns on fetcher', async () => {
   expect(maybe(w.root, 1, 'ask.md')).toMatch(/\n\*\*Output:\*\* ~\/cf_work\/1401a\/\n$/)
   question(w.root, plan(w.db, 1))
   let prompt = ''
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), unbuilt(fence(entry(head)), (p) => { prompt = p.prompt })))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, unbuilt(fence(entry(head)), (p) => { prompt = p.prompt })))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('fetcher: answer.md written') as unknown })
   expect(prompt).toContain(`# Output\n\n${out}`)
   expect(existsSync(out)).toBe(true)
@@ -1357,7 +1250,7 @@ test('a ruled Output wins over the ask Output at gather', async () => {
   expect(output(w.root, plan(w.db, 1))).toBe(out)
   question(w.root, plan(w.db, 1))
   let prompt = ''
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => { prompt = p.prompt })))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), (p) => { prompt = p.prompt })))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('fetcher: answer.md written') as unknown })
   expect(prompt).toContain(`# Output\n\n${out}`)
   expect(ran(w)).toEqual(['fetcher'])
@@ -1383,7 +1276,7 @@ test('needs_run D1: a researcher needs_run hands to the measurer', async () => {
   const head = headed(w)
   question(w.root, plan(w.db, 1))
   const prompts: string[] = []
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(fence(entry(head)), (p) => prompts.push(p.prompt), TRANSCRIPT, NEEDS_RUN)))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(fence(entry(head)), (p) => prompts.push(p.prompt), TRANSCRIPT, NEEDS_RUN)))
     .toMatchObject({ outcome: 'pass', note: expect.stringContaining('measurer: answer.md written') as unknown })
   expect(ran(w)).toEqual(['researcher', 'measurer'])
   expect(prompts[1]).toContain(`# HEAD\n\n${head}`)
@@ -1394,7 +1287,7 @@ test('needs_run D2: a handed measurer needs_run refuses its fence', async () => 
   const w = researching()
   headed(w)
   question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(NEEDS_RUN, () => undefined, TRANSCRIPT, NEEDS_RUN)))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(NEEDS_RUN, () => undefined, TRANSCRIPT, NEEDS_RUN)))
     .toMatchObject({ outcome: 'refuse', spans: ['researcher.fence'] })
   expect(ran(w)).toEqual(['researcher', 'measurer'])
 })
@@ -1403,7 +1296,7 @@ test('needs_run D2: a measurer needs_run reply refuses its fence', async () => {
   const w = researching(MEASURE)
   headed(w)
   question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(NEEDS_RUN, () => undefined)))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(NEEDS_RUN, () => undefined)))
     .toMatchObject({ outcome: 'refuse', spans: ['researcher.fence'] })
   expect(ran(w)).toEqual(['measurer'])
 })
@@ -1414,7 +1307,7 @@ test('needs_build D1: a measurer needs_build moves to build', async () => {
   const w = researching(MEASURE, 1, ORIGIN)
   headed(w)
   question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(NEEDS_BUILD, () => undefined)))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(NEEDS_BUILD, () => undefined)))
     .toEqual({ outcome: 'pass', spans: [], note: 'measurer: the measurer needs a build: sent to the machine lane', rewind: 0 })
   expect(plan(w.db, 1)).toMatchObject({ template: 'pr_path', lane: 'machine', step: 0, state: 'queued' })
   expect(eventsOf(w.db, 1, 'return')).toMatchObject([{ actor: 'tick', message: UNBUILT }])
@@ -1430,7 +1323,7 @@ test.each(['', 'reason:  \n'])('a reasonless measurer needs_build refuses (%j)',
   headed(w)
   question(w.root, plan(w.db, 1))
   const ask = maybe(w.root, 1, 'ask.md')
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(`---\noutcome: needs_build\n${reason}---\n`, () => undefined)))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(`---\noutcome: needs_build\n${reason}---\n`, () => undefined)))
     .toMatchObject({ outcome: 'refuse', spans: ['measurer.reason'], note: 'measurer: needs_build has no reason: line' })
   expect(plan(w.db, 1)).toMatchObject({ template: 'research' })
   expect(eventsOf(w.db, 1, 'return')).toEqual([])
@@ -1441,7 +1334,7 @@ test('needs_build D1: a handed measurer needs_build moves to build', async () =>
   const w = researching(ASK, 1, ORIGIN)
   headed(w)
   question(w.root, plan(w.db, 1))
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(NEEDS_BUILD, () => undefined, TRANSCRIPT, NEEDS_RUN)))
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(NEEDS_BUILD, () => undefined, TRANSCRIPT, NEEDS_RUN)))
     .toMatchObject({ outcome: 'pass', rewind: 0 })
   expect(plan(w.db, 1)).toMatchObject({ template: 'pr_path', lane: 'machine', step: 0 })
   expect(eventsOf(w.db, 1, 'return')).toMatchObject([{ message: UNBUILT }])
@@ -1454,7 +1347,7 @@ test('a fuzz-rig measurer needs_build names its clone', async () => {
   fuzzRig(w)
   headed(w)
   question(w.root, plan(w.db, 1))
-  await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(NEEDS_BUILD, () => undefined))
+  await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(NEEDS_BUILD, () => undefined))
   expect(eventsOf(w.db, 1, 'return')).toMatchObject([{ actor: 'tick', message: `${UNBUILT} in ${clone}` }])
 })
 
@@ -1464,40 +1357,9 @@ test('a fetcher needs_build on a fuzz-rig ask names its clone', async () => {
   fuzzRig(w)
   headed(w)
   question(w.root, plan(w.db, 1))
-  await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), measuring(NEEDS_BUILD, () => undefined))
+  await gather(w.db, w.root, plan(w.db, 1), GATHER, measuring(NEEDS_BUILD, () => undefined))
   expect(ran(w)).toEqual(['measurer', 'fetcher'])
   expect(eventsOf(w.db, 1, 'return')).toMatchObject([{ actor: 'tick', message: `${UNBUILT} in ${clone}` }])
-})
-
-test('needs_build D2: a ticked needs_build builds with no refusal', async () => {
-  const w = researching(MEASURE, 1, ORIGIN)
-  headed(w)
-  for (let n = 0; n < 4 && eventsOf(w.db, 1, 'gather').length === 0; n += 1) await tick(w.db, w.root, measuring(NEEDS_BUILD, () => undefined))
-  expect(plan(w.db, 1)).toMatchObject({ template: 'pr_path', step: 0 })
-  expect(plan(w.db, 1).state).not.toBe('blocked_on_ceo')
-  expect(maybe(w.root, 1, 'question.md')).toBeNull()
-  expect(refusalsOf(w.db, 1)).toBe(0)
-  expect(ran(w).filter((seat) => seat === 'measurer')).toHaveLength(1)
-})
-
-test('a re-laned measure job spends nothing until its wait lands', async () => {
-  const w = researching(MEASURE, 1, ORIGIN)
-  putPlan(w.db, { id: 2, pipe_id: 1, target_id: 1, template: 'research', state: 'blocked_on_ceo', queued_at: plan(w.db, 1).queued_at, step: 0, retries: 0 })
-  held(w.db, 2, 'ceo', 'a person answers')
-  hold(w.db, w.root, 1, 'waits on plan 2', new Date(), 2)
-  returnToLane(w.db, 1)
-  const provider = measuring(NEEDS_BUILD, () => undefined)
-  for (let n = 0; n < 3; n += 1) await tick(w.db, w.root, provider)
-  expect(ran(w)).toEqual([])
-  expect(planRows(w.db)[0]).toMatchObject({ state: 'blocked_on_ceo', waits_on: 2 })
-  end(w.db, 2, 'done')
-  await tick(w.db, w.root, provider)
-  expect(planRows(w.db)[0]).toMatchObject({ state: 'queued', waits_on: null })
-  headed(w)
-  for (let n = 0; n < 4 && eventsOf(w.db, 1, 'gather').length === 0; n += 1) await tick(w.db, w.root, provider)
-  await tick(w.db, w.root, provider)
-  expect(ran(w).filter((seat) => seat === 'measurer')).toHaveLength(1)
-  expect(planRows(w.db)[0]).toMatchObject({ template: 'pr_path', step: 0 })
 })
 
 test('needs_build D2: a researcher needs_build refuses its fence', async () => {
@@ -1556,7 +1418,7 @@ test('moving_ref D4: an inline moving link is pinned and fetched', async () => {
   const w = researching()
   const pinned = BLOB.replace('main', SHA)
   const reply = FOUND.replace('https://a.example/doc', BLOB).replace('The cap is 3 [source:1].', `The cap is 3 per ${BLOB} [source:1].`)
-  expect(await gather(w.db, w.root, plan(w.db, 1), mapOf('research').at(1), stub(reply, 0, reply), () => [{ sha: SHA }])).toMatchObject({ outcome: 'pass' })
+  expect(await gather(w.db, w.root, plan(w.db, 1), GATHER, stub(reply, 0, reply), () => [{ sha: SHA }])).toMatchObject({ outcome: 'pass' })
   expect(maybe(w.root, 1, 'answer.md')).toBe(`The cap is 3 per ${pinned} [source:1].${SECTIONS}`)
   expect(await check(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass' })
   expect(fetched.mock.calls.map(([page]) => page)).toEqual([pinned])

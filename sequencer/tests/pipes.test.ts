@@ -80,20 +80,14 @@ test('a lane with no template reads as on, nothing queued',async () => {
     + '  fuzzrig\ton, nothing queued\n  keychaindiff\ton, nothing queued\n  paydesk\ton, nothing queued\n')
 })
 
-test('a queued research plan steps and stops no other lane',async () => {
+test('a queued research plan is never stepped',async () => {
   const db = fresh(schema)
   dial(db, 3, AT)
   queued(db, 2, 'research', 'research')
   const root = mkdtempSync(join(tmpdir(), 'cf-pipes-'))
-  const would = dry(db, OPENS)
-  expect(would.would).toEqual([{ pipe: 'research', plan: 2, step: 0, template: 'research' }])
-  expect(would.quiet).toEqual([{ pipe: 'pr-path', live: 0, ready: 0 }, { pipe: 'comms', live: 0, ready: 0 },
-    { pipe: 'bench', live: 0, ready: 0 }, { pipe: 'site', live: 0, ready: 0 }, { pipe: 'rubin', live: 0, ready: 0 },
-    { pipe: 'bio', live: 0, ready: 0 }, { pipe: 'scrolls', live: 0, ready: 0 }, { pipe: 'fuzzrig', live: 0, ready: 0 },
-    { pipe: 'keychaindiff', live: 0, ready: 0 }, { pipe: 'paydesk', live: 0, ready: 0 }])
-  expect(dryLines(would)).toContain('  research\tplan 2\tstep 0\tresearch\twould fire\n')
-  expect(await tick(db, root, stub(CARRIED), OPENS)).toMatchObject([{ pipe: 'research', plan: 2, step: 0, name: 'question' }])
-  expect(allPlans(db).filter((p) => p.state !== 'queued')).toHaveLength(1)
+  expect(dry(db, OPENS).would).toEqual([])
+  expect(await tick(db, root, stub(CARRIED), OPENS)).toEqual([])
+  expect(allPlans(db).filter((p) => p.state !== 'queued')).toEqual([])
   expect(runRows(db)).toEqual([])
 })
 

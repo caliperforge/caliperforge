@@ -16,12 +16,10 @@ import { afterOf, afters } from '../store/tickets.ts'
 import { ideas, log, reading, steps as account } from '../templates/account.ts'
 import { capture, desk, facts, gather, pack, steps as comms } from '../templates/comms.ts'
 import { at, last, steps, type Step } from '../templates/pr-path.ts'
-import { question, record, steps as research } from '../templates/research.ts'
 import { approved, approvedPlan, batch, ceoApproved } from './approve.ts'
 import type { Outcome } from './kind.ts'
 import { preReview } from './rails.ts'
 import { readyGate, proven, repoOf, target, type Target } from './ready.ts'
-import { returned } from './reroute.ts'
 import { stood } from './stance.ts'
 import { hardware } from './hardware.ts'
 import { opened, push, reviewable, type Wire } from './push.ts'
@@ -55,9 +53,9 @@ function listed(name: string, list: Step[]): StepMap {
 
 const MAPS: Record<PlanRow['template'], StepMap> = {
   pr_path: { steps, at, last },
-  /** templates/comms.ts, templates/research.ts and templates/account.ts import back into this module through sequencer/seat.ts, so their steps may not exist yet when this one loads. */
+  /** templates/comms.ts and templates/account.ts import back into this module through sequencer/seat.ts, so their steps may not exist yet when this one loads. */
   get comms() { return listed('comms', comms) },
-  get research() { return listed('research', research) },
+  research: listed('research', []),
   bench: listed('bench', []),
   get account() { return listed('account', account) },
 }
@@ -137,7 +135,6 @@ export function kernel(db: Db, root: string, plan: PlanRow, wire?: Wire, read?: 
   if (step.name === 'publish') return publish(db, root, plan, step)
   if (step.name === 'capture') return capture(db, root)
   if (step.name === 'pack') return pack(db, root, plan)
-  if (step.name === 'question' || step.name === 'record') return step.name === 'question' ? question(root, plan) : returned(db, root, plan) ?? record(db, root, plan, wire)
   if (step.name === 'read') return reading(db, root, plan)
   if (step.name === 'ideas') return ideas(db, root, plan)
   if (step.name === 'log') return log(db, root, plan)

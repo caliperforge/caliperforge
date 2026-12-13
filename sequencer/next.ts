@@ -19,7 +19,7 @@ interface Offer {
 }
 
 /** The templates a step map exists for. A lane whose map is unwritten is on with nothing to step. */
-const MAPPED = new Set(['pr_path', 'comms', 'research', 'account'])
+const MAPPED = new Set(['pr_path', 'comms', 'account'])
 
 const OFF = new Set<Wait>(PARKED)
 

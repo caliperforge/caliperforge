@@ -11,10 +11,9 @@ import { busy } from '../store/now.ts'
 import { advance, back, end, finish, internal, needsCeo, rewind, type PipeRow, type PlanRow, waiting } from '../store/plans.ts'
 import { blipped, type Green, peer, refused, sinceSent } from '../store/refusals.ts'
 import { newestVerdict, reviewSince } from '../store/reviewed.ts'
-import { brief } from '../templates/account.ts'
+import { brief, check } from '../templates/account.ts'
 import { draft, grow, review } from '../templates/comms.ts'
 import type { Step } from '../templates/pr-path.ts'
-import { answered, check, gather } from '../templates/research.ts'
 import type { Fired, Outcome } from './kind.ts'
 import { breaker } from './breaker.ts'
 import { parted } from './split.ts'
@@ -226,13 +225,12 @@ function fire(db: Db, root: string, plan: PlanRow, step: Step, provider: Provide
     const standing = kept(db, root, plan, step)
     return standing === null ? model(db, plan, step, () => fireLanded(db, root, plan, step, provider)) : Promise.resolve(standing)
   }
-  if (step.name === 'check') return check(db, root, plan)
+  if (plan.template === 'account' && step.name === 'check') return check(db, root, plan)
   return Promise.resolve(kernel(db, root, plan, wire, read))
 }
 
 const SEATS: Partial<Record<PlanRow['template'], Record<string, typeof grow>>> = {
   comms: { draft, text_review: review, grow },
-  research: { gather, review: answered },
   account: { brief },
 }
 

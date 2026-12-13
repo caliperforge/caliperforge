@@ -6,6 +6,7 @@ import { kindsOf } from '../../store/events.ts'
 import { addRule } from '../../store/index.ts'
 import { set, zone } from '../../store/lanes.ts'
 import { allPlans, dropPlan, planById, putPlan, type PlanRow } from '../../store/plans.ts'
+import { refusalRows } from '../../store/refusals.ts'
 import { addAccount, putTarget, targetRows } from '../../store/targets.ts'
 import { brief, ideas, log, reading } from '../../templates/account.ts'
 import { tick } from '../index.ts'
@@ -89,6 +90,13 @@ test('D1: ticks drive an account plan from read to done', async () => {
   const written = readFileSync(join(w.root, BRIEFS, `${today(zone(w.db))}.md`), 'utf8')
   expect(written.split('\n')[0]).toBe('**Ready targets:** 1')
   for (const h of BRIEF.match(/^## .+$/gm) ?? []) expect(written).toContain(h)
+})
+
+test('an unsourced brief sentence is refused at check', async () => {
+  const w = accounted()
+  for (let n = 0; n < 4 && !kindsOf(w.db, 2).some((e) => e.kind === 'check'); n += 1) await tick(w.db, w.root, stub('', 0, reply('It never moves.\n\n')))
+  expect(kindsOf(w.db, 2).at(-1)).toEqual({ kind: 'check', outcome: 'refuse' })
+  expect(refusalRows(w.db, 2)[0]).toMatchObject({ step: 2, span: 'research.unsourced' })
 })
 
 test('D3: a second log on one day overwrites the brief', () => {

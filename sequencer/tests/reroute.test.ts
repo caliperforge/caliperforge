@@ -6,7 +6,6 @@ import { migrate, open } from '../../store/index.ts'
 import { planById } from '../../store/plans.ts'
 import { undone } from '../../rails/completion-audit/index.ts'
 import { byHand, returned } from '../reroute.ts'
-import { kernel } from '../steps.ts'
 import { committed, git, headSha, maybe, put, srcDir } from '../workspace.ts'
 
 const repo = join(import.meta.dirname, '../..')
@@ -56,7 +55,7 @@ const measuring = (commit: boolean) => {
 
 test('a measured answer returns a built plan to step 3', () => {
   const { db, home } = measuring(true)
-  expect(kernel(db, home, planById(db, 7))).toEqual({ outcome: 'pass', spans: [], note: 'measured answer: back to the machine lane at step 3', rewind: 3 })
+  expect(returned(db, home, planById(db, 7))).toEqual({ outcome: 'pass', spans: [], note: 'measured answer: back to the machine lane at step 3', rewind: 3 })
   expect(planById(db, 7)).toMatchObject({ template: 'pr_path', lane: 'machine' })
   const issue = maybe(home, 7, 'issue.md') ?? ''
   expect(issue).toBe(`${ISSUE}\n## Answer from the measurer (${new Date().toISOString().slice(0, 10)})\n\n${MEASURED}\n`)

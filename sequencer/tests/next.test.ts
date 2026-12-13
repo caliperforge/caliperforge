@@ -57,7 +57,7 @@ const TABLE: Record<string, Row> = {
       amend(w.db, 1, { template: 'research' })
       return w
     },
-    want: { fire: mapOf('research').at(0) },
+    want: { wait: 'no_step_map', on: null },
   },
   'a comms plan at its first step': {
     state: () => {
@@ -67,10 +67,9 @@ const TABLE: Record<string, Row> = {
     },
     want: { fire: mapOf('comms').at(0) },
   },
-  'a research plan whose long job runs': {
+  'a plan whose long job runs': {
     state: () => {
-      const w = stepTo(world(), 1, 1)
-      amend(w.db, 1, { template: 'research' })
+      const w = stepTo(world(), 1, 2)
       logged(w.db, { plan: 1, kind: 'long_job', actor: 'started', outcome: 'pass', message: 'sleep 30', pointer: null, run: null })
       return w
     },

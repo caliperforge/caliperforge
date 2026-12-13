@@ -587,9 +587,9 @@ async function waitHeld() {
 }
 
 async function rewound() {
-  for (const [at, step] of [['1', 1], ['step 0', 0], ['step 3', 2], ['soon', 2], ['gather', 1], ['ruling', 2]] as const) {
+  for (const [at, step] of [['1', 1], ['step 0', 0], ['step 3', 2], ['soon', 2], ['brief', 1], ['ruling', 2]] as const) {
     const { db, home } = seeded('1')
-    db.exec("UPDATE plans SET template = 'research', step = 3 WHERE id = 7")
+    db.exec("UPDATE plans SET template = 'account', step = 3 WHERE id = 7")
     put(home, 7, 'refusal.md', 'step 3 review refused by senior_review\n')
     await run(db, home, (REPLY.rule ?? '').replace('resume at: step 2', `resume at: ${at}`))
     expect(row(db).step).toBe(step)
@@ -597,9 +597,9 @@ async function rewound() {
 }
 
 async function unbuiltStop() {
-  for (const [at, step] of [['1', 1], ['step 3', 2], ['gather', 1]] as const) {
+  for (const [at, step] of [['1', 1], ['step 3', 2], ['brief', 1]] as const) {
     const { db, home } = seeded('1')
-    db.exec("DELETE FROM runs; UPDATE plans SET template = 'research', step = 2 WHERE id = 7")
+    db.exec("DELETE FROM runs; UPDATE plans SET template = 'account', step = 2 WHERE id = 7")
     for (let i = 0; i < 6; i++) refused(db, { plan: 7, step: 2, fingerprint: fingerprint(2, [String(i)]), diff: null, own: true })
     held(db, 7, 'coo', 'the plan has had 6 refusals')
     put(home, 7, 'refusal.md', 'step 2 check refused by check\n')
@@ -642,7 +642,7 @@ describe('rule', () => {
   test('a token count is ruled only after a cf look store', storeLooked)
   test('a question is ruled from ask.md, or left with the coo', questioned)
   test('a rule on a research job waiting on an open plan holds it', waitHeld)
-  test('a research rule resumes at its resume at, never past retry', LONG, rewound)
+  test('an account rule resumes at its resume at, never past retry', LONG, rewound)
 })
 
 async function written() {

@@ -11,7 +11,7 @@ import { retried } from '../../store/holds.ts'
 import { addPipe, briefed, dropPlan, end, needsCeo, plansOf, putPlan, requeue, retry } from '../../store/plans.ts'
 import { refusalAt, WHY } from '../../store/refusals.ts'
 import { verdictRows } from '../../store/verdict.ts'
-import { desk, draft, drafted, facts, gather, grow, review } from '../../templates/comms.ts'
+import { desk, draft, drafted, facts, gather, review } from '../../templates/comms.ts'
 import { tick } from '../index.ts'
 import { weekly as clock } from '../signals.ts'
 import { commit, publish, push, render } from '../site.ts'
@@ -21,7 +21,7 @@ import { rule } from '../rule.ts'
 import { afresh, drop, FORK, get, git, maybe, put } from '../workspace.ts'
 import { plan, reads, stub, world, type World } from './world.ts'
 
-const NAMES = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture', 'grow', 'pack']
+const NAMES = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture']
 
 const refusal = (w: World, blip: number, at = new Date().toISOString().replace('T', ' ').slice(0, 19)): number =>
   refusalAt(w.db, 1, blip, at)
@@ -254,29 +254,6 @@ test('D1-D6: gather packs the titled day at local time', () => {
     landed: [{ plan: 2, origin: 'https://github.com/r/issues/2', digest: d, title: 'job 2', at }],
     refusals: [{ id: kept, plan: 1, step: 0, title: 'daily 2026-09-27', at }],
   })
-})
-
-test('growth gather packs the 7 local days ending its date', () => {
-  const w = comms()
-  titled(w, 1, 'growth 2026-11-12')
-  const [inside, before, d] = ['2026-11-08 18:00:00', '2026-11-04 18:00:00', 'd'.repeat(64)]
-  w.db.exec(`INSERT INTO plans (id, pipe_id, template, state, queued_at, step, retries, title, lane, seat, origin, head_digest) VALUES
-      (2, 1, 'pr_path', 'done', '${inside}', 0, 0, 'job 2', 'machine', 'typescript_specialist', 'https://github.com/r/issues/2', '${d}'),
-      (3, 1, 'pr_path', 'done', '${before}', 0, 0, 'job 3', 'machine', 'typescript_specialist', 'https://github.com/r/issues/3', '${d}');
-    INSERT INTO approvals (subject_kind, subject_id, subject_digest, who, decision, approved_at) VALUES
-      ('plan', 2, '${d}', 'gates', 'approved', '${inside}'), ('plan', 3, '${d}', 'gates', 'approved', '${before}')`)
-  const kept = refusal(w, 0, '2026-11-10 18:00:00')
-  refusal(w, 0, before)
-  expect(gather(w.db, w.root, plan(w.db, 1))).toMatchObject({ outcome: 'pass', note: `1 landed, 1 refused, ${bytes(w)} bytes` })
-  expect(JSON.parse(get(w.root, 1, 'packet.json'))).toMatchObject({
-    from: '2026-11-06', to: '2026-11-12', landed: [{ plan: 2 }], refusals: [{ id: kept }],
-  })
-  expect(JSON.parse(get(w.root, 1, 'packet.json'))).not.toHaveProperty('merged')
-  const newest = Array.from({ length: 60 }, () => refusal(w, 0, '2026-11-10 18:00:00')).at(-1) ?? 0
-  gather(w.db, w.root, plan(w.db, 1))
-  const cites = (id: number): ReturnType<typeof facts> => judged(w, 'One job was refused.', [{ claim: 'one job', ref: `refusal:${String(id)}` }])
-  expect(cites(kept)).toMatchObject({ outcome: 'refuse', spans: [`fence.json:refusal:${String(kept)}`] })
-  expect(cites(newest)).toMatchObject({ outcome: 'pass', spans: [] })
 })
 
 test('D2: desk writes the post in proof and its day\'s learnings', () => {
@@ -710,7 +687,7 @@ test('ruledReview D2: a draft line naming Ludo goes back to step 1', async () =>
   expect(maybe(w.root, 1, 'review.md')).toBeNull()
 })
 
-test.each(['growth 2026-09-28', 'scorecard 2026-09-28'])('D5: a %s plan passes steps 1 and 3 with no run and no draft', async (title) => {
+test.each(['scorecard 2026-09-28'])('D5: a %s plan passes steps 1 and 3 with no run and no draft', async (title) => {
   const w = posting(title, 1)
   for (let n = 0; n < 3; n += 1) await tick(w.db, w.root, never)
   expect(events(w)).toEqual(['draft', 'facts', 'text_review'].map((kind) => ({ kind, outcome: 'pass' })))
@@ -719,18 +696,11 @@ test.each(['growth 2026-09-28', 'scorecard 2026-09-28'])('D5: a %s plan passes s
   expect(maybe(w.root, 1, 'draft.md')).toBeNull()
 })
 
-test('growUnchanged D6: step 7 still runs growth_lead', async () => {
-  const w = posting('growth 2026-09-28', 7)
-  await tick(w.db, w.root, stub('', 0, 'the pack'))
-  expect(ran(w)).toEqual(['growth_lead'])
-  expect(get(w.root, 1, 'growth.md')).toBe('the pack')
-})
-
-test('weeklyGrows D2: a weekly plan runs text_review, growth_lead', async () => {
-  const w = posting('weekly 2026-10-05')
-  expect(await reviewing(w, verdict('wording.reply.md'))).toMatchObject({ outcome: 'pass' })
-  expect(await grow(w.db, w.root, plan(w.db, 1), mapOf('comms').at(7), stub('', 0, 'the pack'))).toMatchObject({ outcome: 'pass' })
-  expect(ran(w)).toEqual(['text_review', 'growth_lead'])
+test('draft refuses a growth plan as not a post plan', async () => {
+  const w = posting('growth 2026-09-28', 1)
+  expect(await draft(w.db, w.root, plan(w.db, 1), mapOf('comms').at(1), never)).toMatchObject({ outcome: 'refuse', spans: ['plans'],
+    note: 'not a post plan: "growth 2026-09-28" starts with none of daily, ship, weekly, catchup' })
+  expect(ran(w)).toEqual([])
 })
 
 const storied = (dir: string): World => {
@@ -960,17 +930,16 @@ test('weeklyDesk D4: a weekly plan lands a substack post', async () => {
   reads(w.db, 1)
   const prompts: string[] = []
   const writer = seated(fixture('weekly.md'))
-  const lead = stub('', 0, readFileSync(join(import.meta.dirname, '../../seats/growth_lead/tests/reply.md'), 'utf8'))
   const seats: Provider = { ...writer, fire: (packet) => {
     prompts.push(packet.prompt)
-    return (packet.prompt.includes('# growth_lead') ? lead : writer).fire(packet)
+    return writer.fire(packet)
   } }
   for (let n = 0; n < 11 && plan(w.db, 1).state !== 'done'; n += 1) await tick(w.db, w.root, seats)
   expect(plan(w.db, 1).state).toBe('done')
   const written = prompts.find((p) => p.includes('# writer')) ?? ''
   for (const part of ['"learnings"', '"story"', '# The story']) expect(written).toContain(part)
-  expect(posts(w.db)).toMatchObject([{ id: 1, kind: 'weekly', dest: 'substack', status: 'proof', work_date: '2026-10-02' },
-    { id: 2_000_001, kind: 'growth', dest: 'pack', status: 'proof', work_date: '2026-10-02' }])
+  expect(posts(w.db)).toMatchObject([{ id: 1, kind: 'weekly', dest: 'substack', status: 'proof', work_date: '2026-10-02' }])
+  expect(prompts.some((p) => p.includes('# growth_lead'))).toBe(false)
   expect(posts(w.db)[0]?.body).toContain('## Script')
 })
 

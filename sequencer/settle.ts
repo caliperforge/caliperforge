@@ -12,7 +12,7 @@ import { advance, back, end, finish, internal, needsCeo, rewind, type PipeRow, t
 import { blipped, type Green, peer, refused, sinceSent } from '../store/refusals.ts'
 import { newestVerdict, reviewSince } from '../store/reviewed.ts'
 import { brief, check } from '../templates/account.ts'
-import { draft, grow, review } from '../templates/comms.ts'
+import { draft, review } from '../templates/comms.ts'
 import type { Step } from '../templates/pr-path.ts'
 import type { Fired, Outcome } from './kind.ts'
 import { breaker } from './breaker.ts'
@@ -229,12 +229,12 @@ function fire(db: Db, root: string, plan: PlanRow, step: Step, provider: Provide
   return Promise.resolve(kernel(db, root, plan, wire, read))
 }
 
-const SEATS: Partial<Record<PlanRow['template'], Record<string, typeof grow>>> = {
-  comms: { draft, text_review: review, grow },
+const SEATS: Partial<Record<PlanRow['template'], Record<string, typeof draft>>> = {
+  comms: { draft, text_review: review },
   account: { brief },
 }
 
-function seated(plan: PlanRow, step: Step): typeof grow {
+function seated(plan: PlanRow, step: Step): typeof draft {
   const handler = SEATS[plan.template]?.[step.name]
   if (handler === undefined) throw new Error(`${plan.template} has no handler for seat step ${step.name}`)
   return handler

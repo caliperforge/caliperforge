@@ -273,7 +273,7 @@ test('D3: a thread read that throws files no part', () => {
 
 test('D4: an After: line in a parent comment gates no part', async () => {
   const w = mine()
-  await briefed(w, ID, CITING, [], commented(w, `${TABLE}\nAfter: #77`))
+  await briefed(w, ID, CITING, [], commented(w, `${TABLE}\nAfter: #77, #78. On this base …`))
   const body = allParts(w.db).find((p) => p.parent === ID && p.n === 0)?.body ?? ''
   expect(body).toContain('## Parent comments')
   expect(afterOf(body)).toEqual([])

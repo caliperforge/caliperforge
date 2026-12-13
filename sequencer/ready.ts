@@ -107,8 +107,9 @@ function greptile(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire,
     if (unread !== null) return { outcome: 'refuse', spans: ['greptile.installed'], to: plan.step, note: unread }
     const waiver = waived(root, plan.id, sha)
     const asks = (maybe(root, plan.id, ASKED) ?? '').split('\n')
-    return waiver !== null ? `; Greptile ${waiver}` : (asks.some((l) => l.startsWith(`${sha} `)) ? null : asked(db, root, plan.id, sha, fork, wire)) ?? silent(db, plan.id, fork, at, wire.heard?.(fork), install)
+    return waiver !== null ? `; Greptile ${waiver}` : (asks.some((l) => l.startsWith(`${sha} `)) ? null : asked(db, root, plan.id, sha, fork, wire))
       ?? holding(root, plan.id, sha, ['greptile.missing'], `${at} has no Greptile score yet`, GRADING, GRADES)
+      ?? silent(db, plan.id, fork, at, wire.heard?.(fork))
       ?? { outcome: 'needs_coo', spans: ['greptile.missing'], note: `${at} has no Greptile score after ${String(GRADING)} ticks; held for the COO` }
   }
   const score = row.score ?? 0

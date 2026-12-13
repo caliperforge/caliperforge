@@ -614,14 +614,13 @@ const findings = (w: World): string => join(get(w.db, 'science.dir'), 'findings'
 
 const named = `${new Date().toISOString().slice(0, 10)}_the-cap.md`
 
-test('record D1: one finding in five sections, one proof row', () => {
-  const { w, wire } = reviewed(`${'word '.repeat(200)}${ANSWER}`)
+test('record D1: one finding in five sections, no desk post', () => {
+  const { w, wire } = reviewed()
   expect(record(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'pass' })
   expect(readdirSync(findings(w))).toEqual([named])
   expect(readFileSync(join(findings(w), named), 'utf8').match(/^## .*$/gm))
     .toEqual(['## Question', '## Answer', '## Would be wrong if', '## Sources', '## Still unknown'])
-  expect(posts(w.db)).toMatchObject([{ id: 1, kind: 'note', dest: 'site', status: 'proof', title: 'The cap', dek: 'what is the cap?' }])
-  expect(posts(w.db)[0]?.body.split(' ')).toHaveLength(150)
+  expect(posts(w.db)).toEqual([])
 })
 
 test('record D2: a second run adds no file, row or close', () => {
@@ -630,18 +629,18 @@ test('record D2: a second run adds no file, row or close', () => {
   record(w.db, w.root, origined, wire)
   expect(record(w.db, w.root, origined, wire)).toEqual({ outcome: 'pass', spans: [], note: 'already recorded' })
   expect(readdirSync(findings(w))).toHaveLength(1)
-  expect(posts(w.db)).toHaveLength(1)
+  expect(posts(w.db)).toEqual([])
   expect(log).toHaveLength(1)
 })
 
-test('record D3: a failed write throws, no row, then records', () => {
+test('record D3: a failed write throws, no file, then records', () => {
   const { w, wire } = reviewed()
   writeFileSync(findings(w), '')
   expect(() => record(w.db, w.root, plan(w.db, 1), wire)).toThrow()
-  expect(posts(w.db)).toEqual([])
+  expect(existsSync(join(findings(w), named))).toBe(false)
   rmSync(findings(w))
   expect(record(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'pass' })
-  expect(posts(w.db)).toHaveLength(1)
+  expect(readdirSync(findings(w))).toEqual([named])
 })
 
 test.each(['## Would be wrong if', '## Still unknown'])('record D3: no %s section is refused', (heading) => {
@@ -676,7 +675,6 @@ test('record D6: a ruling-only issue.md takes the ask.md title', () => {
   put(w.root, 1, 'issue.md', RULING)
   expect(record(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'pass' })
   expect(readdirSync(findings(w))).toEqual([named])
-  expect(posts(w.db)[0]?.title).toBe('The cap')
 })
 
 test('record D6: no # in ask.md or a ruling issue.md refuses', () => {
@@ -1604,5 +1602,4 @@ test('measure D6: a run source is listed by command and commit', () => {
   const finding = readFileSync(join(findings(w), named), 'utf8')
   expect(finding).toContain(`## Sources\n\n1. \`${RUN}\` at abc1234: "cold start: 41 ms"\n`)
   expect(finding).not.toContain('undefined')
-  expect(JSON.parse(posts(w.db)[0]?.sources ?? '')).toEqual([{ claim: 'Cold start is 41 ms', ref: `\`${RUN}\` at abc1234` }])
 })

@@ -1,0 +1,1 @@
+- removed: D5: research names Suite and Output goes to the fetcher | file: seats/director/tests/seat.test.ts | why: retired by brief line 'the prompt has no research move'

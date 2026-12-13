@@ -317,6 +317,23 @@ test('weakened_ruled sees a ruling or a cap, not a pre-build park', () => {
   expect(drift(capped, ruled, NOW)).toMatchObject([{ name: 'weakened_ruled', state: 'seen', newest: '2026-10-02 09:00:00' }])
 })
 
+test('weakened_ruled counts a ruling only on a weakened refusal', () => {
+  const ruled = REGISTRY.filter((e) => e.name === 'weakened_ruled')
+  const log = (d: Db, kind: string, actor: string, outcome: Event['outcome'], message: string, at: string): number =>
+    logged(d, { plan: 1, kind, actor, outcome, message, pointer: null, run: null }, at)
+  const rulings: [string, string, string][] = [['director', 'director', 'rule: x'], ['ruling', 'coo', 'x'], ['ruling', 'director', 'x']]
+  for (const [kind, actor, message] of rulings) {
+    const d = db()
+    log(d, 'rails', 'tick', 'refuse', 'authority: x', '2026-10-02 09:00:00')
+    log(d, kind, actor, 'pass', message, '2026-10-02 09:05:00')
+    log(d, 'rails', 'tick', 'refuse', 'test-weakened: x', '2026-10-02 09:10:00')
+    expect(drift(d, ruled, NOW)).toEqual([])
+    log(d, kind, actor, 'pass', message, '2026-10-02 09:15:00')
+    log(d, 'rails', 'tick', 'refuse', 'test-weakened: x', '2026-10-02 09:20:00')
+    expect(drift(d, ruled, NOW)).toMatchObject([{ name: 'weakened_ruled', state: 'seen', newest: '2026-10-02 09:20:00' }])
+  }
+})
+
 test("handback_tree_moved skips a filed ticket's resume_at wake", () => {
   const moved = REGISTRY.filter((e) => e.name === 'handback_tree_moved')
   const states = (filed: number | null, before = false): string[] => {

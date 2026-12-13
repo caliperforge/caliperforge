@@ -235,7 +235,7 @@ function queue(db: Db, root: string, parent: PlanRow, n: number): number | null 
 function made(db: Db, root: string, parent: PlanRow, n: number, row: { url: string; title: string; body: string }): number {
   const id = inheritedBy(db, root, parent.id, n, queuePart(db, parent, n, row.url, parent.lane ?? 'machine', parent.seat ?? LANE.machine.seat))
   logged(db, { plan: id, kind: 'filed', actor: 'split', outcome: 'pass', message: row.url, pointer: null, run: null })
-  put(root, id, 'ask.md', preread(db, root, parent.id, `#${row.title}\n\n${handed(db, root, parent.id, n, row.body)}`))
+  put(root, id, 'ask.md', preread(db, root, parent.id, `# ${row.title}\n\n${handed(db, root, parent.id, n, row.body)}`))
   return id
 }
 

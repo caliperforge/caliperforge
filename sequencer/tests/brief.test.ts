@@ -912,18 +912,14 @@ const RESEARCH = `**Question:** how long does a tick take?
 **Output:** ~/cf_work/2/
 `
 
-test('a standing 0-line brief on a research ask goes to research', async () => {
+test('a standing 0-line brief on a research ask is held', async () => {
   const w = mine()
   await tick(w.db, w.root, stub(CARRIED))
-  const standing = estimated(plain(w), 0)
   put(w.root, ID, 'ask.md', `${askOf(w)}\n${RESEARCH}`)
-  put(w.root, ID, 'issue.md', standing)
+  put(w.root, ID, 'issue.md', estimated(plain(w), 0))
 
-  expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'pass', note: 'brief_writer: research ask: sent to the research lane' })
-  expect(plan(w.db, ID)).toMatchObject({ template: 'research', lane: 'research', step: 0 })
-  expect(holdOf(w.db, ID)).toEqual({ held_by: null, held_why: null })
-  expect(maybe(w.root, ID, 'issue.md')).toBeNull()
-  expect(maybe(w.root, ID, 'issue.prev.md')).toBe(standing)
+  expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'needs_ceo', note: HAND_RUN })
+  expect(plan(w.db, ID)).toMatchObject({ template: 'pr_path', lane: 'machine' })
 })
 
 test('a standing 0-line brief the measurer sent to build stays', async () => {

@@ -128,7 +128,7 @@ function empty(root: string, plan: PlanRow, step: Step, handback: string): Outco
 export async function fireBrief(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider): Promise<Outcome> {
   const ticket = maybe(root, plan.id, 'issue.md')
   if (ticket === null && maybe(root, plan.id, 'ask.md') === null) return { outcome: 'needs_ceo', spans: ['ask.md'], note: `plan ${String(plan.id)} has no ask.md or issue.md: write the ask to ask.md, then cf retry ${String(plan.id)}` }
-  const held = ruled(root, plan.id) === null || builderRan(db, plan.id) ? byHand(db, root, plan, step.runs, ticket) : null
+  const held = ruled(root, plan.id) === null || builderRan(db, plan.id) ? byHand(step.runs, ticket) : null
   if (held !== null || (ticket !== null && builderRan(db, plan.id) && !requested(ruled(root, plan.id) ?? ''))) return held ?? stands()
   const saved = split(maybe(root, plan.id, 'split.md') ?? '')
   if (saved !== null) return splitting(step, saved)
@@ -162,7 +162,7 @@ export async function fireBrief(db: Db, root: string, plan: PlanRow, step: Step,
   if (message !== null) put(root, plan.id, COMMIT, message)
   drop(root, plan.id, 'refusal.md')
   drop(root, plan.id, 'question.sha')
-  return byHand(db, root, plan, step.runs, text) ?? { outcome: 'pass', spans: [], note: `${step.runs}: brief written` }
+  return byHand(step.runs, text) ??{ outcome: 'pass', spans: [], note: `${step.runs}: brief written` }
 }
 
 /** What the brief seat's reply ends in place of a brief: an allow-listed command to run, or a claimed ask held with its evidence. */

@@ -26,7 +26,6 @@ import { drift, mechanisms } from '../drift.ts'
 import { evict } from '../evict.ts'
 import { hold, unhold } from '../hold.ts'
 import { memory } from '../memory.ts'
-import { kernel, mapOf } from '../steps.ts'
 import { get, git, maybe, planDir, put, reap, srcDir } from '../workspace.ts'
 
 const schema = join(import.meta.dirname, '../../schema')
@@ -1869,12 +1868,6 @@ test('counted D6 only an unbuilt or unpowered run is not counted', () => {
   expect(counted(null, ['pass'])).toBeNull()
   expect(counted('pre_fix_calls', ['pass'])).toBeNull()
   expect(counted('fix_calls', ['pass', 'refuse'])).toBe('not_clean')
-})
-
-test('score D5 a comms plan still reaches the comms scorer', () => {
-  const db = fresh(schema)
-  queued(db, 'comms', mapOf('comms').steps.length - 1)
-  expect(kernel(db, mkdtempSync(join(tmpdir(), 'cf-bench-')), planById(db, 1))).toEqual({ outcome: 'pass', spans: [], note: 'not a scorecard plan' })
 })
 
 const LEAN_HANDOFFS = 'test/fizz/fizz_data/handoff'

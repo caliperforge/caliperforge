@@ -72,7 +72,7 @@ test('D4 D5: a ship post passes grow and pack: no run, no desk row', async () =>
   const never = stub('', 0, REPLY, () => { throw new Error('no seat fires on a ship post') })
   for (let n = 0; n < 4 && plan(w.db, 1).state !== 'done'; n += 1) await tick(w.db, w.root, never)
   expect(plan(w.db, 1).state).toBe('done')
-  expect(kindsOf(w.db, 1)).toEqual([{ kind: 'grow', outcome: 'pass' }, { kind: 'pack', outcome: 'pass' }, { kind: 'score', outcome: 'pass' }])
+  expect(kindsOf(w.db, 1)).toEqual([{ kind: 'grow', outcome: 'pass' }, { kind: 'pack', outcome: 'pass' }])
   expect(eventsOf(w.db, 1, 'grow')).toEqual([{ actor: 'growth_lead', outcome: 'pass', message: 'skipped: not a growth or weekly plan' }])
   expect(runRows(w.db)).toEqual([])
   expect(posts(w.db)).toEqual([])

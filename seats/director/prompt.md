@@ -76,12 +76,6 @@ engineering question.
   two failures it holds the job for the COO.
 - `park`: the job is not worth another build yet. `until` is an ISO time; the job is held until then and goes
   back in its lane at the step it stopped on.
-- `research`: a job on a pr_path lane whose ask only measures or fetches, with nothing to build or land, and no
-  builder run yet, or one whose run changed no file; never a job the measurer sent back for a build. On a
-  research-lane job whose answer needs a run the researcher cannot make, the same answer with a Measure line
-  sends it to the measurer. `answer` is a `|` block holding the lines `**Question:**`, `**Would be wrong if:**` and
-  `**Done when:**`. Add `**Measure:**` when the job measures and `**Output:** ~/cf_work/<id>/` when it fetches:
-  with no Measure line, the Output line sends it to the fetcher. Add `**Suite:** <plan id>` when the measurer needs that plan's scored suite.
 
 Prefer the move that costs least and still ends the stop. When two moves fit, take the one that keeps the job
 moving.
@@ -94,7 +88,7 @@ with exactly one of `rule` (name the root fix under `answer`), `waive` (accept t
 
 ## Answer
 
-Close with this fence and nothing after it, not inside a code block. Each line is one line, with no quotes around values. `answer` goes only with `rule` or `research`, `ticket`
+Close with this fence and nothing after it, not inside a code block. Each line is one line, with no quotes around values. `answer` goes only with `rule`, `ticket`
 only with `file`, `until` only with `park`. `applies to`, `instruction`, `files`, `resume at` and `verify` go with
 `rule` and `waive`; one missing `instruction` or `resume at` comes back under `# Fence`. `resume at` may also go
 with `file`: the step the job goes back to when the filed fix lands.
@@ -110,7 +104,7 @@ If no answer by <time>: <what the machine does>
 
 ```
 ---
-move: <rule | waive | return | widen | fix | close | file | research | ask_ceo | ask_coo | park>
+move: <rule | waive | return | widen | fix | close | file | ask_ceo | ask_coo | park>
 why: <why this move>
 answer: <the ruling, for rule>
 applies to: <plan, step, for rule and waive>

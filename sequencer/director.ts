@@ -32,7 +32,6 @@ import { WIRE, type Wire } from './push.ts'
 import { redundant } from './redundant.ts'
 import { repeating, twice } from './refiling.ts'
 import { rewait } from './rehold.ts'
-import { rerouted, unresearchable } from './reroute.ts'
 import { accepted, edits, excusing, fenced, opened, owned, rule, stray } from './rule.ts'
 import { recorded } from './seat.ts'
 import { parted } from './split.ts'
@@ -45,7 +44,7 @@ import { afresh, cloned, drop, maybe, move, planDir, put, snapshot, srcDir } fro
 
 const FIELDS = ['applies to', 'instruction', 'files', 'resume at', 'verify'] as const
 const field = z.string().trim().min(1).optional()
-const MOVES = ['rule', 'waive', 'close', 'file', 'ask_ceo', 'ask_coo', 'return', 'fix', 'widen', 'park', 'research'] as const
+const MOVES = ['rule', 'waive', 'close', 'file', 'ask_ceo', 'ask_coo', 'return', 'fix', 'widen', 'park'] as const
 
 const Said = z.object({
   move: z.enum(MOVES),
@@ -55,7 +54,7 @@ const Said = z.object({
   class: z.coerce.number().int().min(1).max(4).optional(),
   until: z.string().trim().min(1).refine((t) => !Number.isNaN(Date.parse(t))).optional(),
   'applies to': field, instruction: field, files: field, 'resume at': field, verify: field,
-}).strict().refine((m) => (m.move !== 'rule' && m.move !== 'research') || m.answer !== undefined, { path: ['answer'] })
+}).strict().refine((m) => m.move !== 'rule' || m.answer !== undefined, { path: ['answer'] })
   .refine((m) => m.move !== 'file' || m.ticket !== undefined, { path: ['ticket'] })
   .refine((m) => m.move !== 'ask_ceo' || m.class !== undefined, { path: ['class'] })
   .refine((m) => m.move !== 'park' || m.until !== undefined, { path: ['until'] })
@@ -86,10 +85,10 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   const n = failures(db, root, plan)
   const only = plan.state !== 'blocked_on_ceo' && plan.state !== 'halted' ? FULL : capStop(db, plan.id) ? CAPPED : null
   const bar = barred(db, root, plan.id)
-  const first = refused(m, said, n, root, plan.id, only, bar, () => unresearchable(db, root, plan))
+  const first = refused(m, said, n, root, plan.id, only, bar)
   if (first !== null) {
     ({ m, said } = await ask(db, root, plan, provider, tried, first.fence))
-    const again = refused(m, said, n, root, plan.id, only, bar, () => unresearchable(db, root, plan))
+    const again = refused(m, said, n, root, plan.id, only, bar)
     if (again !== null) return only !== FULL && m?.move === 'fix' && builderRan(db, plan.id) && builderWork(root, plan.id, m.why) && applying(db) && attempted(db, plan.id, apply, db, root, plan, { move: 'rule', why: m.why, answer: m.why }, wire, now) === true
       ? told(db, root, plan, now, { outcome: 'pass', message: `rule: ${m.why}${planById(db, plan.id).step <= 2 ? " (out of the fixer's reach, so the builder takes it)" : ''}` })
       : only !== null ? told(db, root, plan, now, { outcome: 'needs_coo', message: again.message }, post)
@@ -131,15 +130,13 @@ function withheld(db: Db, root: string, plan: PlanRow, now: Date, message: strin
 }
 
 function refused(m: Move | null, said: string, n: number, root: string, plan: number, only: Only | null,
-  bar: string | null, research: () => string | null): { fence: string; message: string } | null {
+  bar: string | null): { fence: string; message: string } | null {
   if (only !== null && m !== null && !only.moves.includes(m.move)) {
     return { fence: `${m.move} is refused: ${only.why}${only.choose}`, message: `${m.move}: refused by the fence, ${only.why}` }
   }
   if (m?.move === 'return' && bar !== null) {
     return { fence: `return is refused: ${bar}. Choose file, park or split.`, message: `return: refused by the fence, ${bar}` }
   }
-  const why = m?.move === 'research' ? research() : null
-  if (why !== null) return { fence: `research is refused: ${why}. Choose another move.`, message: `research: refused by the fence, ${why}` }
   const lacks = m?.move !== 'rule' && m?.move !== 'waive' ? null
     : m.instruction === undefined ? 'instruction' : m['resume at'] === undefined ? 'resume at' : null
   if (m !== null && lacks !== null) {
@@ -295,7 +292,6 @@ const UNAPPLIED: Record<Exclude<Move['move'], 'ask_ceo' | 'ask_coo'>, string> = 
   fix: 'the fixer did not make the fix',
   widen: 'the pipe is already 8 wide, or the job waits on lane_over_cap, which only lanes.dial or the band frees',
   park: 'the plan was not held',
-  research: 'its answer lacks a research line, or names a path a ruling may not carry',
 }
 
 function written(m: z.infer<typeof Said>): string {
@@ -356,8 +352,6 @@ function apply(db: Db, root: string, plan: PlanRow, m: Move, wire: Wire, now: Da
       return widen(db, root, plan, m.why)
     case 'park':
       return parked(db, root, plan, m, now)
-    case 'research':
-      return rerouted(db, root, plan, m.answer ?? '')
     case 'fix':
     case 'ask_ceo':
     case 'ask_coo': return false

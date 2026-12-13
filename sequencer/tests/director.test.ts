@@ -24,7 +24,6 @@ import { addPart } from '../../store/parts.ts'
 import { allPlans, held, needsCeo, pipeNamed, pipeOf, planById, planRows, putPlan, requeue, retry } from '../../store/plans.ts'
 import { alike, clear, clearedOf, fingerprint, overBudget, refusalAt, refused } from '../../store/refusals.ts'
 import { runTokens } from '../../store/runs.ts'
-import { gather, question } from '../../templates/research.ts'
 import { split } from '../brief.ts'
 import { byHand, cooLite, read, woke } from '../director.ts'
 import { mechanisms } from '../drift.ts'
@@ -35,9 +34,7 @@ import { hold, unhold } from '../hold.ts'
 import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
 import { capped } from '../refusal.ts'
-import { WHY as UNBUILT_WHY } from '../reroute.ts'
 import { parted } from '../split.ts'
-import { mapOf } from '../steps.ts'
 import { ticketed } from '../ticket.ts'
 import { unruled } from '../unruled.ts'
 import { issues } from './world.ts'
@@ -837,7 +834,7 @@ describe('return', () => {
 const WIDEN = '---\nmove: widen\nwhy: the wake pipe is full\n---\n'
 const widths = (db: Db) => ({ cap: cap(db), dial: setting(db, 'lanes.dial'), ceiling: setting(db, 'lanes.ceiling') })
 const widened = (db: Db) => decisions(db, 7).filter((d) => d.verb === 'widen')
-const OFFERED = 'rule, waive, close, file, ask_ceo, ask_coo, return, fix, widen, park, research'
+const OFFERED = 'rule, waive, close, file, ask_ceo, ask_coo, return, fix, widen, park'
 const LANE_CAP = `${OFFERED.replace('widen, ', '')}\n\nwaits on lane_over_cap: only lanes.dial or the band frees it`
 
 async function widenOn(db: Db, home: string, posted: string[] = []) {
@@ -1564,115 +1561,16 @@ describe('park', () => {
   test('a park naming plan 8 waits on it only while it is open', waitsOn8)
 })
 
-const LINES = `**Question:** how long does a tick take?
-**Would be wrong if:** a tick logs no time
-**Done when:** the time is measured
-**Measure:** time one tick
-**Output:** ~/cf_work/7/`
-const FETCHED = LINES.replace(/^\*\*Measure:\*\*.*\n/m, '')
-const ANSWER_2339 = `**Question:** which record does the fetch return?
-**Would be wrong if:** the record carries no id
-**Done when:** the record is fetched
-**Measure:** \`record.id\` at \`history/2026-11.jsonl:202\`
-**Output:** ~/cf_work/2339/`
-const ASK_2339 = `# fetch the record\n\n${ANSWER_2339.replace('~/cf_work/2339/', '~/cf_work/5a-a2a-fetch/')}\n\n## Parent ticket\n\nthe parent\n\n## Parent comments\n\nnone\n`
-const researched = (lines: string) => `---\nmove: research\nwhy: the ask only measures\nanswer: |\n${lines.replace(/^/gm, '  ')}\n---\n`
-
-async function researching(origin: string, lines = LINES, ask = 'the ask\n') {
+test('a research move is unknown and changes no plan', async () => {
+  const fence = '---\nmove: research\nwhy: the ask only measures\nanswer: x\n---\n'
+  expect(read(fence)).toBeNull()
   const { db, home } = seeded('1')
-  db.exec(`${UNBUILT}; UPDATE plans SET origin = '${origin}' WHERE id = 7`)
-  put(home, 7, 'ask.md', ask)
-  await run(db, home, researched(lines))
-  expect(plan7(db)).toMatchObject({ template: 'research', lane: 'research', pipe_id: pipeNamed(db, 'research')?.id, step: 0, waits_on: null })
-  expect(maybe(home, 7, 'ask.md')).toBe(`${ask}\n## Answer from the director (${new Date().toISOString().slice(0, 10)})\n\n${lines}\n`)
-  expect(['refusal.prev.md', 'refusal.md', 'issue.prev.md', 'issue.md'].map((name) => maybe(home, 7, name))).toEqual(['step 3 rails refused\n', null, ISSUE, null])
-  expect(question(home, row(db)).outcome).toBe('pass')
-  expect(told(db)).toEqual([{ actor: 'director', outcome: 'pass', message: 'research: the ask only measures' }])
-}
-
-async function measured(seed = UNBUILT) {
-  const { db, home } = seeded('1')
-  db.exec(seed)
-  await run(db, home, researched(LINES.replace(/\n\*\*Output:\*\*.*$/, '')))
-  expect(plan7(db)).toMatchObject({ template: 'research', lane: 'research', step: 0, waits_on: null })
-  question(home, row(db))
-  const src = srcDir(home, 7)
-  mkdirSync(src, { recursive: true })
-  git(src, ['init', '-q'])
-  git(src, ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'base'])
-  const prompts: string[] = []
-  await gather(db, home, row(db), mapOf('research').at(1), inTurn(['no fence'], prompts))
-  expect(prompts.at(-1)).toMatch(/# measurer\n/)
-  expect(runRows(db).at(-1)?.seat).toBe('measurer')
-}
-
-async function emptyBuild() {
-  const { db, home } = seeded('1')
-  db.exec('UPDATE plans SET step = 1 WHERE id = 7')
-  srcDir(home, 7)
-  await run(db, home, researched(LINES))
-  expect(plan7(db)).toMatchObject({ template: 'research', lane: 'research', step: 0, waits_on: null })
-  expect(told(db)).toEqual([{ actor: 'director', outcome: 'pass', message: 'research: the ask only measures' }])
-}
-
-const SENT_BACK = (db: Db) => logged(db, { plan: 7, kind: 'return', actor: 'tick', outcome: 'pass',
-  message: 'research → machine: the measurer needs a build', pointer: null, run: null })
-const REASONED = `the ask\n\n${UNBUILT_WHY}\n\nit reads the built binary\n`
-
-const FENCED = [
-  { seed: (db: Db, home: string) => { db.exec('UPDATE plans SET step = 1 WHERE id = 7'); writeFileSync(join(srcDir(home, 7), 'a.ts'), 'export const a = 1\n') },
-    why: 'its builder already changed files' },
-  { seed: (db: Db) => db.exec(`${UNBUILT}; ${TARGETED}`), why: 'it is not a pr_path or research job of ours' },
-  { seed: (db: Db, home: string) => { db.exec(UNBUILT); SENT_BACK(db); put(home, 7, 'ask.md', REASONED) },
-    why: 'the measurer sent it back for a build', ask: REASONED },
-]
-
-const UNRESEARCHED = [
-  { lines: FETCHED.replace(/\n\*\*Output:\*\*.*$/, '') },
-  ...['~/cf_work', '~/cf_work/../x', '/tmp/x'].map((out) => ({ lines: LINES.replace('~/cf_work/7/', out) })),
-  { lines: FETCHED.replace('~/cf_work/7/', '/tmp/x'), ask: 'the ask\n**Output:** ~/cf_work/7/\n' },
-  { lines: LINES.replace(/^\*\*Done when:\*\*.*\n/m, '') },
-]
-
-async function unresearched() {
-  expect(read('---\nmove: research\nwhy: the ask only measures\n---\n')).toBeNull()
-  for (const { seed, why, ask = 'the ask\n' } of FENCED) {
-    const { db, home } = seeded('1')
-    seed(db, home)
-    const { template, lane, step } = row(db)
-    const prompts: string[] = []
-    await cooLite(db, home, row(db), inTurn([researched(LINES), researched(LINES)], prompts), now, () => undefined, wire())
-    expect(prompts.slice(0, 2).map((p) => p.includes(`# Fence\n\nresearch is refused: ${why}. Choose another move.`))).toEqual([false, true])
-    expect(told(db).map((t) => t.message)).toEqual([`research: refused by the fence, ${why}`])
-    expect(plan7(db)).toMatchObject({ template, lane, step })
-    expect(maybe(home, 7, 'ask.md')).toBe(ask)
-  }
-  for (const { lines, ask = 'the ask\n' } of UNRESEARCHED) {
-    const { db, home } = seeded('1')
-    db.exec(UNBUILT)
-    put(home, 7, 'ask.md', ask)
-    const { template, lane, step } = row(db)
-    await run(db, home, researched(lines))
-    expect(plan7(db)).toMatchObject({ template, lane, step, state: 'blocked_on_ceo', held_by: 'coo' })
-    expect(maybe(home, 7, 'ask.md')).toBe(ask)
-    expect(told(db).map((t) => t.message)).toEqual([
-      'research did not apply, its answer lacks a research line, or names a path a ruling may not carry: the ask only measures'])
-  }
-}
-
-describe('research', () => {
-  test('research moves an unbuilt plan to the research lane', () => researching('https://github.com/caliperforge/caliperforge/issues/139'))
-  test('research moves an unbuilt plan of another repo of ours', () => researching('https://github.com/caliperforge/neo-watch/issues/6'))
-  test('research moves a fetch-only answer to the research lane', () => researching('https://github.com/caliperforge/caliperforge/issues/139', FETCHED))
-  test('research judges the answer over the ask\'s own lines', () =>
-    researching('https://github.com/caliperforge/caliperforge/issues/139', FETCHED, 'the ask\n**Output:** /tmp/y\n**Done when:**\n'))
-  test('research moves plan 2339\'s answer over its parent ticket', () =>
-    researching('https://github.com/caliperforge/neo-watch/issues/6', ANSWER_2339, ASK_2339))
-  test('a research answer with no Output fires the measurer', () => measured())
-  test('research sends a research-lane job to the measurer', () =>
-    measured("DELETE FROM runs; UPDATE plans SET template = 'research', lane = 'research', step = 2 WHERE id = 7"))
-  test('research moves a plan whose builder changed no file', emptyBuild)
-  test('research on a job it cannot take is held by the coo', LONG, unresearched)
+  const { template, lane, step } = row(db)
+  const ask = maybe(home, 7, 'ask.md')
+  await run(db, home, fence)
+  expect(plan7(db)).toMatchObject({ template, lane, step })
+  expect(maybe(home, 7, 'ask.md')).toBe(ask)
+  expect(told(db).map((t) => t.message)).toEqual(['ask_ceo: no readable answer'])
 })
 
 async function capCarried() {

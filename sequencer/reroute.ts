@@ -13,9 +13,7 @@ import { folderOf } from '../templates/folder.ts'
 import { unasked } from '../templates/research.ts'
 import { rig } from '../templates/rig.ts'
 import { estimate, files, section, TEST, writable } from './brief.ts'
-import { unhold } from './hold.ts'
 import type { Outcome } from './kind.ts'
-import { stray } from './rule.ts'
 import { ahead, committed, diffOf, get, maybe, move, put } from './workspace.ts'
 
 const OUTPUT = '**Output:**'
@@ -110,16 +108,6 @@ export function returned(db: Db, root: string, plan: PlanRow): Outcome | null {
 export function misrouted(db: Db, root: string, now: Date): void {
   const stray = researchParts(db).filter((r) => !own(r.body) && !measured(maybe(root, r.plan, 'ask.md') ?? '') && holder(db, r.plan, now) === null)
   for (const row of stray) built(db, root, row.plan, `its own lines carry no ${MEASURE}`)
-}
-
-/** An unbuilt pr_path plan of ours goes to the research lane at step 0, its ask carrying the research lines. */
-export function rerouted(db: Db, root: string, plan: PlanRow, answer: string): boolean {
-  const text = `${maybe(root, plan.id, 'ask.md') ?? ''}\n## Answer from the director (${new Date().toISOString().slice(0, 10)})\n\n${answer.trim()}\n`
-  if (!researchable(db, root, plan, text) || stray(root, plan, answer) !== null) return false
-  put(root, plan.id, 'ask.md', text)
-  moved(db, root, plan.id)
-  unhold(db, root, plan.id, 'director', 0)
-  return true
 }
 
 /** The same move for a plan whose own ask already carries the research lines; a plan on the research lane needs no Measure or Output line. */

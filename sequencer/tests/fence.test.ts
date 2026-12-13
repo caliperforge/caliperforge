@@ -167,6 +167,7 @@ test('D3 only an unlisted failing test on a changed path returns', () => {
 test('a `+` path reads, a pathless row is unread, blanks skipped', () => {
   const plus = 'Atelier/Services/Dashboard/DashboardSource+Spend.swift'
   expect(deletions(`## Deleted\n\n- ${plus}\n`)).toEqual({ paths: [plus], unread: [] })
+  expect(deletions('## Deleted\n\n- fuzz_bench.egg-info/PKG-INFO\n')).toEqual({ paths: ['fuzz_bench.egg-info/PKG-INFO'], unread: [] })
   expect(deletions('## Deleted\n\n- src/a.ts — why\n\n- the old spend file\n\n---\ndone:\n---\n'))
     .toEqual({ paths: ['src/a.ts'], unread: ['- the old spend file'] })
   expect(deletions('## Deleted\n- src/a.ts\n\n```\n---\nsummary: x\n---\n```\n'))

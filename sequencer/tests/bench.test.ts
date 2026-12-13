@@ -16,21 +16,16 @@ import { holdOf } from '../../store/holds.ts'
 import { addRun } from '../../store/brief.ts'
 import { dropSettings } from '../../store/drift.ts'
 import { type Db, upsertRule } from '../../store/index.ts'
-import { dial, set } from '../../store/lanes.ts'
-import { allPlans, end, holdOn, pipeNamed, planById, putPlan, requeue, waiting, type PlanRow } from '../../store/plans.ts'
-import { refusalRows } from '../../store/refusals.ts'
-import { CEILING, generate, nullChecked, scored, scratch } from '../../templates/bench.ts'
+import { set } from '../../store/lanes.ts'
+import { allPlans, end, holdOn, pipeNamed, planById, putPlan, requeue, type PlanRow } from '../../store/plans.ts'
+import { CEILING, generate, nullChecked, scored, scratch, steps } from '../../templates/bench.ts'
 import { costWall } from '../../templates/generated.ts'
 import { counted, powered } from '../../templates/powered.ts'
 import { KINDS } from '../../templates/report.ts'
 import { drift, mechanisms } from '../drift.ts'
 import { evict } from '../evict.ts'
-import { free, holder, take } from '../heavy.ts'
 import { hold, unhold } from '../hold.ts'
 import { memory } from '../memory.ts'
-import { slotted } from '../night.ts'
-import { dry, tick } from '../index.ts'
-import { route } from '../next.ts'
 import { kernel, mapOf } from '../steps.ts'
 import { get, git, maybe, planDir, put, reap, srcDir } from '../workspace.ts'
 
@@ -39,10 +34,9 @@ const schema = join(import.meta.dirname, '../../schema')
 /** 07:00 in Guatemala, when every lane's window opens. */
 const OPENS = new Date('2026-09-18T13:00:00.000Z')
 
-/** 23:00 in Guatemala, inside the refuzz pipe's window, when a bench plan may score. */
-const NIGHT = new Date('2026-09-19T05:00:00.000Z')
-
 const AT = '2026-09-18T13:00:00.000Z'
+
+const GENERATE = steps.find((s) => s.name === 'generate') ?? expect.fail('no generate step')
 
 beforeEach(() => { vi.spyOn(memory, 'mb').mockReturnValue(8192) })
 
@@ -61,22 +55,9 @@ test('a bench plan is stored and parsed', () => {
   expect(allPlans(db)).toMatchObject([{ id: 1, template: 'bench', state: 'queued', step: 0 }])
 })
 
-test('the bench map lists checkout, generate, score, null_check', () => {
-  expect(mapOf('bench').steps.map((s) => s.name)).toEqual(['checkout', 'generate', 'score', 'null_check'])
-})
-
-test('the bench pipe routes its plan to step 0', () => {
-  const db = fresh(schema)
-  dial(db, 3, AT)
-  queued(db, 'bench')
-  expect(dry(db, OPENS).would).toContainEqual({ pipe: 'bench', plan: 1, step: 0, template: 'bench' })
-  expect(route(db, planById(db, 1), OPENS)).toEqual({ fire: mapOf('bench').at(0) })
-})
-
-test('an unknown template and a step past null_check are refused', () => {
+test('an unknown template is refused', () => {
   const db = fresh(schema)
   expect(() => { queued(db, 'nonsense' as PlanRow['template']) }).toThrow(/CHECK constraint failed/)
-  expect(() => mapOf('bench').at(4)).toThrow('bench has no step 4')
 })
 
 const FINDING = 'convertToShares rounds the share price down'
@@ -132,7 +113,7 @@ test('kernel checks out the pre-fix sha and writes checkout.json', () => {
   target(root, { repo: 'org/fixture', fix, pre_fix: `${fix}^`, report: 'audits/report-m01.md', finding: FINDING })
   const db = fresh(schema)
   queued(db, 'bench')
-  expect(kernel(db, root, planById(db, 1))).toEqual({ outcome: 'pass', spans: [], note: `checkout.json written at ${c1.slice(0, 12)}` })
+  expect(scratch(root, planById(db, 1))).toEqual({ outcome: 'pass', spans: [], note: `checkout.json written at ${c1.slice(0, 12)}` })
   const dir = srcDir(root, 1)
   expect(git(dir, ['rev-parse', 'HEAD']).trim()).toBe(c1)
   expect(spawnSync('git', ['cat-file', '-e', `${c2}^{commit}`], { cwd: dir }).status).not.toBe(0)
@@ -289,28 +270,10 @@ async function generated(fired: ReturnType<typeof stub>, keys: Record<string, st
   target(root, keys)
   const db = fresh(schema)
   queued(db, 'bench')
-  return { root, db, outcome: await generate(db, root, planById(db, 1), mapOf('bench').at(1), fired.provider) }
+  return { root, db, outcome: await generate(db, root, planById(db, 1), GENERATE, fired.provider) }
 }
 
 const bash = (command: string): HookInput => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } }) as unknown as HookInput
-
-test('D1 D7 tick fires fizz_generator in the scratch tree', async () => {
-  const { root, c1, c2 } = fixture()
-  staffedIn(root)
-  target(root, { repo: 'org/fixture', fix: c2, pre_fix: `${c2}^`, report: 'audits/report-m01.md', finding: FINDING, generator: 'fizz' })
-  const db = fresh(schema)
-  dial(db, 3, AT)
-  queued(db, 'bench')
-  const fired = stub(1000, 'completed', true)
-  await tick(db, root, fired.provider, OPENS)
-  expect(planById(db, 1).step).toBe(1)
-  await tick(db, root, fired.provider, OPENS)
-  expect(fired.packets).toMatchObject([{ cwd: realpathSync(srcDir(root, 1)), wall: 6_000_000, tools: seat(root, 'fizz_generator').manifest.tools }])
-  expect(walled(fired.packets[0]?.wall, 400_001)).toBeNull()
-  expect(git(srcDir(root, 1), ['rev-parse', 'HEAD']).trim()).toBe(c1)
-  expect(planById(db, 1).step).toBe(2)
-  for (const said of [c2, c2.slice(0, 12), FINDING]) expect(fired.packets[0]?.prompt).not.toContain(said)
-})
 
 const SKILL = join(homedir(), '.claude/skills/fizz')
 
@@ -634,49 +597,6 @@ test('D3 with both lockfiles npm ci installs and yarn does not', async () => {
   expect(failed.outcome).toMatchObject({ outcome: 'refuse', note: expect.stringMatching(/^npm ci exited/) as string })
 })
 
-test('D5 tick on an empty src/ sends the plan back to step 0', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'cf-bench-'))
-  staffedIn(root)
-  emptied(root)
-  target(root, { generator: 'fizz' })
-  const db = fresh(schema)
-  dial(db, 3, AT)
-  queued(db, 'bench', 1)
-  await tick(db, root, stub(1000, 'completed', true).provider, OPENS)
-  expect(planById(db, 1).step).toBe(0)
-  expect(planById(db, 1).state).not.toBe('blocked_on_ceo')
-})
-
-test('tick on a degraded fizz suite refuses back to step 0', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'cf-bench-'))
-  staffedIn(root)
-  checkedOut(root)
-  target(root, { generator: 'fizz' })
-  const db = fresh(schema)
-  dial(db, 3, AT)
-  queued(db, 'bench', 1)
-  await tick(db, root, stub(1000, 'completed', true, null, false, suite(1)).provider, OPENS)
-  expect(refusalRows(db, 1)).toMatchObject([{ step: 1, span: 'bench.few_properties' }])
-  expect(planById(db, 1).step).toBe(0)
-  expect(maybe(root, 1, 'generate.json')).toBeNull()
-  expect(maybe(root, 1, 'score.json')).toBeNull()
-})
-
-test('D3 cf return --to 1 on a NULL-lane bench plan fires it', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'cf-bench-'))
-  staffedIn(root)
-  emptied(root)
-  target(root, { generator: 'fizz' })
-  const db = fresh(schema)
-  dial(db, 3, AT)
-  queued(db, 'bench', 2)
-  holdOn(db, 1, 'held', null)
-  waiting(db, [{ plan: 1, why: 'leased' }])
-  unhold(db, root, 1, 'coo', 1)
-  expect(await tick(db, root, stub(1000, 'completed', true).provider, OPENS)).toMatchObject([{ plan: 1, step: 1 }])
-  expect(planById(db, 1).lane).toBeNull()
-})
-
 test('D3 a run at the ceiling is refused', async () => {
   for (const [fired, tokens] of [[stub(CEILING + 5, 'stopped', true, 'ruling:run.token_wall'), CEILING + 5], [stub(CEILING, 'completed', true), CEILING]] as const) {
     const { root, db, outcome } = await generated(fired)
@@ -839,7 +759,7 @@ test('the cost wall is read from settings, refused without it', async () => {
   target(root, { generator: 'fizz' })
   queued(db, 'bench')
   const fired = stub(1000, 'completed', true)
-  expect(await generate(db, root, planById(db, 1), mapOf('bench').at(1), fired.provider)).toMatchObject({ outcome: 'refuse', spans: ['bench.no_cost_wall'] })
+  expect(await generate(db, root, planById(db, 1), GENERATE, fired.provider)).toMatchObject({ outcome: 'refuse', spans: ['bench.no_cost_wall'] })
   expect(fired.packets).toEqual([])
   expect(runRows(db)).toEqual([])
 })
@@ -883,7 +803,7 @@ test('1617b D4 an unpriced model is refused unfired', async () => {
   db.exec('DELETE FROM prices')
   queued(db, 'bench')
   const fired = stub(1000, 'completed', true)
-  expect(await generate(db, root, planById(db, 1), mapOf('bench').at(1), fired.provider)).toMatchObject({ outcome: 'refuse', spans: ['bench.unpriced'] })
+  expect(await generate(db, root, planById(db, 1), GENERATE, fired.provider)).toMatchObject({ outcome: 'refuse', spans: ['bench.unpriced'] })
   expect(fired.packets).toEqual([])
   expect(runRows(db)).toEqual([])
 })
@@ -949,7 +869,7 @@ const NULLCHECK = 'fuzz-bench/results/euler-earn-m01/euler-earn-m01.nullcheck.js
 
 test('score D1 kernel scores the suite at the fuzz-bench HEAD', () => {
   const { root, db, sha } = scoring()
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
+  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
   expect(existsSync(join(planDir(root, 1), NULLCHECK))).toBe(false)
   expect(scores(db)).toEqual([{ plan: 1, target: 'euler-earn-m01', generator: 'fizz', ...SCORE, x_ray: null }])
   expect(existsSync(join(planDir(root, 1), 'fuzz-bench/suites/fizz/euler-earn-m01/FizzTest.sol'))).toBe(true)
@@ -1172,7 +1092,7 @@ test('D3 a rescore after reap still finds root/foundry.toml', async () => {
   end(db, 1, 'done')
   expect(reap(root, [1])).toEqual([1])
   expect(rescore(db, root, 1, 'coo', 'forge build failed')).toBe(1)
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
+  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
   expect(scores(db)).toHaveLength(2)
   expect(readFileSync(join(planDir(root, 1), CARRIED, 'foundry.toml'), 'utf8')).toBe(BODY)
 })
@@ -1198,12 +1118,12 @@ test('a walled, reaped plan rescores its partial suite', () => {
   const { root, db } = scoring()
   put(root, 1, 'generate.json', JSON.stringify({ suite: 'test/fizz', tokens: 1234, seconds: 56.5, agents: 8, wall: COST_WALLED, partial: COST_WALLED }))
   cpSync(join(srcDir(root, 1), 'test/fizz'), join(planDir(root, 1), 'fuzz-bench/suites/fizz/euler-earn-m01'), { recursive: true })
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass', note: expect.stringContaining('unscored') as string })
+  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass', note: expect.stringContaining('unscored') as string })
   end(db, 1, 'done')
   expect(reap(root, [1])).toEqual([1])
   expect(rescore(db, root, 1, 'coo', 'partial suite')).toBe(1)
   expect(JSON.parse(get(root, 1, 'generate.json'))).toEqual({ suite: 'test/fizz', tokens: 1234, seconds: 56.5, agents: 8, partial: COST_WALLED })
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
+  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
   expect(JSON.parse(get(root, 1, 'score.json'))).toMatchObject({ catches: 2, false_positives: 1, not_powered: 'wall', partial: COST_WALLED })
   expect(scores(db)[1]).toMatchObject({ catches: 2, false_positives: 1, not_powered: 'wall' })
   expect(runRows(db).filter((r) => r.step === 1)).toEqual([])
@@ -1263,7 +1183,7 @@ test('rescore D5 a suite medusa.json is clamped, paths kept', () => {
 
 test('rescore D1 D2 a done plan scores again on its suite', () => {
   const { root, db } = scoring()
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
+  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
   end(db, 1, 'done')
   expect(reap(root, [1])).toEqual([1])
   expect(rescore(db, root, 1, 'coo', 'error rows')).toBe(1)
@@ -1273,68 +1193,11 @@ test('rescore D1 D2 a done plan scores again on its suite', () => {
   expect(supersede(db, 1)).toBeNull()
   expect(eventsAfter(db, 0).filter((e) => e.kind === 'rescore')).toEqual([{ plan: 1, kind: 'rescore', actor: 'coo', outcome: 'pass',
     message: 'error rows', pointer: 'bench_scorecard 1', run: null }])
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
+  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
   const row = { plan: 1, target: 'euler-earn-m01', generator: 'fizz', ...SCORE, x_ray: null }
   expect(scores(db)).toEqual([row, row])
   expect(supersede(db, 1)).toBe(2)
   expect(runRows(db).filter((r) => r.step === 1)).toEqual([])
-})
-
-test('a rescored plan scores by day', async () => {
-  const { root, db } = scoring()
-  staffedIn(root)
-  dial(db, 3, AT)
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
-  end(db, 1, 'done')
-  reap(root, [1])
-  rescore(db, root, 1, 'coo', 'error rows')
-  const { provider } = stub(1000, 'completed', true)
-  await tick(db, root, provider, OPENS)
-  expect(eventsOf(db, 1, 'bench.fired')).toHaveLength(1)
-  expect(planById(db, 1).wait_reason).not.toBe('bench_night')
-})
-
-const LABEL = `import shutil\nlabel = os.path.expanduser('~/cf_v2/.cf/heavy.lock/label')\nif os.path.exists(label): shutil.copy(label, f'results/{name}/label')\n`
-
-test('a rescored plan waits for the heavy slot and holds it', async () => {
-  vi.stubEnv('HOME', mkdtempSync(join(tmpdir(), 'cf-home-')))
-  const { root, db } = scoring(writes('.jsonl', PAIRS) + LABEL)
-  staffedIn(root)
-  dial(db, 3, AT)
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
-  end(db, 1, 'done')
-  reap(root, [1])
-  rescore(db, root, 1, 'coo', 'error rows')
-  expect(take('hand', process.pid)).toBe(true)
-  const { provider } = stub(1000, 'completed', true)
-  await tick(db, root, provider, NIGHT)
-  expect(planById(db, 1).wait_reason).toBe('long_job')
-  expect(eventsOf(db, 1, 'bench.fired')).toEqual([])
-  free(process.pid)
-  await tick(db, root, provider, NIGHT)
-  expect(eventsOf(db, 1, 'bench.fired')).toHaveLength(1)
-  expect(readFileSync(join(planDir(root, 1), 'fuzz-bench/results/euler-earn-m01/label'), 'utf8').trim()).toBe('plan 1: bench score')
-  expect(holder()).toBeNull()
-})
-
-test('a fuzzing step whose slot is taken does not run', () => {
-  vi.stubEnv('HOME', mkdtempSync(join(tmpdir(), 'cf-home-')))
-  const db = fresh(schema)
-  queued(db, 'bench', 2)
-  take('hand', process.pid)
-  const run = (): never => { throw new Error('ran') }
-  expect(slotted(db, planById(db, 1), mapOf('bench').at(2), run)).toMatchObject({ outcome: 'pass', held: true, spans: ['heavy_slot'], note: 'the heavy slot is taken: hand' })
-  expect(holder()).toMatchObject({ pid: process.pid, label: 'hand' })
-})
-
-test('a fuzzing step under the memory floor does not run', () => {
-  vi.stubEnv('HOME', mkdtempSync(join(tmpdir(), 'cf-home-')))
-  const db = fresh(schema)
-  queued(db, 'bench', 2)
-  vi.spyOn(memory, 'mb').mockReturnValue(3000)
-  const run = (): never => { throw new Error('ran') }
-  expect(slotted(db, planById(db, 1), mapOf('bench').at(2), run)).toMatchObject({ outcome: 'pass', held: true, spans: ['heavy_slot'] })
-  expect(holder()).toBeNull()
 })
 
 test('D3 a root medusa.json that does not parse is refused', () => {
@@ -1582,7 +1445,7 @@ function nullChecking(keys: Record<string, string>, check: string | null = write
 
 test('D2 null_check off passes step 3 and spawns nothing', () => {
   const { root, db } = nullChecking(KEYS)
-  expect(kernel(db, root, planById(db, 1))).toEqual({ outcome: 'pass', spans: [], note: 'null_check is off in target.yml' })
+  expect(nullChecked(db, root, planById(db, 1))).toEqual({ outcome: 'pass', spans: [], note: 'null_check is off in target.yml' })
   expect(existsSync(join(planDir(root, 1), NULLCHECK))).toBe(false)
   expect(scores(db)).toEqual([{ plan: 1, ...KEYS, ...SCORE, x_ray: null }])
 })
@@ -1590,7 +1453,7 @@ test('D2 null_check off passes step 3 and spawns nothing', () => {
 test('D2 the refreshed copy keeps null_check on for step 3', () => {
   const { root, db } = nullChecking(ON)
   expect(get(root, 1, 'target.yml')).toBe(`${REFRESHED}null_check: true\n`)
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass', note: 'null_check.py finished: 1 untested in 2 rows' })
+  expect(nullChecked(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass', note: 'null_check.py finished: 1 untested in 2 rows' })
   expect(scores(db)).toEqual([{ plan: 1, ...KEYS, ...SCORE, untested: 1, x_ray: null }])
 })
 
@@ -1604,26 +1467,11 @@ test('D3 a null_check.py past the cap is stopped and counted', () => {
 
 test('D4 a failing null_check.py holds step 3, its row kept', () => {
   const { root, db } = nullChecking(ON, FAILS)
-  expect(kernel(db, root, planById(db, 1))).toEqual({ outcome: 'pass', held: true, quiet: true, spans: ['bench.null_check'], note: 'forge build failed' })
+  expect(nullChecked(db, root, planById(db, 1))).toEqual({ outcome: 'pass', held: true, quiet: true, spans: ['bench.null_check'], note: 'forge build failed' })
   expect(planById(db, 1)).toMatchObject({ state: 'blocked_on_ceo', step: 3 })
   expect(holdOf(db, 1)).toEqual({ held_by: 'coo', held_why: 'forge build failed' })
   expect(eventsOf(db, 1, 'score')).toMatchObject([{ actor: 'score', outcome: 'needs_coo', message: 'forge build failed' }])
   expect(scores(db)).toEqual([{ plan: 1, ...KEYS, ...SCORE, x_ray: null }])
-})
-
-test('D3 D5 a held score fires no generate, and scores on return', async () => {
-  const { root, db } = scoring(FAILS)
-  staffedIn(root)
-  dial(db, 3, AT)
-  const fired = stub(1000, 'completed', true)
-  await tick(db, root, fired.provider, NIGHT)
-  heldAtScore(db, root)
-  expect(runRows(db).filter((r) => r.seat !== 'director')).toEqual([])
-  commit(join(root, 'remotes/caliperforge/fuzz-bench'), 'bench/run_pair.py', writes('.jsonl', PAIRS), 'run pair fixed')
-  unhold(db, root, 1, 'coo')
-  await tick(db, root, fired.provider, NIGHT)
-  expect(maybe(root, 1, 'score.json')).not.toBeNull()
-  expect(runRows(db).filter((r) => r.seat !== 'director')).toEqual([])
 })
 
 test('D2 no null_check.py passes step 3 with untested null', () => {
@@ -1717,23 +1565,23 @@ test('D3 house_generator generates and is scored under its name', async () => {
   staffedIn(root)
   rmSync(join(srcDir(root, 1), 'test/fizz/FizzTest.sol'))
   const fired = stub(1234, 'completed', ['test/fizz/House.sol'], null, false, 'contract House {\n  function property_a() public {}\n  function property_b() public {}\n  function property_c() public {}\n}\n', 0)
-  expect(await generate(db, root, planById(db, 1), mapOf('bench').at(1), fired.provider)).toMatchObject({ outcome: 'pass' })
+  expect(await generate(db, root, planById(db, 1), GENERATE, fired.provider)).toMatchObject({ outcome: 'pass' })
   expect(fired.packets).toMatchObject([{ tools: seat(root, 'house_generator').manifest.tools }])
   expect(fired.packets[0]?.reads).toEqual([real(ATTEMPTS)])
   expect(fired.packets[0]?.prompt).not.toContain('SKILL_PATH')
   expect(fired.packets[0]?.prompt).not.toContain('Order of work')
   expect(fired.packets[0]?.idle).toBeUndefined()
   expect(runRows(db)).toMatchObject([{ seat: 'house_generator', staffed: 'house_generator' }])
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
+  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
   expect(scores(db)).toEqual([{ plan: 1, target: 'euler-earn-m01', generator: 'house_generator', ...SCORE, tokens: 1234, seconds: 1, x_ray: 0 }])
 })
 
 test('D3 a run that wrote x-ray.md is scored with x_ray 1', async () => {
   const { root, db, sha } = scoring(undefined, { target: 'euler-earn-m01', generator: 'house_generator', files: FILES })
   staffedIn(root)
-  expect(await generate(db, root, planById(db, 1), mapOf('bench').at(1), stub(1234, 'completed', true, null, true, BODY, 0).provider))
+  expect(await generate(db, root, planById(db, 1), GENERATE, stub(1234, 'completed', true, null, true, BODY, 0).provider))
     .toMatchObject({ outcome: 'pass' })
-  expect(kernel(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
+  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
   expect(scores(db)).toMatchObject([{ plan: 1, x_ray: 1 }])
   expect(JSON.parse(get(root, 1, 'score.json'))).toEqual({ fuzz_bench: sha, ...SCORE, seconds: 1, x_ray: 1, ...SEEDED })
 })
@@ -2085,14 +1933,14 @@ test('a stop_after hold waits for a ceo or coo return', async () => {
     hold(db, root, 1, 'waits on plan 2', OPENS, 2)
     unhold(db, root, 1, 'fixer')
     const parked = lean()
-    expect(await generate(db, root, planById(db, 1), mapOf('bench').at(1), parked.provider))
+    expect(await generate(db, root, planById(db, 1), GENERATE, parked.provider))
       .toEqual({ outcome: 'pass', held: true, spans: ['bench.stop_after'], note: 'still stopped for a look: cf unpark --by ceo or coo resumes it' })
     expect(parked.packets).toEqual([])
     expect(planById(db, 1).state).toBe('blocked_on_ceo')
     expect(existsSync(join(planDir(root, 1), 'src.stopped'))).toBe(true)
     unhold(db, root, 1, 'ceo')
     const rest = lean()
-    expect(await generate(db, root, planById(db, 1), mapOf('bench').at(1), rest.provider)).toMatchObject({ outcome: 'pass' })
+    expect(await generate(db, root, planById(db, 1), GENERATE, rest.provider)).toMatchObject({ outcome: 'pass' })
     expect(rest.packets.map(leanPhase)).toEqual(['scaffold', 'coverage', 'invariants'])
   } finally {
     vi.unstubAllEnvs()

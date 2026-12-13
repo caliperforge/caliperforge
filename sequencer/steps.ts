@@ -15,7 +15,6 @@ import { builderRan, held, internal, needsCeo, newestOfOrigin, originIssue, orig
 import { setTargetState, targetRef } from '../store/targets.ts'
 import { afters, completed } from '../store/tickets.ts'
 import { ideas, log, reading, steps as account } from '../templates/account.ts'
-import { nullChecked, scored, scratch, steps as bench } from '../templates/bench.ts'
 import { capture, desk, facts, gather, pack, score, steps as comms } from '../templates/comms.ts'
 import { at, last, steps, type Step } from '../templates/pr-path.ts'
 import { question, record, steps as research } from '../templates/research.ts'
@@ -36,7 +35,6 @@ import { raised } from './parks.ts'
 import { publish } from './site.ts'
 import { landed } from './landed.ts'
 import { unlanded } from './unlanded.ts'
-import { benchWait } from './night.ts'
 import { running } from './long-job.ts'
 
 interface StepMap {
@@ -59,10 +57,10 @@ function listed(name: string, list: Step[]): StepMap {
 
 const MAPS: Record<PlanRow['template'], StepMap> = {
   pr_path: { steps, at, last },
-  /** templates/comms.ts, templates/research.ts, templates/bench.ts and templates/account.ts import back into this module through sequencer/seat.ts, so their steps may not exist yet when this one loads. */
+  /** templates/comms.ts, templates/research.ts and templates/account.ts import back into this module through sequencer/seat.ts, so their steps may not exist yet when this one loads. */
   get comms() { return listed('comms', comms) },
   get research() { return listed('research', research) },
-  get bench() { return listed('bench', bench) },
+  bench: listed('bench', []),
   get account() { return listed('account', account) },
 }
 
@@ -75,13 +73,14 @@ export function mapOf(template: PlanRow['template']): StepMap {
  * string a caller formats. `WAITING` carries the words; a target that names itself gets them from `parked`.
  */
 export function blocked(db: Db, plan: PlanRow): Wait | null {
+  if (mapOf(plan.template).steps.length === 0) return 'no_step_map'
   const step = mapOf(plan.template).at(plan.step)
   if (step.fires === 'ceo') return internal(plan) || approvedPlan(db, plan) ? null : 'ceo_batch'
   if (step.name === 'ruling') return internal(plan) || approved(db, plan) || up(db, plan) ? null : 'target_approval'
   if (step.name === 'ready') return unready(db, plan) ? 'ready_proof' : null
   if (target(db, plan)?.state === 'parked' && !rechecks(db, plan)) return 'target_parked'
   if (running(db, plan)) return 'long_job'
-  return benchWait(db, plan, step) ?? (overlapping(db, plan) === null ? null : 'file_overlap')
+  return overlapping(db, plan) === null ? null : 'file_overlap'
 }
 
 /** An outside job the ready kernel can stop or hold fires: only a proven one waiting on a plan with no pull request open waits here. */
@@ -131,7 +130,6 @@ export function kernel(db: Db, root: string, plan: PlanRow, wire?: Wire, read?: 
   const step = mapOf(plan.template).at(plan.step)
   if (step.name === 'rails') return freshBase(db, root, plan) ?? strayed(db, root, plan) ?? railed(db, root, plan, wire)
   if (step.name === 'measure') return measure(db, root, plan, read)
-  if (step.name === 'checkout') return scratch(root, plan)
   if (step.name === 'ready') return readyGate(db, root, plan, wire)
   if (step.name === 'batch') return batch(db, root, plan, wire)
   if (step.name === 'push') return push(db, root, plan, wire)
@@ -141,8 +139,7 @@ export function kernel(db: Db, root: string, plan: PlanRow, wire?: Wire, read?: 
   if (step.name === 'publish') return publish(db, root, plan, step)
   if (step.name === 'capture') return capture(db, root)
   if (step.name === 'pack') return pack(db, root, plan)
-  if (step.name === 'score') return plan.template === 'bench' ? scored(db, root, plan) : score(db, root, plan, step)
-  if (step.name === 'null_check') return nullChecked(db, root, plan)
+  if (step.name === 'score') return score(db, root, plan, step)
   if (step.name === 'question' || step.name === 'record') return step.name === 'question' ? question(root, plan) : returned(db, root, plan) ?? record(db, root, plan, wire)
   if (step.name === 'read') return reading(db, root, plan)
   if (step.name === 'ideas') return ideas(db, root, plan)

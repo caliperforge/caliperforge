@@ -114,20 +114,16 @@ test('a tick before 20:30 files none; next day after, a second', async () => {
 
 const growths = (w: World): unknown[] => filed(w, 'growth ')
 
-test('weekly D1: two local Thursday ticks file one growth plan', async () => {
-  const w = clocked()
-  await tick(w.db, w.root, never, new Date('2026-10-02T03:00Z'))
-  await tick(w.db, w.root, never, new Date('2026-10-02T03:30Z'))
-  expect(growths(w)).toEqual([{ title: 'growth 2026-10-01', state: 'queued' }])
-  const id = plansOf(w.db, 'comms').find((p) => p.title === 'growth 2026-10-01')?.id ?? 0
-  expect(eventsOf(w.db, id, 'filed').map(({ actor }) => ({ actor }))).toEqual([{ actor: 'weekly clock' }])
-})
+const weeklies = (w: World): unknown[] => filed(w, 'weekly ')
 
-test('weekly D2: no growth plan on a local Wednesday or Friday', async () => {
+test('two Thursday 07:00 ticks file one weekly plan and no growth', async () => {
   const w = clocked()
-  await tick(w.db, w.root, never, new Date('2026-10-01T03:00Z'))
-  await tick(w.db, w.root, never, new Date('2026-10-03T03:00Z'))
+  await tick(w.db, w.root, never, new Date('2026-10-01T13:00Z'))
+  await tick(w.db, w.root, never, new Date('2026-10-01T13:00Z'))
+  expect(weeklies(w)).toEqual([{ title: 'weekly 2026-09-28', state: 'running' }])
   expect(growths(w)).toEqual([])
+  const id = plansOf(w.db, 'comms').find((p) => p.title === 'weekly 2026-09-28')?.id ?? 0
+  expect(eventsOf(w.db, id, 'filed').map(({ actor }) => ({ actor }))).toEqual([{ actor: 'weekly clock' }])
 })
 
 test('a local Monday tick files the daily and no scorecard plan', async () => {
@@ -137,30 +133,10 @@ test('a local Monday tick files the daily and no scorecard plan', async () => {
   expect(dailies(w)).toEqual([{ title: 'daily 2026-10-05', state: 'queued' }])
 })
 
-test.each([
-  { why: 'missing', enabled: null },
-  { why: 'off', enabled: 0 },
-])('weekly D3: a local Thursday with the comms lane $why files no growth plan', async ({ enabled }) => {
-  const w = clocked(enabled)
-  await tick(w.db, w.root, never, new Date('2026-10-02T03:00Z'))
-  expect(growths(w)).toEqual([])
-})
-
-const weeklies = (w: World): unknown[] => filed(w, 'weekly ')
-
-test('weeklyPost D1: two Thursday 07:01 ticks file one weekly plan', () => {
-  const w = clocked()
-  clock(w.db, new Date('2026-10-01T13:01Z'))
-  clock(w.db, new Date('2026-10-01T13:01Z'))
-  expect(weeklies(w)).toEqual([{ title: 'weekly 2026-09-28', state: 'queued' }])
-  const id = plansOf(w.db, 'comms').find((p) => p.title === 'weekly 2026-09-28')?.id ?? 0
-  expect(eventsOf(w.db, id, 'filed').map(({ actor }) => ({ actor }))).toEqual([{ actor: 'weekly clock' }])
-})
-
-test('weeklyPost D2: Thursday 06:59 files growth and no weekly', () => {
+test('weeklyPost D2: Thursday 06:59 files no weekly and no growth', () => {
   const w = clocked()
   clock(w.db, new Date('2026-10-01T12:59Z'))
-  expect([...weeklies(w), ...growths(w)]).toEqual([{ title: 'growth 2026-10-01', state: 'queued' }])
+  expect([...weeklies(w), ...growths(w)]).toEqual([])
 })
 
 test.each([

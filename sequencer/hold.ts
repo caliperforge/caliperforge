@@ -73,7 +73,7 @@ export function unhold(db: Db, root: string, plan: number, actor: string, to?: n
 }
 
 export function restart(db: Db, root: string, plan: number, step: number): number {
-  if (step <= 1 && planById(db, plan).template !== 'bench' && !(planById(db, plan).template === 'research' && ahead(root, plan))) fresh(root, plan)
+  if (step <= 1 && !(planById(db, plan).template === 'research' && ahead(root, plan))) fresh(root, plan)
   afresh(root, plan, step)
   return step
 }

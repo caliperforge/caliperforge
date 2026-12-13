@@ -20,8 +20,8 @@ import type { Board } from '../rails/ci-green/index.ts'
 import { carried as rows } from '../rails/completion-audit/index.ts'
 import { handled } from './handled.ts'
 import { prTitle, tested, testedFacts } from './pr.ts'
-import { BOARD, headOf, opened, rehearsalBranch, reviewedWith, rulesOn, title } from './push.ts'
-import { ASKED, GRADING, SKIPPED } from './ready.ts'
+import { BOARD, headOf, opened, outgoing, rehearsalBranch, reviewedWith, rulesOn, title } from './push.ts'
+import { ASKED, GRADING, LIVE, SKIPPED, type Live } from './ready.ts'
 import { checked } from './seat.ts'
 import { work, type Hit } from './theirs.ts'
 import { UNRUN } from './triggers.ts'
@@ -194,7 +194,7 @@ function bodyFor(db: Db, root: string, card: Card, desk: Desk, read: Read): stri
     `- Upstream: ${code(s.repo)} issue ${code(String(s.issue_no))}, written as code so this card leaves no mark on their thread`,
     `- Change: ${card.change.trim().split('\t').join(', ')}; ${files}[the commit on our fork](https://github.com/${fork}/commit/${head.sha})`,
     `- Gates: ${card.marks.map((m) => `${m.name} ${m.ok ? 'pass' : 'NOT PASSED'}`).join(', ')}`,
-    ...railWaivers(root, card.id), ...modes(root, card.id), ...precedents(db, card.id),
+    ...railWaivers(root, card.id), ...modes(root, card.id), ...precedents(db, card.id), ...lived(root, card.id, head.sha),
     ci === null ? `- ${maybe(root, card.id, 'ci.unrun') === head.sha ? UNRUN : 'this repo has no CI'}; checked with: ${ranAt(db, root, card.id)}` : `- Their CI on our fork: ${ciLine(ci)}`,
     ...forkPass(db, root, card.id, head.sha),
     open === null
@@ -207,9 +207,9 @@ function bodyFor(db: Db, root: string, card: Card, desk: Desk, read: Read): stri
     text,
     fence,
     '',
-    ...unsaid(root, card.id, open === null ? text : null),
+    ...fenced('**The commit it goes out as**', open === null ? outgoing(root, card.id, s.repo, card.text) : null), ...unsaid(root, card.id, open === null ? text : null),
     ...answers(db, root, card.id), ...found(handled(root, card.id, head.sha)),
-    ...decided(asked(db, card.id)),
+    ...fenced('**The decision asked of you**', asked(db, card.id)),
     '**Answer with one label.** `go` sends it. `no` refuses it: comment on the card or on a line of the diff first and the builder reworks against your words. `talk` hands it to the COO.',
     '',
     `<sub>plan ${String(card.id)}, head ${head.sha.slice(0, 12)}, digest ${card.digest.slice(0, 12)}</sub>`,
@@ -287,10 +287,10 @@ function asked(db: Db, plan: number): string | null {
   return 'block' in read ? read.block : null
 }
 
-function decided(block: string | null): string[] {
+function fenced(heading: string, block: string | null): string[] {
   if (block === null) return []
   const fence = '`'.repeat(Math.max(3, longest(block) + 1))
-  return ['**The decision asked of you**', '', fence, block, fence, '']
+  return [heading, '', fence, block, fence, '']
 }
 
 function modes(root: string, plan: number): string[] {
@@ -307,6 +307,11 @@ function precedents(db: Db, plan: number): string[] {
   if (answered.length === 0) return []
   const changed = answered.filter((m) => m[2] !== 'kept').map((m) => code(m[1] ?? ''))
   return [`- precedents: ${String(answered.length)} checked, ${String(changed.length)} changed${changed.length === 0 ? '' : `: ${changed.join(', ')}`}`]
+}
+
+function lived(root: string, plan: number, sha: string): string[] {
+  const saved = JSON.parse(maybe(root, plan, LIVE) ?? 'null') as Live | null
+  return saved?.sha !== sha ? [] : saved.runs.map((r) => `- Live test: ${r.ok ? 'pass' : 'FAILED'} ${code(r.command)}, log ${code(r.log)}`)
 }
 
 /** Green is said only of what finished green: a workflow the gate did not judge is still on the card, and still counts here. */

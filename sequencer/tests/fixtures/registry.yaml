@@ -106,11 +106,12 @@
   where: "kind = 'card_adopted' AND actor = 'signoff'"
   gap: 7d
   expected: 0
-- name: paydesk_attest
+- name: signoff_commit_message
   table: events
   column: at
-  where: kind = 'paydesk_attest' AND outcome = 'pass'
-  gap: 8d
+  where: "kind = 'push' AND actor = 'push' AND outcome = 'refuse' AND message LIKE 'commit message:%'"
+  gap: 7d
+  expected: 0
 - name: file_overlap_cross_repo
   table: events
   column: at
@@ -565,11 +566,6 @@
   where: kind = 'daily' AND published_at IS NOT NULL
   gap: 30h
   while: EXISTS (SELECT 1 FROM pipes WHERE name = 'comms' AND enabled = 1)
-- name: paydesk_live
-  table: events
-  column: at
-  where: kind = 'paydesk_live' AND outcome = 'pass'
-  gap: 8d
 - name: site_data
   table: events
   column: at

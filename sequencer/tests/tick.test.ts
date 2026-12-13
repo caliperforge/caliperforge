@@ -1957,3 +1957,13 @@ test('a tick at 22:30 with board.weekly on files no board plan', async () => {
   await tick(w.db, w.root, stub(''), new Date('2026-12-07T04:30:00Z'))
   expect(allPlans(w.db)).toEqual([])
 })
+
+test('a Monday 06:00 tick runs no pay desk pass', async () => {
+  const w = world('warm', '2026-10-12')
+  set(w.db, 'tick.zone_offset_minutes', '-360', 'ceo', '2026-10-01')
+  set(w.db, 'drift.at', '2026-10-12', 'pr', '2026-10-12')
+  set(w.db, 'science.at', '2026-10-11', 'pr', '2026-10-12')
+  await tick(w.db, w.root, stub(CARRIED), new Date('2026-10-12T12:00:00Z'), undefined, undefined, 0, undefined, Infinity, undefined, undefined,
+    [{ name: 'paydesk_live' }, { name: 'paydesk_attest' }])
+  expect(allEvents(w.db).filter((e) => e.kind.startsWith('paydesk_'))).toEqual([])
+})

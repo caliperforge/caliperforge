@@ -138,7 +138,7 @@ test('outside branch: one commit, brief title, no upstream number', async () => 
 
 test('a body the card set is the one the pull request opens with', async () => {
   const w = await AT_BATCH()
-  put(w.root, 1, 'pr.md', 'Addresses the defaults-table item in #12.\n')
+  put(w.root, 1, 'pr.md', 'Adds the defaults-table item.\n\nAddresses #12.\n')
   const bodies: string[] = []
   const wire = { ...watched([], w.root, 1), open: (...args: [string, string, string, string]) => {
     bodies.push(readFileSync(args[3], 'utf8'))
@@ -146,7 +146,7 @@ test('a body the card set is the one the pull request opens with', async () => {
   } }
   approveCard(w.db, w.root, 'plan', 1, 'ceo')
   expect(published(w, wire)).toMatchObject({ outcome: 'pass' })
-  expect(bodies).toEqual(['Addresses the defaults-table item in #12.\n'])
+  expect(bodies).toEqual(['Adds the defaults-table item.\n\nAddresses #12.\n'])
 })
 
 test('pre-push hook checks ceo sign-off on main, not the fork', async () => {

@@ -330,6 +330,18 @@ test('filedCoveredSeen', () => {
   expect(closed('DUPLICATE', 'covered by #4')).toEqual([])
 })
 
+test('a commit-message refusal at step 8 is seen', () => {
+  const entry = REGISTRY.filter((e) => e.name === 'signoff_commit_message')
+  const d = db()
+  const push = (message: string): void => {
+    logged(d, { plan: 1, kind: 'push', actor: 'push', outcome: 'refuse', message, pointer: null, run: null }, '2026-10-02 10:00:00')
+  }
+  push('no ceo approval row for widget-12-a1 at abc')
+  expect(drift(d, entry, NOW)).toEqual([])
+  push('commit message: "a #1." goes out as "a.": rewrite the line without the number')
+  expect(drift(d, entry, NOW)).toMatchObject([{ name: 'signoff_commit_message', state: 'seen', newest: '2026-10-02 10:00:00' }])
+})
+
 test('openFindingsAtSignoffSeen', () => {
   const entry = REGISTRY.filter((e) => e.name === 'open_findings_at_signoff')
   expect(entry).toMatchObject([{ name: 'open_findings_at_signoff', gap: '7d', expected: 0 }])

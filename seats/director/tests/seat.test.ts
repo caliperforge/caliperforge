@@ -53,7 +53,8 @@ test('D7: director decides by default and names ask_coo', () => {
   const prompt = seat(root, 'director').prompt
   expect(prompt).toContain('## Decide by default')
   for (const n of [1, 2, 3, 4]) expect(prompt).toContain(`(${String(n)})`)
-  expect(prompt).toContain('move: <rule | waive | return | widen | fix | close | file | research | ask_ceo | ask_coo | park>')
+  expect(prompt).toContain('move: <rule | waive | return | widen | fix | close | file | ask_ceo | ask_coo | park>')
+  expect(prompt).not.toContain('`research`')
 })
 
 test('D5: a build cap stop names its four moves', () => {
@@ -89,16 +90,6 @@ test('D1: three alike stops file one machine ticket', () => {
 test('D3: widen frees over_cap only', () => {
   expect(seat(root, 'director').prompt.replace(/\n {2}/g, ' ')).toContain('It frees an `over_cap` wait only: a `lane_over_cap` wait '
     + 'is the lane cap (`lanes.dial`, the band, the ceiling), which widen cannot free.')
-})
-
-test('D5: research names Suite and Output goes to the fetcher', () => {
-  const prompt = seat(root, 'director').prompt.replace(/\n {2}/g, ' ')
-  expect(prompt).toContain('Add `**Suite:** <plan id>` when the measurer needs')
-  expect(prompt).toContain('Add `**Measure:**` when the job measures and `**Output:** ~/cf_work/<id>/` when it fetches: '
-    + 'with no Measure line, the Output line sends it to the fetcher.')
-  expect(prompt).toContain('and no builder run yet, or one whose run changed no file; never a job the measurer sent back for a build.')
-  expect(prompt).toContain('On a research-lane job whose answer needs a run the researcher cannot make, '
-    + 'the same answer with a Measure line sends it to the measurer.')
 })
 
 test('a fold ruling with an open pr names the fork head', () => {

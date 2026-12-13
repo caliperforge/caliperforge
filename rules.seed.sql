@@ -167,7 +167,7 @@ VALUES
   ('brief_writer', 'card', 'rules/roster/brief_writer.yaml', '6442821e8d129b945ef01f820af6a3683252c5dbd96a5bfc34355f85517fe07d', '2026-09-17'),
   ('claims_checker', 'card', 'rules/roster/claims_checker.yaml', 'b9abab1c779495ee547d4096962a7d8c36b628e08339c6fb2ebb7a41b21fbc88', '2026-10-20'),
   ('design_lead', 'card', 'rules/roster/design_lead.yaml', 'cd6c8c262f9a50f3bc0c15ebaa4fc33a0cab0809d13d51c9680cb79257ea3c46', '2026-10-11'),
-  ('director', 'card', 'rules/roster/director.yaml', '17a2a6f72fefabbfafdbd578441056a56c5ce392d9268607b6998603e82c2941', '2026-10-04'),
+  ('director', 'card', 'rules/roster/director.yaml', '263d818ba56b34c7237e3de0e635f1dab8010e747fda1b48a37979a5a5d1b963', '2026-10-04'),
   ('fetcher', 'card', 'rules/roster/fetcher.yaml', 'f5198e6882362d03cf445fbea067c11bde9d4a4fbe23353952cc5d86c1fa45a6', '2026-10-21'),
   ('fixer', 'card', 'rules/roster/fixer.yaml', 'a197eaa024e294db48bb47c44da925a5aff8b7fdd622036ebef68dc3b0efcdca', '2026-09-25'),
   ('fizz_generator', 'card', 'rules/roster/fizz_generator.yaml', '9fb0e2082232a98d908381d55ab7e493b8fe708b6e1171961efcd9bd95d46d96', '2026-10-14'),

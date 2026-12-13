@@ -8,6 +8,8 @@ import { fresh, rejects } from '../../checks/sqlite.ts'
 import { FENCED, fired, gate } from '../../providers/claude-agent-sdk/index.ts'
 import { CAPPED, type Packet, type Provider } from '../../providers/kind.ts'
 import { addRule, migrate, open, rules as ruleRows, spied } from '../../store/index.ts'
+import { pipes } from '../../store/lanes.ts'
+import { dropPipes, pipeNamed, planById } from '../../store/plans.ts'
 import { runOf } from '../../store/runs.ts'
 import { fire, packet, planRow, refuse } from '../index.ts'
 import { digest, expected, listed, load, registered, rules, Seat, seat } from '../rules.ts'
@@ -417,6 +419,17 @@ test('runs.rule_hash refuses 64 characters that are not all hex', () => {
      VALUES (${plan}, 2, 'typescript_specialist', '${hash}', 'claude-agent-sdk', 'm', 'high', 0, 0, 0, 0, 0, 'x.transcript.jsonl')`
   expect(rejects(db, insert(`0${'z'.repeat(63)}`))).toBe(true)
   expect(rejects(db, insert('a'.repeat(64)))).toBe(false)
+})
+
+test('planRow files on refuzz and never adds a pipe', () => {
+  const db = fresh(join(root, 'schema'))
+  const before = pipes(db)
+  expect(planById(db, planRow(db))).toMatchObject({ pipe_id: pipeNamed(db, 'refuzz')?.id, template: 'research', state: 'running', step: 0 })
+  expect(pipes(db)).toEqual(before)
+  const bare = fresh(join(root, 'schema'))
+  dropPipes(bare, ['refuzz'])
+  expect(() => planRow(bare)).toThrow(/NOT NULL/)
+  expect(pipes(bare)).toEqual(before.filter((p) => p.name !== 'refuzz'))
 })
 
 test('one fired step writes one runs row with the rule hash sent', async () => {

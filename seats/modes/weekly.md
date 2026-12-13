@@ -11,9 +11,7 @@ A weekly post is in the CEO's voice: first person, as the one operator who runs 
 Its closing fence says `dest: substack`; a weekly reply with any other dest, or no `## Script`, is refused.
 Its `dek` is two sentences and is the summary on the site's weekly arc card: a number the site's `data/*.json` lacks makes the publish step refuse it.
 
-Build it from the story interview in the packet's `story`. Write it the way the CEO edits: each line of
-`comms/voice-notes.md` is one edit, `- <date> <id> <field>: cut|shortened|lengthened|reworded (<n> → <m> chars)`.
-Write a field the CEO keeps cutting or shortening shorter, and give one the CEO lengthens more room.
+Build it from the story interview in the packet's `story`.
 
 ## Examples
 

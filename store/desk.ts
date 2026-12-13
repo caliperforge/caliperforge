@@ -168,22 +168,8 @@ export function noted(db: Db, date: string, items: Item[], refs: string[]): void
     ON CONFLICT (date) DO UPDATE SET items = excluded.items, sources = excluded.sources`).run(date, JSON.stringify(all), JSON.stringify(sources))
 }
 
-export function substackIn(db: Db, from: string, to: string): boolean {
-  return db.prepare("SELECT 1 FROM desk_posts WHERE dest = 'substack' AND date(proof_at) BETWEEN ? AND ?").get(from, to) !== undefined
-}
-
 export function weeklyIn(db: Db, from: string, to: string): boolean {
   return db.prepare("SELECT 1 FROM desk_posts WHERE kind = 'weekly' AND work_date BETWEEN ? AND ?").get(from, to) !== undefined
-}
-
-export function packsIn(db: Db, from: string, to: string): string[] {
-  return db.prepare(`SELECT COALESCE(edited_body, body) FROM desk_posts
-    WHERE kind = 'growth' AND dest = 'pack' AND work_date BETWEEN ? AND ?`).pluck().all(from, to) as string[]
-}
-
-export function scorecardOf(db: Db, date: string): string | null {
-  const row = db.prepare("SELECT body FROM desk_posts WHERE kind = 'scorecard' AND work_date = ?").get(date) as { body: string } | undefined
-  return row?.body ?? null
 }
 
 export function learningsIn(db: Db, from: string, to: string): { date: string; items: unknown[] }[] {

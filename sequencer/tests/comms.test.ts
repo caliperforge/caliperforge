@@ -116,11 +116,11 @@ const growths = (w: World): unknown[] => filed(w, 'growth ')
 
 const weeklies = (w: World): unknown[] => filed(w, 'weekly ')
 
-test('two Thursday 07:00 ticks file one weekly plan and no growth', async () => {
+test('two Thursday 07:00 ticks file one weekly plan and no growth', () => {
   const w = clocked()
-  await tick(w.db, w.root, never, new Date('2026-10-01T13:00Z'))
-  await tick(w.db, w.root, never, new Date('2026-10-01T13:00Z'))
-  expect(weeklies(w)).toEqual([{ title: 'weekly 2026-09-28', state: 'running' }])
+  clock(w.db, new Date('2026-10-01T13:00Z'))
+  clock(w.db, new Date('2026-10-01T13:00Z'))
+  expect(weeklies(w)).toEqual([{ title: 'weekly 2026-09-28', state: 'queued' }])
   expect(growths(w)).toEqual([])
   const id = plansOf(w.db, 'comms').find((p) => p.title === 'weekly 2026-09-28')?.id ?? 0
   expect(eventsOf(w.db, id, 'filed').map(({ actor }) => ({ actor }))).toEqual([{ actor: 'weekly clock' }])

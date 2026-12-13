@@ -129,9 +129,9 @@ export function daily(db: Db, now: Date): void {
   file(db, `daily ${day}`, null, now, 'daily clock', day)
 }
 
-const WEEKLY: Record<number, string | undefined> = { 1: 'scorecard', 4: 'growth' }
+const WEEKLY: Record<number, string | undefined> = { 4: 'growth' }
 
-/** The week's scorecard and growth comms plans, filed once on local Monday and Thursday, and the weekly post plan from Thursday 07:00, on a comms lane someone left on. */
+/** The week's growth comms plan, filed once on local Thursday, and the weekly post plan from Thursday 07:00, on a comms lane someone left on. */
 export function weekly(db: Db, now: Date): void {
   const local = new Date(now.getTime() + zone(db) * 60000)
   const dow = local.getUTCDay()

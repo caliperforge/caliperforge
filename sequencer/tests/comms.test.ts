@@ -21,7 +21,7 @@ import { rule } from '../rule.ts'
 import { afresh, drop, FORK, get, git, maybe, put } from '../workspace.ts'
 import { plan, reads, stub, world, type World } from './world.ts'
 
-const NAMES = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture', 'grow', 'pack', 'score']
+const NAMES = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture', 'grow', 'pack']
 
 const refusal = (w: World, blip: number, at = new Date().toISOString().replace('T', ' ').slice(0, 19)): number =>
   refusalAt(w.db, 1, blip, at)
@@ -128,6 +128,13 @@ test('weekly D2: no growth plan on a local Wednesday or Friday', async () => {
   await tick(w.db, w.root, never, new Date('2026-10-01T03:00Z'))
   await tick(w.db, w.root, never, new Date('2026-10-03T03:00Z'))
   expect(growths(w)).toEqual([])
+})
+
+test('a local Monday tick files the daily and no scorecard plan', async () => {
+  const w = clocked()
+  await tick(w.db, w.root, never, new Date('2026-10-06T03:00Z'))
+  expect(filed(w, 'scorecard ')).toEqual([])
+  expect(dailies(w)).toEqual([{ title: 'daily 2026-10-05', state: 'queued' }])
 })
 
 test.each([

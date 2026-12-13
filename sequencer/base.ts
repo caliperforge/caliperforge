@@ -34,7 +34,7 @@ export function onBase(db: Db, root: string, plan: number, head: Head, spans: st
 function compared(root: string, plan: number, head: Head, base: Head, spans: string[], board: Board[], gh: Gh): Board[] | string | null {
   const reds = at(head, gh).filter((r) => spans.includes(`${r.url} ci.red`))
   const names = new Set(reds.map((r) => r.workflowName))
-  const runs = at(base, gh).filter((r) => names.has(r.workflowName))
+  const runs = byCommit(base, gh).filter((r) => names.has(r.workflowName))
   if (reds.length === 0 || [...names].some((n) => !runs.some((r) => r.workflowName === n))) return null
   if (!settled(root, plan, head, runs, gh)) return `waits on ${[...names].join(', ')} re-running at ${base.sha.slice(0, 12)}`
   const theirs = runs.map((r) => ({ workflow: r.workflowName, failed: r.conclusion === 'success' ? [] : failing(head.fork, idOf(r), gh) }))
@@ -51,6 +51,11 @@ function compared(root: string, plan: number, head: Head, base: Head, spans: str
 
 function at(head: Head, gh: Gh): Run[] {
   return (list(head, gh) ?? []).filter((r) => r.headSha === head.sha)
+}
+
+function byCommit(base: Head, gh: Gh): Run[] {
+  return (JSON.parse(gh(['run', 'list', '--repo', base.fork, '--commit', base.sha, '--limit', '100', '--json', 'headSha,status,conclusion,url,workflowName'])) as Run[])
+    .filter((r) => r.headSha === base.sha)
 }
 
 function cut(root: string, plan: number): string | null {

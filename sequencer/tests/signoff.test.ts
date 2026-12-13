@@ -512,6 +512,25 @@ test('the card lists a waived rail after Gates, else no line', async () => {
     + `- Waived rails: checks waived at ${head.slice(0, 12)} by coo: clippy on untouched upstream code (evidence https://x/run/1)\n`)
 })
 
+test('the card shows each live run at its head, none at another', async () => {
+  const w = await AT_BATCH()
+  const runs = [{ test: 'a.test.ts', ok: true, command: 'a', log: '/x/a.log' }, { test: 'b.test.ts', ok: false, command: 'b', log: '/x/b.log' }]
+  put(w.root, 1, 'live.json', JSON.stringify({ sha: headSha(srcDir(w.root, 1)), runs }))
+  const desk = fake()
+  signoffs(w.db, w.root, desk, none)
+  const body = desk.cards.get(100)?.body ?? ''
+  const at = body.indexOf('- Live test: pass `a`, log `/x/a.log`\n- Live test: FAILED `b`, log `/x/b.log`\n')
+  expect(at).toBeGreaterThan(body.indexOf('\n- Gates: '))
+  expect(body.indexOf('\n- Gates: ')).toBeGreaterThan(-1)
+
+  put(w.root, 1, 'live.json', JSON.stringify({ sha: 'f'.repeat(40), runs }))
+  drop(w.root, 1, 'signoff')
+  const other = fake()
+  signoffs(w.db, w.root, other, none)
+  expect(other.cards.get(100)?.body).not.toContain('- Live test:')
+  drop(w.root, 1, 'live.json')
+})
+
 const [KEPT, CHANGED] = ['https://github.com/acme/widget/pull/3', 'https://github.com/acme/widget/issues/9']
 
 function senior(w: World, id: number): void {

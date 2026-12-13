@@ -127,9 +127,9 @@ function greptile(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire,
   return `; Greptile scored ${at} ${String(score)}/5; the COO accepted ${ruled.join(', ')}`
 }
 
-const LIVE = 'live.json'
+export const LIVE = 'live.json'
 
-interface Live { sha: string; runs: { test: string; ok: boolean; command: string; log: string }[] }
+export interface Live { sha: string; runs: { test: string; ok: boolean; command: string; log: string }[] }
 
 /** Each mapped credentialed test the diff touches runs once per head; a note names a variable or file, never its value. */
 function live(db: Db, root: string, plan: PlanRow, repo: string): Outcome | string {

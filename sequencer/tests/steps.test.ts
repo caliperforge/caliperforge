@@ -109,8 +109,9 @@ test('D4 a halted part holds the After for the COO', () => {
 
 test('D1 After: #1, #6 is recorded as [1,6]', () => {
   expect(afterOf('After: #745, #748\n\n- After: #7\n\nAfter: #9\n')).toEqual([745, 748, 9])
-  expect(afterOf('x')).toEqual([])
-  const { db } = listed('#1, #6')
+  expect(afterOf('After: #2499, #2500. On this base the job …\n')).toEqual([2499, 2500])
+  for (const body of ['x', '- After: #7', 'After: none', 'After:#5', 'After: #12abc']) expect(afterOf(body)).toEqual([])
+  const { db } = listed('#1, #6. On this base …')
   expect(allTickets(db).filter((t) => t.number <= 2).map((t) => t.after)).toEqual([null, '[1,6]'])
 })
 

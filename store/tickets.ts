@@ -9,7 +9,7 @@ export const HISTORY = 5000
 
 const PART = /^(\d+)[a-z]\b/
 
-const AFTER = /^After: (#\d+(?:, #\d+)*)$/gm
+const AFTER = /^After: (#\d+(?:, #\d+)*)\b/gm
 
 const WAVE = /^wave:(\d+)$/
 

@@ -3,12 +3,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { planRow } from '../runner/index.ts'
-import { benchWait } from '../sequencer/night.ts'
-import { steps } from '../templates/bench.ts'
 import { migrate, open, type Db } from './index.ts'
 import { hours } from './lanes.ts'
-import { dropPipes, inWindow, pipeNamed, planById, type PipeRow } from './plans.ts'
+import { dropPipes, pipeNamed, type PipeRow } from './plans.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -40,16 +37,6 @@ it('0142 puts a drifted refuzz window back to 22:00-06:00', () => {
 
 it('a fresh database keeps refuzz at 22:00-06:00, width 1', () => {
   expect(refuzz(latest())).toMatchObject({ enabled: 0, window_start: '22:00', window_end: '06:00', max_concurrent: 1 })
-})
-
-it('refuzz is shut at 15:00, yet a bench score does not wait', () => {
-  const d = before('0142')
-  hours(d, refuzz(d).id, '00:00', '23:59')
-  migrate(d, join(root, 'schema'))
-  expect(inWindow(refuzz(d), '15:00')).toBe(false)
-  const plan = { ...planById(d, planRow(d)), template: 'bench' as const }
-  const score = steps.find((s) => s.name === 'score') ?? expect.fail('no score step')
-  expect(benchWait(d, plan, score)).toBeNull()
 })
 
 it('0142 leaves the bench pipe at 00:00-23:59', () => {

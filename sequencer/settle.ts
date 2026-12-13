@@ -12,7 +12,6 @@ import { advance, back, end, finish, internal, needsCeo, rewind, type PipeRow, t
 import { blipped, type Green, peer, refused, sinceSent } from '../store/refusals.ts'
 import { newestVerdict, reviewSince } from '../store/reviewed.ts'
 import { brief } from '../templates/account.ts'
-import { generate } from '../templates/bench.ts'
 import { draft, grow, review } from '../templates/comms.ts'
 import type { Step } from '../templates/pr-path.ts'
 import { answered, check, gather } from '../templates/research.ts'
@@ -28,7 +27,6 @@ import { greenSince } from './base.ts'
 import { fireBrief, fireLanded, fireSeat } from './seat.ts'
 import { proved } from './ready.ts'
 import { kernel, mapOf, targetOf } from './steps.ts'
-import { fuzzes, slotted } from './night.ts'
 import { kept } from './merge.ts'
 import { keyLock } from './keyring.ts'
 import { staffedBy } from './reviewer.ts'
@@ -54,7 +52,6 @@ export async function stepped(db: Db, root: string, pipe: PipeRow, plan: PlanRow
   const step = mapOf(plan.template).at(plan.step, tree.language, plan.seat)
   const mark = newestRun(db)
   const verdicts = newestVerdict(db)
-  if (fuzzes(plan, step)) logged(db, { plan: plan.id, kind: 'bench.fired', actor: step.runs, outcome: 'pass', message: step.name, pointer: null, run: null })
   const outcome = tree.failed ?? seatless(plan, step, tree.language) ?? await made(db, root, plan, step, provider, wire, read)
   const state = settle(db, root, plan, step, outcome, greenSince((wire ?? WIRE).runs))
   if (outcome.quiet !== true) {
@@ -138,7 +135,7 @@ function workspace(db: Db, root: string, plan: PlanRow): { language: string | nu
   const { fires, name } = mapOf(plan.template).at(plan.step)
   const bare = name === 'rails' && unbuilt(root, plan.id)
   const lost = name === 'ready' && internal(plan) && !cloned(srcDir(root, plan.id))
-  const tree = !['comms', 'bench'].includes(plan.template) && (fires === 'brief' || fires === 'seat' || fires === 'review' || bare || lost) ? treeOf(db, root, plan) : null
+  const tree = plan.template !== 'comms' && (fires === 'brief' || fires === 'seat' || fires === 'review' || bare || lost) ? treeOf(db, root, plan) : null
   if (tree === null) return { language: null, failed: null }
   try {
     if (bare) rebranched(root, plan.id)
@@ -230,13 +227,12 @@ function fire(db: Db, root: string, plan: PlanRow, step: Step, provider: Provide
     return standing === null ? model(db, plan, step, () => fireLanded(db, root, plan, step, provider)) : Promise.resolve(standing)
   }
   if (step.name === 'check') return check(db, root, plan)
-  return Promise.resolve(slotted(db, plan, step, () => kernel(db, root, plan, wire, read)))
+  return Promise.resolve(kernel(db, root, plan, wire, read))
 }
 
 const SEATS: Partial<Record<PlanRow['template'], Record<string, typeof grow>>> = {
   comms: { draft, text_review: review, grow },
   research: { gather, review: answered },
-  bench: { generate },
   account: { brief },
 }
 

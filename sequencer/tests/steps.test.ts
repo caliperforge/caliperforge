@@ -21,7 +21,7 @@ import { at, steps } from '../../templates/pr-path.ts'
 import { woke } from '../director.ts'
 import { drift } from '../drift.ts'
 import { released } from '../fixer.ts'
-import { tick } from '../index.ts'
+import { dry, tick } from '../index.ts'
 import { memory } from '../memory.ts'
 import { route } from '../next.ts'
 import { PARKS } from '../parks.ts'
@@ -199,43 +199,42 @@ test('a pr_path plan steps as templates/pr-path.ts does', () => {
   expect(mapOf('pr_path').last(8)).toBe(true)
 })
 
-/** 14:00 and 23:00 in Guatemala. */
+/** 14:00 in Guatemala. */
 const DAY = new Date('2026-09-18T20:00:00.000Z')
-const NIGHT = new Date('2026-09-19T05:00:00.000Z')
 
 function benched(step: number, template: PlanRow['template'] = 'bench') {
   const db = fresh(join(import.meta.dirname, '../../schema'))
   dial(db, 3, '2026-09-18T13:00:00.000Z')
   putPlan(db, { id: 1, pipe_id: Number(pipeNamed(db, 'bench')?.id), target_id: null, template, state: 'queued', queued_at: '2026-09-18T13:00:00.000Z', step, retries: 0,
-    ...(template === 'pr_path' ? { lane: 'machine' as const, seat: 'typescript_specialist', origin: url(1) } : {}) })
+    ...(template === 'pr_path' ? { lane: 'bench' as const, seat: 'solidity_specialist', origin: 'https://github.com/caliperforge/fuzz-bench/issues/1' } : {}) })
   return db
 }
 
-const scratchRoot = () => mkdtempSync(join(tmpdir(), 'cf-night-'))
+test('a bench-template plan has no steps', () => {
+  expect(mapOf('bench').steps).toEqual([])
+  expect(() => mapOf('bench').at(0)).toThrow('bench has no step 0')
+})
 
-test('D1 a bench plan at score or null_check fires by day', () => {
-  for (const step of [2, 3]) {
+test('route refuses a bench-template plan at every step', () => {
+  for (const step of [0, 1, 2, 3]) {
     const db = benched(step)
-    expect(blocked(db, planById(db, 1))).toBeNull()
+    expect(route(db, planById(db, 1), DAY)).toEqual({ wait: 'no_step_map', on: null })
+    expect(blocked(db, planById(db, 1))).toBe('no_step_map')
+    expect(dry(db, DAY).would).toEqual([])
   }
 })
 
-test('D2 at 23:00 score fires and logs one bench.fired', async () => {
+test('a tick fires nothing for a bench-template plan', async () => {
   const db = benched(2)
-  expect(route(db, planById(db, 1), NIGHT)).toEqual({ fire: mapOf('bench').at(2) })
-  await tick(db, scratchRoot(), stub(''), NIGHT)
-  expect(eventsOf(db, 1, 'bench.fired')).toMatchObject([{ actor: 'score', outcome: 'pass', message: 'score' }])
+  expect(await tick(db, mkdtempSync(join(tmpdir(), 'cf-bench-')), stub(''), DAY)).toEqual([])
+  expect(planById(db, 1)).toMatchObject({ state: 'queued', step: 2 })
 })
 
-test('D3 checkout and generate fire at 14:00, logging none', async () => {
-  for (const step of [0, 1]) {
-    const db = benched(step)
-    expect(route(db, planById(db, 1), DAY)).toEqual({ fire: mapOf('bench').at(step) })
+test('a fuzz-bench pr_path plan routes through pr_path', () => {
+  for (const step of [0, 2]) {
+    const db = benched(step, 'pr_path')
+    expect(route(db, planById(db, 1), DAY)).toEqual({ fire: mapOf('pr_path').at(step) })
   }
-  const db = benched(1)
-  await tick(db, scratchRoot(), stub(''), DAY)
-  expect(eventsOf(db, 1, 'generate')).toHaveLength(1)
-  expect(eventsOf(db, 1, 'bench.fired')).toEqual([])
 })
 
 test('D5 a pr_path plan on the bench pipe is never bench_night', () => {

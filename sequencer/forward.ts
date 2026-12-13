@@ -10,7 +10,6 @@ export interface At { step: number; why: string }
 const READS: Partial<Record<string, Partial<Record<number, string[]>>>> = {
   bench: { 2: ['target.yml', 'generate.json', 'src/test/fizz'] },
   pr_path: { 3: ['issue.md', 'step-2.handback.md', 'base.sha', 'src/.git'] },
-  research: { 2: ['answer.md', 'sources.json'] },
 }
 
 export function forward(db: Db, root: string, plan: number, actor: string, { step: at, why }: At): number {

@@ -346,7 +346,7 @@ function apply(db: Db, root: string, plan: PlanRow, m: Move, wire: Wire, now: Da
       return ticketed(db, root, plan, m.ticket ?? m.why, `Filed by director on plan ${String(plan.id)}.\n\n${m.why}`, m.why, wire, now, resumeAt(plan, m))
     case 'return': returned(root, plan.id)
       opened(db, root, plan.id)
-      restart(db, root, plan.id, fenced(root, plan) ? retry(db, plan) : returnToLane(db, plan.id, 'director'))
+      restart(root, plan.id, fenced(root, plan) ? retry(db, plan) : returnToLane(db, plan.id, 'director'))
       return true
     case 'widen':
       return widen(db, root, plan, m.why)

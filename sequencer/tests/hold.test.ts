@@ -433,16 +433,15 @@ test('D1 return --at 3 resumes a built plan and logs why', () => {
   expect(existsSync(join(home, '.cf/work/7/src/built.ts'))).toBe(true)
 })
 
-test.each([
-  ['research', ['answer.md', 'sources.json']],
-])('D2 return --at 2 on a %s plan keeps its checkout', (template, paths) => {
-  const { db, home } = heldAt(template, 1)
-  inputs(home, [...paths, 'base.sha', 'src/kept.ts'])
-  ran(db, home, ['return', '7', '--at', '2', '--why', 'w', '--by', 'coo'])
-  expect(plan7(db)).toMatchObject({ step: 2 })
-  expect(logged(db)).toEqual([{ kind: 'return', actor: 'coo', message: 'step 1 → 2: w' }])
-  expect(existsSync(join(home, '.cf/work/7/src/kept.ts'))).toBe(true)
-  expect(maybe(home, 7, 'base.sha')).not.toBeNull()
+test('return --at 2 on a research plan is refused, writes nothing', () => {
+  const { db, home } = heldAt('research', 1)
+  inputs(home, ['answer.md', 'sources.json', 'base.sha', 'src/kept.ts'])
+  const before = plan7(db)
+  expect(() => { ran(db, home, ['return', '7', '--at', '2', '--why', 'w', '--by', 'coo']) })
+    .toThrow('--at takes a later step research can resume at: , not 2')
+  expect(plan7(db)).toEqual(before)
+  expect(logged(db)).toEqual([])
+  expect(isHeld(home, 7)).toBe(true)
 })
 
 const HANDOFF = 'src/test/fizz/fizz_data/handoff'

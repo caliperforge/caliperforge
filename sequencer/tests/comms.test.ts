@@ -252,7 +252,10 @@ test('D1-D6: gather packs the titled day at local time', () => {
       (2, 1, 'pr_path', 'done', '${late}', 0, 0, 'job 2', 'machine', 'typescript_specialist', 'https://github.com/r/issues/2', '${d}'),
       (3, 1, 'pr_path', 'done', '${early}', 0, 0, 'job 3', 'machine', 'typescript_specialist', 'https://github.com/r/issues/3', '${d}');
     INSERT INTO approvals (subject_kind, subject_id, subject_digest, who, decision, approved_at) VALUES
-      ('plan', 2, '${d}', 'gates', 'approved', '${late}'), ('plan', 3, '${d}', 'gates', 'approved', '${early}')`)
+      ('plan', 2, '${d}', 'gates', 'approved', '${late}'), ('plan', 3, '${d}', 'gates', 'approved', '${early}');
+    INSERT INTO signals (repo, pr, kind, author, at, external_id, plan) VALUES ('acme/widget', 7, 'merge', 'm', '${late}', 'merge-7', 1),
+      ('acme/widget', 8, 'merge', 'm', '${late}', 'merge-8', 2), ('acme/widget', 9, 'merge', 'm', '${early}', 'merge-9', 1),
+      ('acme/widget', 10, 'comment', 'm', '${late}', 'c10', 1)`)
   const kept = refusal(w, 0, late)
   refusal(w, 0, early)
   refusal(w, 1, late)
@@ -261,6 +264,7 @@ test('D1-D6: gather packs the titled day at local time', () => {
   expect(JSON.parse(get(w.root, 1, 'packet.json'))).toEqual({
     day: '2026-09-27',
     learned: [{ title: 'a lesson' }],
+    merged: ['acme/widget#7'],
     drift: [{ number: 1, title: 'Drift: hq is off', at }],
     decisions: [{ plan: 1, title: 'daily 2026-09-27', actor: 'coo_lite', kind: 'hold', why: 'coo_lite hold', at },
       { plan: 1, title: 'daily 2026-09-27', actor: 'director', kind: 'return', why: 'director return', at }],
@@ -284,6 +288,7 @@ test('growth gather packs the 7 local days ending its date', () => {
   expect(JSON.parse(get(w.root, 1, 'packet.json'))).toMatchObject({
     from: '2026-11-06', to: '2026-11-12', landed: [{ plan: 2 }], refusals: [{ id: kept }],
   })
+  expect(JSON.parse(get(w.root, 1, 'packet.json'))).not.toHaveProperty('merged')
   const newest = Array.from({ length: 60 }, () => refusal(w, 0, '2026-11-10 18:00:00')).at(-1) ?? 0
   gather(w.db, w.root, plan(w.db, 1))
   const cites = (id: number): ReturnType<typeof facts> => judged(w, 'One job was refused.', [{ claim: 'one job', ref: `refusal:${String(id)}` }])

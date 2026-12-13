@@ -219,13 +219,15 @@ test('approved PR: records what lands, acts only on the merge', () => {
     .toMatchObject([{ kind: 'comment', plan }, { kind: 'ci_red', plan }])
   const merged = capture(db, () => view({ reviewDecision: 'APPROVED', mergedAt: '2026-09-18T11:00:00Z', mergedBy: { login: 'ludo' } }))
   expect(merged.map((s) => s.kind)).toEqual(['merge'])
-  expect(started(db, SignalRow.parse(merged[0]))).toMatchObject({ template: 'comms', step: 0 })
+  expect(started(db, SignalRow.parse(merged[0]))).toBeNull()
+  expect(planRows(db).map((p) => p.template)).toEqual(['pr_path'])
 })
 
 test('pre-adoption merge is acted on: no replay, never dropped', () => {
   const db = fresh(schema)
-  adopted(db, root())
+  const plan = adopted(db, root())
   const merged = capture(db, () => view({ mergedAt: '2026-09-17T23:00:00Z', mergedBy: { login: 'ludo' } }))
   const merge = merged.find((s) => s.kind === 'merge')
-  expect(started(db, SignalRow.parse(merge))).toMatchObject({ template: 'comms', step: 0 })
+  expect(started(db, SignalRow.parse(merge))).toBeNull()
+  expect(since(db, plan).filter((s) => s.kind === 'merge')).toMatchObject([{ pr: 282, author: 'ludo' }])
 })

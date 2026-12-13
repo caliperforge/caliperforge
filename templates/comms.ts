@@ -1,8 +1,7 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import type { Landed } from '../cli/batch.ts'
-import { record, ticketOf } from '../cli/inbox.ts'
 import type { Fired, Provider } from '../providers/kind.ts'
 import { read } from '../reviews/verdict.ts'
 import { CLOSING, listed, merged, subject } from '../sequencer/daily.ts'
@@ -13,7 +12,7 @@ import { ran } from '../sequencer/seat.ts'
 import { staffed } from '../sequencer/staffing.ts'
 import { scripted, shift, sound, weekly } from '../sequencer/weekly.ts'
 import { drop, get, maybe, move, put } from '../sequencer/workspace.ts'
-import { edited, learningsIn, noted, packsIn, proofed, returned, scorecardOf, substackIn } from '../store/desk.ts'
+import { edited, learningsIn, noted, proofed, returned } from '../store/desk.ts'
 import type { Run } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { landedIn, packetOf, spanOf } from '../store/packet.ts'
@@ -33,7 +32,7 @@ function row(name: string, step: number): Step {
 }
 
 /** A merge signal opens one of these. P7 fills the write-up and its voice fixtures. */
-export const steps: Step[] = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture', 'grow', 'pack', 'score'].map((name, i) => row(name, i))
+export const steps: Step[] = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture', 'grow', 'pack'].map((name, i) => row(name, i))
 
 export function gather(db: Db, root: string, plan: PlanRow): Outcome {
   const week = titled(db, plan, 'weekly')
@@ -193,66 +192,6 @@ export function pack(db: Db, root: string, plan: PlanRow): Outcome {
   proofed(db, { id, kind: 'growth', dest: 'pack', title: topic, dek: '', body: JSON.stringify({ notes, replies, partners }), sources: '[]', checks: '[]',
     work_date: work, written_date: new Date().toISOString().slice(0, 10) })
   return { outcome: 'pass', spans: [], note: `desk_posts ${String(id)} pack in proof for ${work}` }
-}
-
-export const SCORECARD_COLUMNS = { subscribers: 'Subscribers', open_rate: 'Open rate', sources: 'Source' }
-
-const STATS = '.cf/growth/stats'
-
-interface Stats { subscribers: number; open_rate: number; sources: Record<string, number> | 'not in export'; swaps: number | null }
-
-function stats(root: string, day: string): Stats | Outcome {
-  const [head = [], ...rows] = readFileSync(join(root, STATS, `${day}.csv`), 'utf8').split('\n').filter((l) => l.trim() !== '')
-    .map((l) => l.split(',').map((cell) => cell.trim()))
-  const missing = [SCORECARD_COLUMNS.subscribers, SCORECARD_COLUMNS.open_rate].filter((h) => !head.includes(h))
-  if (missing.length > 0) return { outcome: 'refuse', spans: [`${STATS}/${day}.csv`], note: `${day}.csv has no ${missing.join(' or ')} column` }
-  const cell = (header: string): string => rows.at(-1)?.[head.indexOf(header)] ?? ''
-  const source = head.indexOf(SCORECARD_COLUMNS.sources)
-  const swaps = join(root, STATS, `${day}.swaps`)
-  return {
-    subscribers: Number(cell(SCORECARD_COLUMNS.subscribers)),
-    open_rate: Number(cell(SCORECARD_COLUMNS.open_rate).replace('%', '')),
-    sources: source === -1 ? 'not in export' : rows.map((r) => r[source] ?? '').filter((s) => s !== '')
-      .reduce<Record<string, number>>((n, s) => ({ ...n, [s]: (n[s] ?? 0) + 1 }), {}),
-    swaps: existsSync(swaps) ? Number(readFileSync(swaps, 'utf8').trim()) : null,
-  }
-}
-
-type Card = Stats & { post_by_friday: 'y' | 'n'; notes_ready: number }
-
-function card(db: Db, week: string, got: Stats): Card & { change: Record<string, number | null> | null } {
-  const notes = packsIn(db, week, shift(week, 6)).reduce((n, body) => n + (JSON.parse(body) as { notes: string[] }).notes.length, 0)
-  const now: Card = { post_by_friday: substackIn(db, week, shift(week, 4)) ? 'y' : 'n', notes_ready: notes, ...got }
-  const prior = scorecardOf(db, shift(week, -7))
-  const was = prior === null ? null : JSON.parse(prior) as Card
-  return { ...now, change: was === null ? null : {
-    subscribers: now.subscribers - was.subscribers, open_rate: now.open_rate - was.open_rate, notes_ready: now.notes_ready - was.notes_ready,
-    swaps: now.swaps === null || was.swaps === null ? null : now.swaps - was.swaps,
-  } }
-}
-
-export function score(db: Db, root: string, plan: PlanRow, step: Step): Outcome {
-  const title = titled(db, plan, 'scorecard')
-  if (title === null) return { outcome: 'pass', spans: [], note: 'not a scorecard plan' }
-  const week = shift(title.slice('scorecard '.length), -7)
-  const dir = join(root, STATS)
-  const day = (existsSync(dir) ? readdirSync(dir) : []).flatMap((f) => /^(\d{4}-\d{2}-\d{2})\.csv$/.exec(f)?.[1] ?? [])
-    .filter((d) => d >= week && d <= shift(week, 6)).sort().at(-1)
-  if (day === undefined) {
-    const note = `no stats CSV for week ${week}`
-    record(root, [{ at: new Date().toISOString(), plan: plan.id, ticket: ticketOf(db, plan.id), kind: 'late', step: step.step, name: step.name, note }])
-    return { outcome: 'pass', spans: [], note }
-  }
-  const got = stats(root, day)
-  if ('outcome' in got) return got
-  const body = card(db, week, got)
-  const { sources, swaps } = body
-  const dek = [`post ${body.post_by_friday}`, `${String(body.notes_ready)} Notes`, `swaps ${swaps === null ? 'not recorded' : String(swaps)}`,
-    `${String(body.subscribers)} subscribers`, `open rate ${String(body.open_rate)}`,
-    `sources ${typeof sources === 'string' ? sources : String(Object.keys(sources).length)}`].join(' · ')
-  proofed(db, { id: plan.id, kind: 'scorecard', dest: 'scorecard', title: `scorecard/${week}`, dek, body: JSON.stringify(body), sources: '[]',
-    checks: '[]', work_date: week, written_date: new Date().toISOString().slice(0, 10) })
-  return { outcome: 'pass', spans: [], note: `desk_posts ${String(plan.id)} scorecard/${week} in proof` }
 }
 
 const FIELDS = ['title', 'dek', 'body'] as const

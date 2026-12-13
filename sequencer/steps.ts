@@ -14,7 +14,7 @@ import { builderRan, held, internal, needsCeo, newestOfOrigin, originIssue, orig
 import { setTargetState, targetRef } from '../store/targets.ts'
 import { afterOf, afters } from '../store/tickets.ts'
 import { ideas, log, reading, steps as account } from '../templates/account.ts'
-import { capture, desk, facts, gather, pack, score, steps as comms } from '../templates/comms.ts'
+import { capture, desk, facts, gather, pack, steps as comms } from '../templates/comms.ts'
 import { at, last, steps, type Step } from '../templates/pr-path.ts'
 import { question, record, steps as research } from '../templates/research.ts'
 import { approved, approvedPlan, batch, ceoApproved } from './approve.ts'
@@ -137,7 +137,6 @@ export function kernel(db: Db, root: string, plan: PlanRow, wire?: Wire, read?: 
   if (step.name === 'publish') return publish(db, root, plan, step)
   if (step.name === 'capture') return capture(db, root)
   if (step.name === 'pack') return pack(db, root, plan)
-  if (step.name === 'score') return score(db, root, plan, step)
   if (step.name === 'question' || step.name === 'record') return step.name === 'question' ? question(root, plan) : returned(db, root, plan) ?? record(db, root, plan, wire)
   if (step.name === 'read') return reading(db, root, plan)
   if (step.name === 'ideas') return ideas(db, root, plan)

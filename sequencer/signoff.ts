@@ -21,7 +21,7 @@ import { carried as rows } from '../rails/completion-audit/index.ts'
 import { handled } from './handled.ts'
 import { prTitle, tested, testedFacts } from './pr.ts'
 import { BOARD, headOf, opened, outgoing, rehearsalBranch, reviewedWith, rulesOn, title } from './push.ts'
-import { ASKED, GRADING, SKIPPED } from './ready.ts'
+import { ASKED, GRADING, LIVE, SKIPPED, type Live } from './ready.ts'
 import { checked } from './seat.ts'
 import { work, type Hit } from './theirs.ts'
 import { UNRUN } from './triggers.ts'
@@ -194,7 +194,7 @@ function bodyFor(db: Db, root: string, card: Card, desk: Desk, read: Read): stri
     `- Upstream: ${code(s.repo)} issue ${code(String(s.issue_no))}, written as code so this card leaves no mark on their thread`,
     `- Change: ${card.change.trim().split('\t').join(', ')}; ${files}[the commit on our fork](https://github.com/${fork}/commit/${head.sha})`,
     `- Gates: ${card.marks.map((m) => `${m.name} ${m.ok ? 'pass' : 'NOT PASSED'}`).join(', ')}`,
-    ...railWaivers(root, card.id), ...modes(root, card.id), ...precedents(db, card.id),
+    ...railWaivers(root, card.id), ...modes(root, card.id), ...precedents(db, card.id), ...lived(root, card.id, head.sha),
     ci === null ? `- ${maybe(root, card.id, 'ci.unrun') === head.sha ? UNRUN : 'this repo has no CI'}; checked with: ${ranAt(db, root, card.id)}` : `- Their CI on our fork: ${ciLine(ci)}`,
     ...forkPass(db, root, card.id, head.sha),
     open === null
@@ -307,6 +307,11 @@ function precedents(db: Db, plan: number): string[] {
   if (answered.length === 0) return []
   const changed = answered.filter((m) => m[2] !== 'kept').map((m) => code(m[1] ?? ''))
   return [`- precedents: ${String(answered.length)} checked, ${String(changed.length)} changed${changed.length === 0 ? '' : `: ${changed.join(', ')}`}`]
+}
+
+function lived(root: string, plan: number, sha: string): string[] {
+  const saved = JSON.parse(maybe(root, plan, LIVE) ?? 'null') as Live | null
+  return saved?.sha !== sha ? [] : saved.runs.map((r) => `- Live test: ${r.ok ? 'pass' : 'FAILED'} ${code(r.command)}, log ${code(r.log)}`)
 }
 
 /** Green is said only of what finished green: a workflow the gate did not judge is still on the card, and still counts here. */

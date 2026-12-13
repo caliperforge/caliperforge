@@ -115,7 +115,7 @@ test('a checkout with no root package.json gets one, then pins', () => {
 test('an outside plan fences in the package files once pins pass', () => {
   const db = seeded()
   putPlan(db, { id: 8, pipe_id: 99, target_id: null, template: 'pr_path', state: 'running', queued_at: '2026-09-24', step: 2,
-    retries: 0, lane: 'uniswap', seat: 'python_specialist', origin: 'https://github.com/caliperforge/v4-hook-index/issues/1' })
+    retries: 0, lane: 'rubin', seat: 'python_specialist', origin: 'https://github.com/caliperforge/vo-conformance/issues/1' })
   expect(kernelPlan(planById(db, 8))).toBe(false)
   record(db, 8, [{ path: 'a.ts', is_new: false }])
   expect(fenceFor(db, 8, [BRIEF_FILES])).toEqual(['a.ts'])

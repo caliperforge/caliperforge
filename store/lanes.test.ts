@@ -14,7 +14,7 @@ import { allPlans, pipeNamed, planById } from './plans.ts'
 
 const schema = join(import.meta.dirname, '../schema')
 
-const SCIENCE = [['rubin', 'vo-conformance'], ['bio', 'vcf-conformance'], ['scrolls', 'vesuvius-lab']] as const
+const SCIENCE = [['rubin', 'vo-conformance']] as const
 
 const issue = (repo: string): string => `https://github.com/${FORK}/${repo}/issues/1`
 
@@ -44,7 +44,6 @@ function listing(log: string[]): Read {
 it('D3 LANE literals match the constants they replaced', () => {
   expect(LANE.machine).toMatchObject({ seat: DEFAULT_BUILDER, home: SELF })
   expect(LANE.loupe.home).toBe(`${FORK}/atelier-web`)
-  expect(LANE.uniswap.home).toBe(`${FORK}/v4-hook-index`)
 })
 
 it('1157a D1 the bench lane builds fuzz-bench on its own pipe', () => {
@@ -68,28 +67,35 @@ it('1247c D1 atelier is no longer a lane', () => {
   expect(LANES).not.toContain('atelier')
 })
 
-it('1437 D1 rubin, bio and scrolls build homes on own pipes', () => {
+it('reads no retired lane label and refuses a lane:bio issue', () => {
+  for (const lane of ['uniswap', 'bio', 'scrolls']) expect(laneOf([{ name: `lane:${lane}` }])).toBeNull()
+  expect(LANES).toHaveLength(10)
+  const filed = add(fresh(schema), mkdtempSync(join(tmpdir(), 'cf-bio-')), `${FORK}/caliperforge#1`, 'ceo', undefined, canned('bio', 'caliperforge'))
+  expect(filed).toMatchObject({ state: 'refused', origin: { origin_ref: 'plan.lane_label' } })
+})
+
+it('1437 D1 rubin builds its home on its own pipe', () => {
   for (const [lane, repo] of SCIENCE) {
     expect(LANE[lane]).toEqual({ template: 'pr_path', seat: 'python_specialist', home: `${FORK}/${repo}`, pipe: lane })
     expect(laneOf([{ name: `lane:${lane}` }])).toBe(lane)
   }
 })
 
-it('1437 D2 rubin, bio, scrolls pipes ship on, all day, 2 wide', () => {
+it('1437 D2 the rubin pipe ships on, all day, 2 wide', () => {
   const db = fresh(schema)
   for (const [lane] of SCIENCE) {
     expect(pipeNamed(db, lane)).toMatchObject({ enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 })
   }
 })
 
-it('1437 D3 plans take rubin, bio, scrolls and no unlisted lane', () => {
+it('1437 D3 plans take rubin and no unlisted lane', () => {
   const db = fresh(schema)
   for (const [lane, repo] of SCIENCE) expect(rejects(db, row(lane, repo))).toBe(false)
-  expect([1, 2, 3].map((id) => planById(db, id).lane)).toEqual(['rubin', 'bio', 'scrolls'])
+  expect(planById(db, 1).lane).toBe('rubin')
   expect(rejects(fresh(schema), row('solana', 'vo-conformance'))).toBe(true)
 })
 
-it('1437 D4 a rubin, bio or scrolls issue queues on its pipe', () => {
+it('1437 D4 a rubin issue queues on its pipe', () => {
   for (const [lane, repo] of SCIENCE) {
     const db = fresh(schema)
     const filed = add(db, mkdtempSync(join(tmpdir(), 'cf-science-')), `${FORK}/${repo}#1`, 'ceo', undefined, canned(lane, repo))

@@ -61,7 +61,7 @@ const hunks = (paths: string[]) => paths.map((p) => `--- a/${p}\n+++ b/${p}\n@@ 
 
 function fenceOn(repo: string): string[] {
   const db = fresh(join(root, 'schema'))
-  putPlan(db, { id: 1, pipe_id: 1, lane: 'uniswap', seat: SEAT, target_id: null, template: 'pr_path', state: 'running', queued_at: '2026-10-13', step: 0, retries: 0,
+  putPlan(db, { id: 1, pipe_id: 1, lane: 'bench', seat: SEAT, target_id: null, template: 'pr_path', state: 'running', queued_at: '2026-10-13', step: 0, retries: 0,
     origin: `https://github.com/caliperforge/${repo}/issues/1` })
   return fenceFor(db, 1, seat(root, SEAT).manifest.write_paths)
 }

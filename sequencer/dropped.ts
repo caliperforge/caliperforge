@@ -3,6 +3,7 @@ import { existsSync, realpathSync, rmSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { refuse } from '../runner/index.ts'
 import { seat } from '../runner/rules.ts'
+import { logged } from '../store/events.ts'
 import { filesOf } from '../store/files.ts'
 import type { Db } from '../store/index.ts'
 import type { PlanRow } from '../store/plans.ts'
@@ -11,7 +12,7 @@ import { deletions } from './fence.ts'
 import { kernelPlan } from './home.ts'
 import type { Outcome } from './kind.ts'
 import { fenceFor } from './route.ts'
-import { cloned, holds, maybe, srcDir } from './workspace.ts'
+import { cloned, git, holds, maybe, srcDir, tried } from './workspace.ts'
 
 /**
  * The build names paths under `## Deleted` and the kernel removes them, before the rails read the
@@ -27,21 +28,28 @@ export function dropped(db: Db, root: string, plan: PlanRow, step: Step, handbac
   const top = realpathSync.native(src)
   const rel = (path: string): string => relative(top, realpathSync.native(resolve(top, path)))
   const base = maybe(root, plan.id, 'base.sha')?.trim()
-  const fence = fenceFor(db, plan.id, seat(root, step.runs).manifest.write_paths)
-  const barred = paths.filter((path) => refuse(src, fence, path, kernelPlan(plan)) !== null && !ignored(src, path, rel))
-  const listed = filesOf(db, plan.id).map((f) => f.path)
   const lexical = (path: string): string => relative(top, resolve(top, path))
+  const staged = paths.filter((path) => base !== undefined && cloned(src)
+    && tried(src, ['ls-files', '--error-unmatch', '--', lexical(path)]) !== null && !holds(src, `${base}:${lexical(path)}`))
+  const kept = paths.filter((path) => !staged.includes(path))
+  const fence = fenceFor(db, plan.id, seat(root, step.runs).manifest.write_paths)
+  const barred = kept.filter((path) => refuse(src, fence, path, kernelPlan(plan)) !== null && !ignored(src, path, rel))
+  const listed = filesOf(db, plan.id).map((f) => f.path)
   const gone = (path: string): boolean => listed.includes(lexical(path)) && base !== undefined && cloned(src) && holds(src, `${base}:${lexical(path)}`)
-  const absent = paths.filter((path) => !barred.includes(path) && !existsSync(join(src, path)) && !gone(path))
-  const rest = paths.filter((path) => !barred.includes(path) && existsSync(join(src, path)))
-  const git = rest.filter((path) => rel(path) === '.git' || rel(path).startsWith('.git/'))
-  const based = rest.filter((path) => !git.includes(path) && !listed.includes(rel(path)) && base !== undefined && cloned(src) && holds(src, `${base}:${rel(path)}`))
-  if (barred.length > 0 || absent.length > 0 || git.length > 0 || based.length > 0) {
+  const absent = kept.filter((path) => !barred.includes(path) && !existsSync(join(src, path)) && !gone(path))
+  const rest = kept.filter((path) => !barred.includes(path) && existsSync(join(src, path)))
+  const under = rest.filter((path) => rel(path) === '.git' || rel(path).startsWith('.git/'))
+  const based = rest.filter((path) => !under.includes(path) && !listed.includes(rel(path)) && base !== undefined && cloned(src) && holds(src, `${base}:${rel(path)}`))
+  if (barred.length > 0 || absent.length > 0 || under.length > 0 || based.length > 0) {
     const why = [...barred.map((p) => `${p} is outside the fence`), ...absent.map((p) => `${p} is not in the tree`),
-      ...git.map((p) => `${p} is under .git`), ...based.map((p) => `${p} is on base`)]
-    return { outcome: 'refuse', spans: [...barred, ...absent, ...git, ...based], note: `${step.runs}: ${why.join('; ')}` }
+      ...under.map((p) => `${p} is under .git`), ...based.map((p) => `${p} is on base`)]
+    return { outcome: 'refuse', spans: [...barred, ...absent, ...under, ...based], note: `${step.runs}: ${why.join('; ')}` }
   }
   for (const path of rest) rmSync(join(top, rel(path)))
+  if (staged.length > 0) {
+    git(src, ['rm', '-f', '-q', '--', ...staged.map(lexical)])
+    logged(db, { plan: plan.id, kind: 'unstaged', actor: step.runs, outcome: 'pass', message: staged.join(' '), pointer: null, run: null })
+  }
   return null
 }
 

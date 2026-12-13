@@ -70,7 +70,7 @@ export function broken(src: string, tests: string[], listed: string[], changed: 
 }
 
 /** A row a builder names a file for deletion with: `- <path>`, with or without a reason after it. */
-const GONE = /^\s*[-*]\s*`?([A-Za-z0-9_+./-]+\.[A-Za-z0-9]+)`?\s*(?:(?:—|–|--?)\s+\S.*)?$/
+const GONE = /^\s*[-*]\s*`?([A-Za-z0-9_+./-]+(?:\.[A-Za-z0-9]+|\/[A-Za-z0-9_+-]+))`?\s*(?:(?:—|–|--?)\s+\S.*)?$/
 
 /**
  * The paths a build says to remove. A builder holds Read, Write, Edit, Glob and Grep and no

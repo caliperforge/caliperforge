@@ -1,0 +1,5 @@
+- name: unstaged_deletion
+  table: events
+  column: at
+  where: kind = 'unstaged'
+  when: SELECT 1 FROM events WHERE kind = 'build' AND outcome = 'refuse' AND message LIKE '%is outside the fence%' AND julianday(at) >= julianday($since)

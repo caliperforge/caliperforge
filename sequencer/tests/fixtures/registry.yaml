@@ -352,13 +352,6 @@
   where: "outcome = 'refuse' AND message LIKE '%ruling:seat.tools refuses the command _cat ~/cf_work/out-%'"
   gap: 7d
   expected: 0
-- name: live_test
-  switch: { key: ready.live_tests, value: '1' }
-  evidence: live_test events, one per mapped credentialed test ready ran at an outside head
-  table: events
-  column: at
-  where: "kind = 'live_test'"
-  gap: 30d
 - name: web_specialist
   table: runs
   column: at

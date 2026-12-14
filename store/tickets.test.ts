@@ -41,8 +41,7 @@ const schema = (): Db => fresh(join(import.meta.dirname, '..', 'schema'))
 test('lists open and closed issues per repo to the history limit', () => {
   const log: string[] = []
   backfillTickets(schema(), canned(LISTINGS, log))
-  expect(log).toEqual([SELF, ATELIER, 'caliperforge/v4-hook-index', 'caliperforge/fuzz-bench', 'caliperforge/site',
-    'caliperforge/vo-conformance', 'caliperforge/vcf-conformance', 'caliperforge/vesuvius-lab', 'caliperforge/fuzz-rig',
+  expect(log).toEqual([SELF, ATELIER, 'caliperforge/fuzz-bench', 'caliperforge/site', 'caliperforge/vo-conformance', 'caliperforge/fuzz-rig',
     'caliperforge/keychain-diff', 'caliperforge/paydesk']
     .flatMap((repo) => ['open', 'closed'].map((state) =>
     `issue list --repo ${repo} --state ${state} --limit 5000 --json number,title,body,url,labels,createdAt,closedAt,stateReason`)))

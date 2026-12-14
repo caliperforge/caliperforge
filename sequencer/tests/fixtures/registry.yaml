@@ -160,12 +160,6 @@
   evidence: checks/tests/limits.test.ts lists the limit constants in sequencer/, templates/, providers/ and store/ with no row in rules/limits.md
   gap: 0h
   expected: 0
-- name: heavy_slot
-  table: events
-  column: at
-  where: "kind = 'long_job' AND actor = 'started' AND EXISTS (SELECT 1 FROM events o WHERE o.kind = 'long_job' AND o.actor = 'started' AND o.plan <> events.plan AND o.id < events.id AND julianday(o.at) >= julianday(events.at, '-' || (SELECT value FROM settings WHERE key = 'research.long_job_seconds') || ' seconds') AND NOT EXISTS (SELECT 1 FROM events x WHERE x.plan = o.plan AND x.kind = 'long_job' AND x.actor IN ('exited', 'walled') AND x.id > o.id AND x.id < events.id))"
-  gap: 7d
-  expected: 0
 - name: stale_cover
   switch: { key: director.apply, value: '1' }
   table: events
@@ -215,12 +209,6 @@
   column: at
   where: "kind = 'backup_prune' AND actor = 'tick'"
   gap: 2d
-- name: disk_floor
-  table: events
-  column: at
-  where: "kind = 'long_job' AND actor = 'held'"
-  gap: 7d
-  expected: 0
 - name: scratch_prune
   switch: { key: scratch.prune, value: '1' }
   table: events

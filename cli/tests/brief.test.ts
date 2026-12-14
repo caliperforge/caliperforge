@@ -24,7 +24,6 @@ import { briefCostSection } from '../brief-cost.ts'
 import { CRASHED } from '../watch.ts'
 import { holder, take } from '../../sequencer/heavy.ts'
 import { hold } from '../../sequencer/hold.ts'
-import { queued } from '../../sequencer/long-job.ts'
 import { monthly } from '../../sequencer/ready.ts'
 import { put } from '../../sequencer/workspace.ts'
 import type { Listed } from '../../precedents/openings.ts'
@@ -706,21 +705,15 @@ const home = (): void => {
   vi.stubEnv('HOME', mkdtempSync(join(tmpdir(), 'cf-home-')))
 }
 
-test('heavy slot: holder and age, live queued plans oldest first', () => {
+test('heavy slot: holder and age', () => {
   home()
-  const db = world()
-  for (const id of [1, 3, 5]) plan(db, id, 'running', null)
-  plan(db, 4, 'halted', null)
   take('plan 2: echo 2', process.pid, new Date(NOW.getTime() - 15 * 60_000))
-  for (const id of [3, 1, 4, 5]) event(db, 'queued', 'long_job', IN, id)
-  event(db, 'started', 'long_job', IN, 5)
-  expect(heavySection(holder(), queued(db), NOW)).toBe(`heavy slot\tpid ${String(process.pid)}\tplan 2: echo 2\t15 min\n` +
-    'waiting for the heavy slot (2)\n  plan 3\n  plan 1\n')
+  expect(heavySection(holder(), NOW)).toBe(`heavy slot\tpid ${String(process.pid)}\tplan 2: echo 2\t15 min\n`)
 })
 
-test('a free slot and an empty queue print free and none', () => {
+test('a free slot prints free', () => {
   home()
-  expect(heavySection(holder(), queued(world()), NOW)).toBe('heavy slot free\nwaiting for the heavy slot (0)\n  none\n')
+  expect(heavySection(holder(), NOW)).toBe('heavy slot free\n')
 })
 
 const CLOSED = 'last memory wait\t2026-12-07T10:00:00.000Z\tto 2026-12-07T10:05:00.000Z\tlowest 2500 MB\n'
@@ -745,7 +738,7 @@ test('cf brief prints the memory line after the heavy slot', async () => {
   const cf = new Command()
   registerSession(cf, { root: join(import.meta.dirname, '../..'), db: () => db, out: (text: string) => { printed.push(text) } })
   await cf.parseAsync(['brief'], { from: 'user' })
-  expect(printed).toContain(`heavy slot free\nwaiting for the heavy slot (0)\n  none\n${CLOSED}`)
+  expect(printed).toContain(`heavy slot free\n${CLOSED}`)
 })
 
 test('runs/usage: tokens by type, null cache write 0, same totals', () => {

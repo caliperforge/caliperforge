@@ -9,7 +9,7 @@ import { put } from '../../sequencer/workspace.ts'
 import { amend, approved, learnings, log, postOf, posts, putPost, sentBack } from '../../store/desk.ts'
 import { eventsOf, kindsOf } from '../../store/events.ts'
 import { take } from '../../store/leases.ts'
-import { briefed, dropPlan, end, plansOf, putPlan } from '../../store/plans.ts'
+import { addPipe, briefed, dropPlan, end, plansOf, putPlan } from '../../store/plans.ts'
 import { draft } from '../../templates/comms.ts'
 import { catchup, claims, giveBack, learn } from '../desk.ts'
 
@@ -175,6 +175,7 @@ const fenced = (log: string, edit: Record<string, string> = {}): string => ['Thr
 
 const checked = (draft: string, reply: string): ReturnType<typeof claims> => {
   const w = world()
+  addPipe(w.db, { name: 'research', enabled: 0, window_start: '07:00', window_end: '22:00', max_concurrent: 1 })
   return claims(w.db, w.root, draft, stub('', 0, reply))
 }
 

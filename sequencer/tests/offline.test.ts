@@ -77,8 +77,8 @@ test('any other review throw still refuses', async () => {
 test('a review that throws once is fired again', async () => {
   const { w, fired, reviews } = await reviewThrows('boom', 1)
   expect(reviews).toBe(2)
-  expect(fired).toMatchObject({ step: 4 })
-  expect(fired).not.toMatchObject({ outcome: 'refuse' })
+  expect(fired).toMatchObject({ step: 4, outcome: 'pass' })
+  expect(fired).not.toHaveProperty('held')
   expect(eventsOf(w.db, 1, at(4).name).filter((e) => e.outcome === 'refuse' && e.message.includes('reviewers.verdict_fence'))).toEqual([])
 })
 

@@ -31,7 +31,7 @@ function world(): { db: Db; target: PlanRow; ours: PlanRow; hooks: PlanRow; web:
   const running = { pipe_id: 1, target_id: null, template: 'pr_path', state: 'running', queued_at: '2026-09-21', step: 0, retries: 0 } as const
   putPlan(db, { ...running, id: 1, target_id: 1 })
   putPlan(db, { ...running, id: 2, lane: 'machine', seat: 'typescript_specialist', origin: 'https://github.com/caliperforge/caliperforge/issues/1' })
-  putPlan(db, { ...running, id: 3, lane: 'uniswap', seat: 'python_specialist', origin: 'https://github.com/caliperforge/v4-hook-index/issues/1' })
+  putPlan(db, { ...running, id: 3, lane: 'rubin', seat: 'python_specialist', origin: 'https://github.com/caliperforge/vo-conformance/issues/1' })
   putPlan(db, { ...running, id: 4, lane: 'loupe', seat: 'swift_specialist', origin: 'https://github.com/caliperforge/atelier-web/issues/1' })
   putPlan(db, { ...running, id: 6, lane: 'keychaindiff', seat: 'typescript_specialist', origin: 'https://github.com/caliperforge/keychain-diff/issues/1' })
   const row = (id: number): PlanRow => planById(db, id)
@@ -252,7 +252,7 @@ test('1033 D1 D2 a listed test admits its test folder only', () => {
 
 test('1157d D3 a scoped entry holds on its own repo only', () => {
   const w = world()
-  const scoped = ['test', 'caliperforge/v4-hook-index:bench', 'caliperforge/fuzz-bench:src']
+  const scoped = ['test', 'caliperforge/vo-conformance:bench', 'caliperforge/fuzz-bench:src']
   expect(fenceFor(w.db, 3, scoped)).toEqual(['test', 'bench'])
   expect(fenceFor(w.db, 2, scoped)).toEqual(['test'])
   expect(fenceFor(w.db, 99, [])).toEqual([])

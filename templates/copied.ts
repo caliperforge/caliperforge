@@ -7,7 +7,7 @@ import type { Provider } from '../providers/kind.ts'
 import { drop, headSha, maybe, srcDir } from '../sequencer/workspace.ts'
 import type { Db } from '../store/index.ts'
 import type { PlanRow } from '../store/plans.ts'
-import type { Ran } from './verified.ts'
+import type { Ran } from '../sequencer/long-job.ts'
 
 const backticked = (ask: string): string[] => [...ask.matchAll(/`([^`]+)`/g)].flatMap((m) => (m[1] ?? '').split(/\s+/))
 

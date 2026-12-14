@@ -14,10 +14,11 @@ import { slotWait } from '../store/readings.ts'
 import { labelled } from '../templates/asked.ts'
 import { work } from '../templates/folder.ts'
 import { measure } from '../templates/rig.ts'
-import type { Ran } from '../templates/verified.ts'
 import { free, handOver, take } from './heavy.ts'
 import type { Outcome } from './kind.ts'
 import { get, maybe, put, srcDir } from './workspace.ts'
+
+export interface Ran { command: string; output: string }
 
 const KIND = 'long_job'
 

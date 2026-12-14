@@ -107,11 +107,9 @@ export function fileWaits(rows: Overlap[]): string {
   return `waiting on files (${String(rows.length)})\n${body}`
 }
 
-export function heavySection(slot: ReturnType<typeof holder>, plans: number[], now: Date): string {
-  const head = slot === null ? 'heavy slot free\n'
+export function heavySection(slot: ReturnType<typeof holder>, now: Date): string {
+  return slot === null ? 'heavy slot free\n'
     : `heavy slot\tpid ${String(slot.pid)}\t${slot.label}\t${String(Math.floor((now.getTime() - Date.parse(slot.since)) / 60_000))} min\n`
-  const body = plans.length === 0 ? '  none\n' : plans.map((p) => `  plan ${String(p)}\n`).join('')
-  return `${head}waiting for the heavy slot (${String(plans.length)})\n${body}`
 }
 
 interface Crash { hour: string; cause: string; ticks: number }

@@ -12,13 +12,12 @@ import { over } from '../store/over.ts'
 import { end, needsCeo, planById, type PlanRow } from '../store/plans.ts'
 import { slotWait } from '../store/readings.ts'
 import { labelled } from '../templates/asked.ts'
+import type { Ran } from '../templates/copied.ts'
 import { work } from '../templates/folder.ts'
 import { measure } from '../templates/rig.ts'
 import { free, handOver, take } from './heavy.ts'
 import type { Outcome } from './kind.ts'
 import { get, maybe, put, srcDir } from './workspace.ts'
-
-export interface Ran { command: string; output: string }
 
 const KIND = 'long_job'
 

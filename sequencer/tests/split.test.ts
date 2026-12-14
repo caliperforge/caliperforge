@@ -219,8 +219,9 @@ test('D1, D2: a research part asks its own question', () => {
   put(w.root, ID, 'ask.md', `# t\n\n${asked}\n## Answer from the director (2026-11-08)\n\n${asked}`)
   parted(w.db, w.root, { ...plan(w.db, ID), template: 'research' }, split(PARTS) ?? [], watched([], w.root, ID))
   const body = (allParts(w.db).find((p) => p.parent === ID && p.n === 0)?.body ?? '').split('## Parent ticket')[0] ?? ''
-  for (const line of ['**Question:** the machine files each part', '**Done when:** two issues exist',
-    '**Would be wrong if:** it leaves out what this part asks, or answers what another part of #34 asks']) expect(body).toContain(line)
+  expect(body).toContain('**Question:** the machine files each part')
+  expect(body).toContain('**Done when:** two issues exist')
+  expect(body).toContain('**Would be wrong if:** it leaves out what this part asks, or answers what another part of #34 asks')
   for (const parent of ['parent q', 'parent w', 'parent d']) expect(body).not.toContain(parent)
 })
 

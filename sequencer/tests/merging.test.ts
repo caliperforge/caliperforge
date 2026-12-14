@@ -120,7 +120,7 @@ test('D4 a ratchet.json and .ts conflict still refuses and re-cuts', async () =>
 })
 
 const MINE = 'rules/registry/105-filed_resume_step.yaml'
-const THEIRS = 'rules/registry/106-long_job_credential.yaml'
+const THEIRS = 'rules/registry/107-intake_swallow_once.yaml'
 const SEEDING = owning([MINE, SEED])
 const today = (): string => new Date().toISOString().slice(0, 10)
 

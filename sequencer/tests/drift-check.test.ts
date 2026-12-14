@@ -31,8 +31,8 @@ test('fresh', () => {
   event(d, '2026-10-02 10:00:00')
   expect(drift(d, [COO, { ...COO, name: 'six', gap: '24h' }], NOW)).toEqual([])
   expect(REGISTRY.map((e) => e.name)).toEqual(['director', 'fixer', 'swift_review', 'kotlin_review',
-    'python_review', 'ruby_review', 'rust_review', 'go_review', 'php_review', 'typescript_review', 'empty_repo_hold', 'split_measure_only', 'after_split_parent_met', 'github_read_bare_repo', 'greptile_cycle', 'maintainer_gated', 'signoff_one_card', 'signoff_commit_message','file_overlap_cross_repo', 'filed_resume_step', 'long_job_credential', 'intake_swallow_once', 'fetcher_search', 'brief_writer', 'seed_no_overlap', 'brief_submodule_row', 'seat_tools_names_row', 'director_no_refile', 'limits_written', 'measure_output_kept', 'heavy_slot', 'stale_cover', 'files_row_prose', 'rulings_private', 'text_review',
-    'writer_catchup', 'writer_log', 'writer_ship', 'writer_weekly', 'measure_compact', 'backup_prune', 'disk_floor', 'scratch_prune', 'director_widen_lane_cap', 'outbound_pr_guard', 'director_refile_family', 'rig_output_kept', 'handback_tree_moved', 'own_gradle_gate', 'npm_ci_before_go', 'memory_wait', 'tick_overlap', 'ci_private_actions', 'unstaged_deletion', 'web_specialist', 'go_specialist', 'php_specialist', 'ruby_specialist', 'python_specialist', 'lua_specialist', 'rust_specialist', 'gardener', 'records', 'dispositions', 'proposals',
+    'python_review', 'ruby_review', 'rust_review', 'go_review', 'php_review', 'typescript_review', 'empty_repo_hold', 'split_measure_only', 'after_split_parent_met', 'github_read_bare_repo', 'greptile_cycle', 'maintainer_gated', 'signoff_one_card', 'signoff_commit_message','file_overlap_cross_repo', 'filed_resume_step', 'intake_swallow_once', 'fetcher_search', 'brief_writer', 'seed_no_overlap', 'brief_submodule_row', 'seat_tools_names_row', 'director_no_refile', 'limits_written', 'heavy_slot', 'stale_cover', 'files_row_prose', 'rulings_private', 'text_review',
+    'writer_catchup', 'writer_log', 'writer_ship', 'writer_weekly', 'backup_prune', 'disk_floor', 'scratch_prune', 'director_widen_lane_cap', 'outbound_pr_guard', 'director_refile_family', 'rig_output_kept', 'handback_tree_moved', 'own_gradle_gate', 'npm_ci_before_go', 'memory_wait', 'tick_overlap', 'ci_private_actions', 'unstaged_deletion', 'web_specialist', 'go_specialist', 'php_specialist', 'ruby_specialist', 'python_specialist', 'lua_specialist', 'rust_specialist', 'gardener', 'records', 'dispositions', 'proposals',
     'ratchet_refuse', 'intake', 'stuck_plans', 'science_pull', 'director_look', 'typescript_specialist',
     'daily_learnings', 'review_examples', 'director_fix_reach', 'tick_deps', 'watch', 'director_widen', 'target_parked_once', 'director_ceiling',
     'close_landed', 'handback_not_done', 'ruling_files', 'needs_ceo_actor', 'build_cap', 'ready_proof_stuck', 'card_facts',
@@ -145,29 +145,6 @@ test('D1-D4 only a network hold left unresumed 2h is seen', () => {
   expect(states(null)).toMatchObject([{ name: 'offline_hold', state: 'seen', newest: '2026-10-02 10:00:00' }])
   expect(states(null, null, new Date())).toEqual([])
   expect(states([2, '2026-10-02 11:00:00'])).toMatchObject([{ name: 'offline_hold', state: 'seen' }])
-})
-
-test('measure_output_kept quiet on a pass in the hour or long_job', () => {
-  const kept = REGISTRY.filter((e) => e.name === 'measure_output_kept')
-  const states = (after: [number, string, string | null, string][]): string[] => {
-    const d = db()
-    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
-    logged(d, { plan: 1, kind: 'check', actor: 'tick', outcome: 'refuse', pointer: null, run: null,
-      message: "quote not in the run's output for x" }, '2026-10-02 10:00:00')
-    for (const [plan, kind, pointer, at] of after) logged(d, { plan, kind, actor: 'tick', outcome: 'pass', message: 'm', pointer, run: null }, at)
-    return drift(d, kept, NOW).map((r) => r.state)
-  }
-  expect(states([[1, 'check', 'step-2', '2026-10-02 10:05:00']])).toEqual([])
-  expect(states([])).toEqual(['seen'])
-  expect(states([[2, 'check', 'step-2', '2026-10-02 10:05:00']])).toEqual(['seen'])
-  expect(states([[1, 'check', 'step-2', '2026-10-02 11:30:00']])).toEqual(['seen'])
-  expect(states([[1, 'check', 'step-1', '2026-10-02 10:05:00']])).toEqual(['seen'])
-  expect(states([[1, 'long_job', null, '2026-10-02 10:02:35'], [1, 'long_job', null, '2026-10-02 11:36:48'],
-    [1, 'check', 'step-2', '2026-10-02 11:45:59']])).toEqual([])
-  expect(states([[1, 'long_job', null, '2026-10-02 10:02:35']])).toEqual(['seen'])
-  expect(states([[2, 'long_job', null, '2026-10-02 10:02:35'], [1, 'check', 'step-2', '2026-10-02 11:45:59']])).toEqual(['seen'])
-  expect(states([[1, 'check', 'step-2', '2026-10-02 11:30:00'], [1, 'long_job', null, '2026-10-02 11:36:48']])).toEqual(['seen'])
-  expect(states([[1, 'long_job', null, '2026-10-02 10:02:35'], [2, 'check', 'step-2', '2026-10-02 11:45:59']])).toEqual(['seen'])
 })
 
 test('D3 D4 a repeat ci.unrun on one sha is seen', () => {

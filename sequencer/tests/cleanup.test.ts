@@ -95,8 +95,7 @@ test('one event per changed clone; a second pass changes nothing', () => {
 test('a fresh store has cleanup on and its registry lines parse', () => {
   const db = fresh(join(repo, 'schema'))
   expect([setting(db, 'measure.compact'), setting(db, 'backup.prune'), setting(db, 'scratch.prune')]).toEqual(['1', '1', '1'])
-  for (const [file, name] of [['120-measure_compact.yaml', 'measure_compact'], ['121-backup_prune.yaml', 'backup_prune'],
-    ['124-scratch_prune.yaml', 'scratch_prune']] as const) {
+  for (const [file, name] of [['121-backup_prune.yaml', 'backup_prune'], ['124-scratch_prune.yaml', 'scratch_prune']] as const) {
     const yaml = readFileSync(join(repo, 'rules/registry', file), 'utf8')
     expect(Entry.array().parse(parse(yaml)).map((e) => e.name)).toEqual([name])
   }

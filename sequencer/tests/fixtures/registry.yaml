@@ -118,12 +118,6 @@
   where: "kind = 'return' AND actor = 'fixer' AND EXISTS (SELECT 1 FROM events a JOIN plans w ON w.origin = a.pointer WHERE a.plan = events.plan AND a.kind = 'resume_at' AND w.state = 'done' AND a.id = (SELECT max(id) FROM events b WHERE b.plan = events.plan AND b.kind = 'resume_at' AND b.id < events.id) AND NOT EXISTS (SELECT 1 FROM events c WHERE c.plan = events.plan AND c.kind = 'return' AND c.id > a.id AND c.id < events.id) AND events.message NOT LIKE ('%→ ' || substr(a.message, 6)))"
   gap: 14d
   expected: 0
-- name: long_job_credential
-  table: events
-  column: at
-  where: "kind IN ('check', 'review', 'director') AND message LIKE '%OAuth session expired%'"
-  gap: 14d
-  expected: 0
 - name: intake_swallow_once
   table: events
   column: at
@@ -165,12 +159,6 @@
 - name: limits_written
   evidence: checks/tests/limits.test.ts lists the limit constants in sequencer/, templates/, providers/ and store/ with no row in rules/limits.md
   gap: 0h
-  expected: 0
-- name: measure_output_kept
-  table: events
-  column: at
-  where: "kind = 'check' AND outcome = 'refuse' AND message LIKE 'quote not in the run''s output%' AND NOT EXISTS (SELECT 1 FROM events p WHERE p.plan = events.plan AND p.kind = 'check' AND p.outcome = 'pass' AND p.pointer = 'step-2' AND julianday(p.at) BETWEEN julianday(events.at) AND julianday(events.at, '+1 hour')) AND NOT EXISTS (SELECT 1 FROM events l WHERE l.plan = events.plan AND l.kind = 'long_job' AND l.id > events.id AND l.id < (SELECT min(q.id) FROM events q WHERE q.plan = events.plan AND q.kind = 'check' AND q.outcome = 'pass' AND q.pointer = 'step-2' AND q.id > events.id))"
-  gap: 14d
   expected: 0
 - name: heavy_slot
   table: events
@@ -221,13 +209,6 @@
   where: seat = 'writer' AND mode = 'weekly'
   gap: 7d
   while: EXISTS (SELECT 1 FROM pipes WHERE name = 'comms' AND enabled = 1)
-- name: measure_compact
-  switch: { key: measure.compact, value: '1' }
-  table: events
-  column: at
-  where: "kind = 'compact' AND actor = 'tick'"
-  gap: 14d
-  while: EXISTS (SELECT 1 FROM events WHERE kind = 'long_job' AND actor = 'exited' AND julianday(at) >= julianday($since))
 - name: backup_prune
   switch: { key: backup.prune, value: '1' }
   table: events

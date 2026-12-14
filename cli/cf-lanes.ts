@@ -6,7 +6,6 @@ import { claudeAgentSdk } from '../providers/claude-agent-sdk/index.ts'
 import { self } from '../rails/tight/index.ts'
 import { fire } from '../runner/index.ts'
 import { holder } from '../sequencer/heavy.ts'
-import { queued } from '../sequencer/long-job.ts'
 import { relabel } from '../sequencer/priority.ts'
 import { liveTree, SIGNOFF } from '../sequencer/workspace.ts'
 import { dump, migrate, open as openDb, type Db } from '../store/index.ts'
@@ -228,7 +227,7 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     out(staffingSection(unstaffed(root)))
     out(laneLine(lanes(handle, hhmm(handle))))
     out(waitLine(waits(handle)) + fileWaits(overlapWaits(handle)))
-    out(heavySection(holder(), queued(handle), new Date()) + memorySection(lastSpell(handle)))
+    out(heavySection(holder(), new Date()) + memorySection(lastSpell(handle)))
     const since = new Date(Date.now() - 86_400_000).toISOString()
     const bytes = Number(handle.pragma('page_count', { simple: true })) * Number(handle.pragma('page_size', { simple: true }))
     out(healthSection(hourly(handle, since), crashes(handle, since), bytes, biggest(handle)))

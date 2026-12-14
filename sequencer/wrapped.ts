@@ -70,12 +70,21 @@ export function gradles(src: string, touched: string[]): Gate[] {
   return [...dirs].flatMap((dir) => (wrapped(src, dir) ?? []).map((g): Gate => ({ ...g, language: 'kotlin' })))
 }
 
+/** Each folder, the root included, whose `go.mod` is nearest a touched `.go`. */
+const homes = (src: string, touched: string[]): Set<string> => new Set(touched.filter((f) => f.endsWith('.go') && existsSync(join(src, f)))
+  .map((f) => home(src, f, (name) => name === 'go.mod')).filter((dir) => existsSync(join(src, dir, 'go.mod'))))
+
 /** Our own repo's Go gates in each folder, the root included, whose `go.mod` is nearest a touched `.go`, then the `gradles` of each touched `.kt` or `.kts`. */
 export function modules(src: string, touched: string[]): Gate[] {
-  const dirs = new Set(touched.filter((f) => f.endsWith('.go') && existsSync(join(src, f)))
-    .map((f) => home(src, f, (name) => name === 'go.mod')).filter((dir) => existsSync(join(src, dir, 'go.mod'))))
-  return [...[...dirs].flatMap((dir) => RECIPES.go.raw.map((r): Gate => ({ ...r, dir, language: 'go' }))), ...gradles(src, touched)]
+  return [...[...homes(src, touched)].flatMap((dir) => RECIPES.go.raw.map((r): Gate => ({ ...r, dir, language: 'go' }))), ...gradles(src, touched)]
 }
+
+const GO: Omit<Gate, 'dir'>[] = [
+  { script: 'format', bin: 'gofmt', args: ['-l', '.'], quiet: true },
+  { script: 'lint', bin: 'go', args: ['vet', './...'] },
+  { script: 'build', bin: 'go', args: ['build', './...'] },
+  { script: 'test', bin: 'go', args: ['test', '-race', './...'] },
+]
 
 /** On our own repos, `go test -tags adapters ./...` at the `go.mod` folder of each touched `_test.go` behind that build tag. */
 function tagged(src: string, touched: string[]): Gate[] {
@@ -83,8 +92,8 @@ function tagged(src: string, touched: string[]): Gate[] {
   return [...dirs].map((dir) => ({ script: 'test', bin: 'go', args: ['test', '-tags', 'adapters', './...'], dir, language: 'go' }))
 }
 
-/** On our own repos, the `modules` gates in any language but the plan's, whose own gates already ran, then the `tagged` Go tests. */
+/** On our own repos, the `modules` gates in any language but the plan's, whose own gates already ran, then the `tagged` Go tests; on other owners' repos, gofmt, vet, build and `test -race` in each Go module a touched `.go` sits in, unless the plan is Go. */
 export function polyglot(src: string, outside: Outside, touched: string[]): Gate[] {
-  if (outside.ours !== true) return []
+  if (outside.ours !== true) return outside.language === 'go' ? [] : [...homes(src, touched)].flatMap((dir) => GO.map((r): Gate => ({ ...r, dir, language: 'go' })))
   return [...modules(src, touched).filter((g) => g.language !== outside.language), ...tagged(src, touched)]
 }

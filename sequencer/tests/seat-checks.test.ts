@@ -71,6 +71,19 @@ test('D3 no pass on this diff lists no gate; mode none gates', () => {
   expect(checked(ours.db, REPO, { ...ours.plan, origin: 'https://github.com/acme/kit/issues/1' }, paykit(), DIFF)).toEqual({ checks: RUBY })
 })
 
+test("a stranger's go file in its module is gated, not listed", () => {
+  const files = ['python/keychain.py', 'go/core/signature.go']
+  const diff = files.map((f) => `--- a/${f}\n+++ b/${f}\n@@ -1,1 +1,1 @@\n+x\n`).join('')
+  const { db, plan } = target(files, 'pass', diff)
+  const src = mkdtempSync(join(tmpdir(), 'cf-note-'))
+  mkdirSync(join(src, 'python'))
+  mkdirSync(join(src, 'go/core'), { recursive: true })
+  for (const f of ['python/pyproject.toml', 'go/core/go.mod', ...files]) writeFileSync(join(src, f), '')
+  const { checks } = checked(db, REPO, plan, src, diff)
+  expect(checks).toContain('- go | go/core | go test -race ./... | pass')
+  expect(checks).not.toContain('No gate ran for')
+})
+
 const LEAK = '--- a/tests/test_smoke_leak.py\n+++ b/tests/test_smoke_leak.py\n@@ -1,1 +1,1 @@\n+x\n'
 
 /** A fuzz-bench plan whose last `checks` row is `outcome` on the LEAK diff, and its checkout. */

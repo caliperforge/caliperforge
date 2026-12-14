@@ -296,6 +296,36 @@ test('a .rs file on a python plan gets cargo gates in its crate', () => {
   expect(gates(nested({ ...HARNESS, ...checkout() }), { language: 'python', files: ['ledger/rig.py'] })).toEqual(UV)
 })
 
+const MODULES = {
+  'pyproject.toml': '', 'go/core/go.mod': 'module c\n', 'go/core/signature.go': '', 'go/core/signature_test.go': '',
+  'go/signers/vault/go.mod': 'module v\n', 'go/signers/vault/vault.go': '', 'go/loose/x.go': '',
+}
+
+const go = (dir: string): ReturnType<typeof gates> => [
+  { script: 'format', bin: 'gofmt', args: ['-l', '.'], quiet: true, dir, language: 'go' },
+  { script: 'lint', bin: 'go', args: ['vet', './...'], dir, language: 'go' },
+  { script: 'build', bin: 'go', args: ['build', './...'], dir, language: 'go' },
+  { script: 'test', bin: 'go', args: ['test', '-race', './...'], dir, language: 'go' },
+]
+
+const stranger = (src: string, touched: string[], files = touched): ReturnType<typeof gates> =>
+  gates(src, { language: 'python', files: ['ledger/rig.py', ...files] }, [], touched)
+
+test("a stranger's touched .go gets go gates in its module", () => {
+  const src = nested(MODULES)
+  expect(stranger(src, ['go/core/signature.go', 'go/core/signature_test.go'])).toEqual([...UV, ...go('go/core')])
+  expect(stranger(src, ['go/core/signature.go', 'go/signers/vault/vault.go'])).toEqual([...UV, ...go('go/core'), ...go('go/signers/vault')])
+  expect(stranger(src, ['go/loose/x.go', 'go/core/gone.go'])).toEqual(UV)
+  expect(stranger(src, [], ['go/core/signature.go'])).toEqual(UV)
+  expect(gates(src, { language: 'go', files: ['go/core/signature.go'] }, [], ['go/core/signature.go']).filter((g) => g.language === 'go')).toEqual([])
+})
+
+test('a red go test -race names its module', () => {
+  const src = nested(MODULES)
+  const run: Run = (...[args, , bin]) => (bin === 'go' && args[0] === 'test' ? { ok: false, code: '1', output: 'FAIL' } : { ok: true, output: '' })
+  expect(gated(src, stranger(src, ['go/core/signature.go']), run)).toMatchObject({ script: 'test', command: 'go test -race ./... (in go/core/)', code: '1' })
+})
+
 test('a listed .rs the diff leaves alone gets no cargo or clone', () => {
   const runner = 'kotlin/src/main/kotlin/Runner.kt'
   const kotlin = gates(nested({ ...HARNESS, ...checkout(), 'kotlin/build.gradle.kts': '', [runner]: '', 'rust/Cargo.toml': '[package]\nname = "x"\n', 'rust/src/transaction_util.rs': '' }),

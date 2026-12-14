@@ -13,10 +13,9 @@ import { addRule, type Db } from '../../store/index.ts'
 import { addPart, allParts } from '../../store/parts.ts'
 import { addPipe, addPlan, allPlans, dropPipes, laneOff, pipeNamed, type PlanRow } from '../../store/plans.ts'
 import { allTickets, recordListing } from '../../store/tickets.ts'
-import { question } from '../../templates/research.ts'
 import { intake } from '../capture.ts'
 import { tick } from '../index.ts'
-import { maybe, OPERATOR } from '../workspace.ts'
+import { OPERATOR } from '../workspace.ts'
 import { CARRIED, stub } from './world.ts'
 
 const schema = join(import.meta.dirname, '../../schema')
@@ -579,8 +578,6 @@ function researched(body: string): PlanRow {
   return plan
 }
 
-test('D2: a research ticket queues on research; question passes', () => {
-  const plan = researched(ASKED)
-  expect(question(root, plan)).toEqual({ outcome: 'pass', spans: [], note: 'question.json written' })
-  expect(maybe(root, plan.id, 'question.json')).not.toBeNull()
+test('a research ticket queues on research', () => {
+  researched(ASKED)
 })

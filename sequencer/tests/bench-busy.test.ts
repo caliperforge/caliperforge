@@ -13,22 +13,22 @@ function two(): Db {
   return db
 }
 
-test('D5 plans and decisions store bench_score_busy', () => {
+test('plans and decisions refuse bench_score_busy', () => {
   const db = two()
-  waiting(db, [{ plan: 2, why: 'bench_score_busy' }])
-  expect(planById(db, 2).wait_reason).toBe('bench_score_busy')
-  const row = { plan: 2, step: 2, wait_reason: 'bench_score_busy' as const, verb: 'next' as const, why: 'scores one at a time', evidence: null, tokens: 0 }
-  decided(db, row)
-  expect(decisions(db, 2)).toEqual([row])
+  const why = 'bench_score_busy' as Wait
+  expect(() => { waiting(db, [{ plan: 2, why }]) }).toThrow(/CHECK constraint/)
+  expect(() => decided(db, { plan: 2, step: 2, wait_reason: why, verb: 'next', why: 'x', evidence: null, tokens: 0 })).toThrow(/CHECK constraint/)
+  expect(planById(db, 2).wait_reason).toBeNull()
+  expect(decisions(db, 2)).toEqual([])
 })
 
-test('plans and decisions store bench_night', () => {
+test('plans and decisions refuse bench_night', () => {
   const db = two()
-  waiting(db, [{ plan: 2, why: 'bench_night' }])
-  expect(planById(db, 2).wait_reason).toBe('bench_night')
-  const row = { plan: 2, step: 2, wait_reason: 'bench_night' as const, verb: 'next' as const, why: 'fuzzes at night', evidence: null, tokens: 0 }
-  decided(db, row)
-  expect(decisions(db, 2)).toEqual([row])
+  const why = 'bench_night' as Wait
+  expect(() => { waiting(db, [{ plan: 2, why }]) }).toThrow(/CHECK constraint/)
+  expect(() => decided(db, { plan: 2, step: 2, wait_reason: why, verb: 'next', why: 'x', evidence: null, tokens: 0 })).toThrow(/CHECK constraint/)
+  expect(planById(db, 2).wait_reason).toBeNull()
+  expect(decisions(db, 2)).toEqual([])
 })
 
 test('D5 an unknown wait reason is refused by both tables', () => {

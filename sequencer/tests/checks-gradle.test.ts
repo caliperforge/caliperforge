@@ -120,9 +120,10 @@ test('a !adapters or untagged test adds no tagged run', () => {
   }
 })
 
-test("a stranger's TypeScript plan runs no go or ./gradlew", () => {
+test("a stranger's TypeScript plan runs go gates, no ./gradlew", () => {
   const { language, files } = TYPESCRIPT
-  expect(ran(nested(withTests(ADAPTERS)), [KT, ...TESTS], '', { language, files }).calls).toEqual([])
+  expect(ran(nested(withTests(ADAPTERS)), [KT, ...TESTS], '', { language, files }).calls)
+    .toEqual([['gofmt', '-l .', ''], ['go', 'vet ./...', ''], ['go', 'build ./...', ''], ['go', 'test -race ./...', '']])
 })
 
 const ADAPTED = { ...withTests(ADAPTERS), 'go.mod': 'module github.com/caliperforge/keychain-diff\n', 'adapters/rust/Cargo.toml': '', 'adapters/go/go.mod': 'module x\n', '.git/info/exclude': '' }

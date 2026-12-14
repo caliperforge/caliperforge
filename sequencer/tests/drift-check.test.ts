@@ -33,7 +33,7 @@ test('fresh', () => {
   expect(drift(d, [COO, { ...COO, name: 'six', gap: '24h' }], NOW)).toEqual([])
   expect(REGISTRY.map((e) => e.name)).toEqual(['director', 'fixer', 'swift_review', 'kotlin_review',
     'python_review', 'ruby_review', 'rust_review', 'go_review', 'php_review', 'typescript_review', 'empty_repo_hold', 'research_after_empty_build', 'split_measure_only', 'after_split_parent_met', 'github_read_bare_repo', 'greptile_cycle', 'maintainer_gated', 'signoff_one_card', 'signoff_commit_message','file_overlap_cross_repo', 'filed_resume_step', 'long_job_credential', 'intake_swallow_once', 'fetcher_search', 'measurer_fuzzrig', 'brief_writer', 'seed_no_overlap', 'brief_submodule_row', 'seat_tools_names_row', 'director_no_refile', 'limits_written', 'measure_output_kept', 'heavy_slot', 'stale_cover', 'files_row_prose', 'rulings_private', 'text_review',
-    'writer_catchup', 'writer_log', 'writer_ship', 'writer_weekly', 'measure_compact', 'backup_prune', 'disk_floor', 'research_pr_path_moved', 'scratch_prune', 'director_widen_lane_cap', 'outbound_pr_guard', 'director_refile_family', 'rig_output_kept', 'handback_tree_moved', 'own_gradle_gate', 'growth_lead', 'growth_packet_empty', 'growth_packet_size', 'npm_ci_before_go', 'memory_wait', 'tick_overlap', 'ci_private_actions', 'research_reads_own_output', 'unstaged_deletion', 'web_specialist', 'go_specialist', 'php_specialist', 'ruby_specialist', 'python_specialist', 'lua_specialist', 'rust_specialist', 'gardener', 'records', 'dispositions', 'proposals',
+    'writer_catchup', 'writer_log', 'writer_ship', 'writer_weekly', 'measure_compact', 'backup_prune', 'disk_floor', 'research_pr_path_moved', 'scratch_prune', 'director_widen_lane_cap', 'outbound_pr_guard', 'director_refile_family', 'rig_output_kept', 'handback_tree_moved', 'own_gradle_gate', 'npm_ci_before_go', 'memory_wait', 'tick_overlap', 'ci_private_actions', 'research_reads_own_output', 'unstaged_deletion', 'web_specialist', 'go_specialist', 'php_specialist', 'ruby_specialist', 'python_specialist', 'lua_specialist', 'rust_specialist', 'gardener', 'records', 'dispositions', 'proposals',
     'ratchet_refuse', 'intake', 'stuck_plans', 'science_pull', 'director_look', 'typescript_specialist',
     'daily_learnings', 'review_examples', 'director_fix_reach', 'tick_deps', 'watch', 'director_widen', 'target_parked_once', 'director_ceiling',
     'close_landed', 'handback_not_done', 'ruling_files', 'needs_ceo_actor', 'build_cap', 'ready_proof_stuck', 'card_facts',
@@ -56,18 +56,6 @@ test('fresh', () => {
   const old = db()
   event(old, '2026-10-02 10:00:00', 'coo_lite')
   expect(drift(old, REGISTRY.filter((e) => e.name === 'director'), NOW)).toEqual([])
-})
-
-test('growth_lead is silent only after a growth plan', () => {
-  const d = db()
-  const growth = REGISTRY.filter((e) => e.name === 'growth_lead')
-  const comms = (title: string, step: number) => d.exec(`INSERT INTO plans (pipe_id, template, state, queued_at, step, title)
-    VALUES ((SELECT id FROM pipes WHERE name = 'comms'), 'comms', 'queued', '2026-10-01', ${String(step)}, '${title}')`)
-  expect(drift(d, growth, NOW)).toEqual([])
-  comms('scorecard 2026-09-28', 9)
-  expect(drift(d, growth, NOW)).toEqual([])
-  comms('growth 2026-10-01', 7)
-  expect(drift(d, growth, NOW)).toEqual([{ name: 'growth_lead', state: 'silent', detail: "no row in runs WHERE seat = 'growth_lead'" }])
 })
 
 test('D4 a card opened without its sheet is seen', () => {

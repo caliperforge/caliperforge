@@ -15,7 +15,7 @@ import { fire, packet, planRow, refuse } from '../index.ts'
 import { digest, expected, listed, load, registered, rules, Seat, seat } from '../rules.ts'
 
 const root = join(import.meta.dirname, '../..')
-const SEATS = ['account_lead', 'brief_writer', 'claims_checker','design_lead', 'director', 'fetcher', 'fixer', 'fizz_generator', 'fizz_lean_generator', 'go_specialist', 'growth_lead', 'house_generator', 'kotlin_specialist',
+const SEATS = ['account_lead', 'brief_writer', 'claims_checker','design_lead', 'director', 'fetcher', 'fixer', 'fizz_generator', 'fizz_lean_generator', 'go_specialist', 'house_generator', 'kotlin_specialist',
   'lua_specialist', 'measurer', 'outside_specialist', 'php_specialist', 'precedent_writer', 'python_specialist', 'researcher', 'ruby_specialist', 'rust_specialist',
   'shape_compare', 'solana_specialist', 'solidity_specialist', 'swift_specialist', 'text_review', 'typescript_specialist', 'web_specialist', 'writer']
 const cwd = '/tmp/cf-seat'
@@ -372,6 +372,7 @@ test('seat() refuses one off the roster or with a drifted prompt', () => {
 
 test('each seat file lists one seat and hashes its own', () => {
   expect(listed(root).seats).toEqual(SEATS)
+  expect(() => seat(root, 'growth_lead')).toThrow('absent')
   expect(listed(root).digests).toEqual(expected(root))
   for (const name of SEATS) expect(seat(root, name).hash).toBe(digest(join(root, `rules/roster/${name}.yaml`)))
 })

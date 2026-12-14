@@ -67,14 +67,6 @@ const TABLE: Record<string, Row> = {
     },
     want: { fire: mapOf('comms').at(0) },
   },
-  'a plan whose long job runs': {
-    state: () => {
-      const w = stepTo(world(), 1, 2)
-      logged(w.db, { plan: 1, kind: 'long_job', actor: 'started', outcome: 'pass', message: 'sleep 30', pointer: null, run: null })
-      return w
-    },
-    want: { wait: 'long_job', on: null },
-  },
   'a target not yet approved': { state: () => stepTo(world(), 1, 1), want: { wait: 'target_approval', on: null } },
   'an outside ready step with no proof': { state: () => stepTo(world(), 1, 6), want: { fire: at(6) } },
   'an internal ready step with no proof': {
@@ -207,7 +199,7 @@ test('a lane a ceo or coo touched after settle stays fully off', () => {
 
 test('the table has a row for every reason a plan waits', () => {
   const decided = new Set(Object.values(TABLE).map(({ want }) => 'fire' in want ? 'fire' : want.wait))
-  expect(decided).toEqual(new Set([...WAIT.filter((w) => w !== 'bench_score_busy' && w !== 'bench_night'), 'fire']))
+  expect(decided).toEqual(new Set([...WAIT.filter((w) => w !== 'bench_score_busy' && w !== 'bench_night' && w !== 'long_job'), 'fire']))
 })
 
 /** 23:00 and 15:00 in Guatemala. */

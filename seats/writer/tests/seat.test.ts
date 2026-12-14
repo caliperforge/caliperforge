@@ -77,7 +77,7 @@ test('catchup D5: each example parses with a from and a to', () => {
 })
 
 test('modes D3: weekly examples are first person, for substack', () => {
-  expect(modeFile('weekly')).toContain('comms/voice-notes.md')
+  expect(modeFile('weekly')).not.toContain('comms/voice-notes.md')
   for (const example of examples('weekly')) for (const part of [/\bI\b/, /## Script/, /dest: substack/]) expect(example).toMatch(part)
 })
 

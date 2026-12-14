@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { shell } from '../rails/ci-green/index.ts'
 import type { Outcome } from '../sequencer/kind.ts'
-import type { Source } from './research.ts'
+import type { Source } from './account.ts'
 
 const flat = (s: string): string => s.replace(/\s+/g, ' ').trim()
 

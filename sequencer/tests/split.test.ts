@@ -21,7 +21,6 @@ import { gates } from '../../store/approvals.ts'
 import { pushedRow } from '../../store/deliverables.ts'
 import { record } from '../../store/files.ts'
 import { builder } from '../../templates/pr-path.ts'
-import { question } from '../../templates/research.ts'
 import { refile } from '../../cli/refile.ts'
 import { measure } from '../steps.ts'
 import { logged, ofKind, pointers, runLogged, runRows } from '../../store/events.ts'
@@ -219,12 +218,10 @@ test('D1, D2: a research part asks its own question', () => {
   const asked = '**Question:** parent q\n**Would be wrong if:** parent w\n**Done when:** parent d\n'
   put(w.root, ID, 'ask.md', `# t\n\n${asked}\n## Answer from the director (2026-11-08)\n\n${asked}`)
   parted(w.db, w.root, { ...plan(w.db, ID), template: 'research' }, split(PARTS) ?? [], watched([], w.root, ID))
-  const a = partPlan(w, 0) ?? 0
-  expect(question(w.root, plan(w.db, a))).toMatchObject({ outcome: 'pass' })
-  const json = maybe(w.root, a, 'question.json') ?? ''
-  expect(JSON.parse(json)).toEqual({ question: 'the machine files each part',
-    wrong_if: 'it leaves out what this part asks, or answers what another part of #34 asks', done_when: 'two issues exist' })
-  for (const parent of ['parent q', 'parent w', 'parent d']) expect(json).not.toContain(parent)
+  const body = (allParts(w.db).find((p) => p.parent === ID && p.n === 0)?.body ?? '').split('## Parent ticket')[0] ?? ''
+  for (const line of ['**Question:** the machine files each part', '**Done when:** two issues exist',
+    '**Would be wrong if:** it leaves out what this part asks, or answers what another part of #34 asks']) expect(body).toContain(line)
+  for (const parent of ['parent q', 'parent w', 'parent d']) expect(body).not.toContain(parent)
 })
 
 test('a parent After: line gates no part', async () => {

@@ -23,7 +23,7 @@ import { tally } from '../store/record.ts'
 import { backfillTickets } from '../store/tickets.ts'
 import { backfill } from '../store/transcript.ts'
 import { actors, actorSection, byType, type ByType, caught, caughtSection, costs, costSection, crashes, day, fileWaits, halted, hands, healthSection, heavySection, heldBy, laneLine,
-  measured, misses, missSection, open as openPlans, rulings, section, tail, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
+  misses, missSection, open as openPlans, rulings, section, tail, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
 import { briefCostSection } from './brief-cost.ts'
 import { fuzzerSection, runsDir } from './fuzzer.ts'
 import { paydeskRuns, paydeskSection } from './paydesk-runs.ts'
@@ -36,7 +36,6 @@ import { desk, gh } from './gh.ts'
 import { greptileLine } from './greptile.ts'
 import { write as writeMap } from './map.ts'
 import { ack, line, unread } from './inbox.ts'
-import { measureLine } from './measured.ts'
 import { memorySection } from './memory.ts'
 import { openingLines } from './openings.ts'
 import { outsideSection } from './outside.ts'
@@ -254,6 +253,5 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     out(directorSection(directorDays(handle, now), now))
     out(actorSection(actors(handle, now), hands(now, gh)))
     out(ticketSection(tickets(handle)))
-    out(measureLine(measured(handle, now)))
   })
 }

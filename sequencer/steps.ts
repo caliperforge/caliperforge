@@ -31,7 +31,6 @@ import { hold, restart } from './hold.ts'
 import { raised } from './parks.ts'
 import { publish } from './site.ts'
 import { unmet } from './unmet.ts'
-import { running } from './long-job.ts'
 
 interface StepMap {
   steps: Step[]
@@ -75,7 +74,6 @@ export function blocked(db: Db, plan: PlanRow): Wait | null {
   if (step.name === 'ruling') return internal(plan) || approved(db, plan) || up(db, plan) ? null : 'target_approval'
   if (step.name === 'ready') return unready(db, plan) ? 'ready_proof' : null
   if (target(db, plan)?.state === 'parked' && !rechecks(db, plan)) return 'target_parked'
-  if (running(db, plan)) return 'long_job'
   return overlapping(db, plan) === null ? null : 'file_overlap'
 }
 

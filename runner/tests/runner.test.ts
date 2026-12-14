@@ -16,7 +16,7 @@ import { digest, expected, listed, load, registered, rules, Seat, seat } from '.
 
 const root = join(import.meta.dirname, '../..')
 const SEATS = ['account_lead', 'brief_writer', 'claims_checker','design_lead', 'director', 'fetcher', 'fixer', 'fizz_generator', 'fizz_lean_generator', 'go_specialist', 'house_generator', 'kotlin_specialist',
-  'lua_specialist', 'outside_specialist', 'php_specialist', 'precedent_writer', 'python_specialist', 'researcher', 'ruby_specialist', 'rust_specialist',
+  'lua_specialist', 'outside_specialist', 'php_specialist', 'precedent_writer', 'python_specialist', 'ruby_specialist', 'rust_specialist',
   'shape_compare', 'solana_specialist', 'solidity_specialist', 'swift_specialist', 'text_review', 'typescript_specialist', 'web_specialist', 'writer']
 const cwd = '/tmp/cf-seat'
 const TRANSCRIPT = '/tmp/cf-seat/run.transcript.jsonl'
@@ -151,14 +151,6 @@ test('D2 D3 the gate admits a gh api read and denies its writes', () => {
 test('D4 gh outside gh api is denied whatever pattern is held', () => {
   for (const tools of [['Bash(gh api:*)'], ['Bash(gh:*)']]) {
     for (const command of ['gh pr comment 1', 'gh issue create']) expect(gate(held(tools), bash(command))).toMatchObject(denied)
-  }
-})
-
-test('the researcher reads a job log, no gh run, pipe or write', () => {
-  const p = held(seat(root, 'researcher').manifest.tools)
-  expect(gate(p, bash('gh api repos/o/r/actions/jobs/1/logs'))).toEqual({ continue: true })
-  for (const command of ['gh run view 1 --repo o/r --log', 'gh api repos/o/r/actions/jobs/1/logs | grep phase', 'gh api -X POST repos/o/r/issues']) {
-    expect(gate(p, bash(command))).toMatchObject(denied)
   }
 })
 

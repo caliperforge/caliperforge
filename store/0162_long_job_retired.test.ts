@@ -1,0 +1,78 @@
+import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect, it } from 'vitest'
+import { fresh } from '../checks/sqlite.ts'
+import { planRow } from '../runner/index.ts'
+import { decided, decisions, type Decision } from './decisions.ts'
+import { setting } from './drift.ts'
+import { migrate, open, type Db } from './index.ts'
+import { PlanRow, waiting, type Wait } from './plans.ts'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const schema = join(root, 'schema')
+const job = 'long_job' as Wait
+
+function at0161(): Db {
+  const old = mkdtempSync(join(tmpdir(), 'cf-0161-'))
+  for (const file of readdirSync(schema).filter((f) => f.endsWith('.sql') && f < '0162')) copyFileSync(join(schema, file), join(old, file))
+  const db = open(':memory:')
+  migrate(db, old)
+  return db
+}
+
+const all = (db: Db): Record<string, unknown>[] => db.prepare('SELECT * FROM plans ORDER BY id').all() as Record<string, unknown>[]
+const row = (plan: number, wait_reason: Decision['wait_reason']): Decision =>
+  ({ plan, step: 0, wait_reason, verb: 'next', why: 'waits on its job', evidence: null, tokens: 0 })
+
+function seeded(): { db: Db; long: number; night: number } {
+  const db = at0161()
+  const long = planRow(db)
+  const night = planRow(db)
+  waiting(db, [{ plan: long, why: job }, { plan: night, why: 'bench_night' }])
+  decided(db, row(long, job))
+  return { db, long, night }
+}
+
+it('clears long_job waits and keeps every other column', () => {
+  const { db } = seeded()
+  const before = all(db)
+  expect(migrate(db, schema)).toEqual(['0162_long_job_retired.sql'])
+  expect(all(db)).toEqual([{ ...before[0], wait_reason: null }, before[1]])
+  expect(migrate(db, schema)).toEqual([])
+})
+
+it('refuses long_job in plans and PlanRow', () => {
+  const { db, night } = seeded()
+  migrate(db, schema)
+  expect(() => { waiting(db, [{ plan: night, why: job }]) }).toThrow(/CHECK constraint/)
+  expect(() => PlanRow.parse({ ...all(db)[1], wait_reason: job })).toThrow()
+})
+
+it('deletes research.long_job_seconds', () => {
+  const { db } = seeded()
+  expect(setting(db, 'research.long_job_seconds')).toBe('14400')
+  migrate(db, schema)
+  expect(setting(db, 'research.long_job_seconds')).toBeUndefined()
+  expect(setting(fresh(schema), 'research.long_job_seconds')).toBeUndefined()
+})
+
+it('reads a past long_job decision back unchanged', () => {
+  const { db, long } = seeded()
+  migrate(db, schema)
+  expect(decisions(db, long)).toEqual([row(long, job)])
+})
+
+it('rebuilds plans with both indexes and all three triggers', () => {
+  const { db } = seeded()
+  migrate(db, schema)
+  expect(db.prepare("SELECT type, name FROM sqlite_master WHERE tbl_name = 'plans' AND type IN ('index', 'trigger') ORDER BY name").all())
+    .toEqual([
+      { type: 'trigger', name: 'plans_held_on_entry' },
+      { type: 'trigger', name: 'plans_held_on_exit' },
+      { type: 'trigger', name: 'plans_leave_batch_on_approval' },
+      { type: 'index', name: 'plans_one_comms' },
+      { type: 'index', name: 'plans_one_per_issue' },
+    ])
+})

@@ -199,7 +199,7 @@ test('a lane a ceo or coo touched after settle stays fully off', () => {
 
 test('the table has a row for every reason a plan waits', () => {
   const decided = new Set(Object.values(TABLE).map(({ want }) => 'fire' in want ? 'fire' : want.wait))
-  expect(decided).toEqual(new Set([...WAIT.filter((w) => w !== 'bench_score_busy' && w !== 'bench_night' && w !== 'long_job'), 'fire']))
+  expect(decided).toEqual(new Set([...WAIT.filter((w) => w !== 'bench_score_busy' && w !== 'bench_night'), 'fire']))
 })
 
 /** 23:00 and 15:00 in Guatemala. */

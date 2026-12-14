@@ -38,3 +38,8 @@ export function under(db: Db, now = new Date()): boolean {
   addSpell(db, now.toISOString(), mb)
   return true
 }
+
+/** The tick.log line of a tick that starts under `host.min_free_mb`, or null when it may run. */
+export function skipped(db: Db, now = new Date()): string | null {
+  return under(db, now) ? `tick skipped: under host.min_free_mb ${String(count(db, 'host.min_free_mb'))} MB\n` : null
+}

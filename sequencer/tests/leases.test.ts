@@ -265,7 +265,7 @@ test('tick.sh leaves CARGO_TARGET_DIR unset for each job', async () => {
   expect(readFileSync(found, 'utf8')).toBe('unset')
 })
 
-test('tick.sh starts no third tick while two are running', async () => {
+test('tick.sh starts a third tick while two are running', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cf-tick-'))
   const pids = join(dir, 'pids')
   for (const sub of ['launchd', 'cli']) mkdirSync(join(dir, sub))
@@ -276,15 +276,11 @@ test('tick.sh starts no third tick while two are running', async () => {
   const skips = (): string[] =>
     readFileSync(join(dir, '.cf/tick.log'), 'utf8').split('\n').filter((line) => line.startsWith('tick skipped'))
 
-  for (const want of [1, 2]) {
+  for (const want of [1, 2, 3]) {
     execFileSync('/bin/sh', [join(dir, 'launchd/tick.sh')])
     for (let at = 0; at < 40 && started().length < want; at += 1) await sleep(100)
     expect(started()).toHaveLength(want)
   }
   expect(skips()).toEqual([])
-  execFileSync('/bin/sh', [join(dir, 'launchd/tick.sh')])
-  await sleep(1000)
-  expect(started()).toHaveLength(2)
-  expect(skips()).toEqual(['tick skipped: 2 ticks running'])
   for (const pid of started()) process.kill(Number(pid))
 })

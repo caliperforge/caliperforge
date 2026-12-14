@@ -613,14 +613,14 @@ async function unbuiltStop() {
 }
 
 async function named() {
-  for (const [at, step] of [['gather', 0], ['grow', 7], ['soon', 7]] as const) {
+  for (const [at, step] of [['gather', 0], ['capture', 6], ['grow', 6]] as const) {
     const { db, home } = seeded('1')
-    db.exec("DELETE FROM runs; UPDATE plans SET template = 'comms', step = 7 WHERE id = 7")
-    put(home, 7, 'refusal.md', 'step 7 grow refused by growth_lead\n')
+    db.exec("DELETE FROM runs; UPDATE plans SET template = 'comms', step = 6 WHERE id = 7")
+    put(home, 7, 'refusal.md', 'step 6 capture refused by typescript_specialist\n')
     await run(db, home, (REPLY.rule ?? '').replace('resume at: step 2', `resume at: ${at}`))
     expect(plan7(db)).toMatchObject({ step, held_by: null })
     expect(row(db).state).not.toBe('blocked_on_ceo')
-    if (step === 0) expect(eventsOf(db, 7, 'return').at(-1)).toMatchObject({ actor: 'director', message: 'step 7 → 0' })
+    if (step === 0) expect(eventsOf(db, 7, 'return').at(-1)).toMatchObject({ actor: 'director', message: 'step 6 → 0' })
   }
 }
 

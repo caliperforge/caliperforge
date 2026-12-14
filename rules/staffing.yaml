@@ -113,8 +113,6 @@
 - { template: comms, step: 4, seat: typescript_specialist }
 - { template: comms, step: 5, seat: typescript_specialist }
 - { template: comms, step: 6, seat: typescript_specialist }
-- { template: comms, step: 7, seat: growth_lead }
-- { template: comms, step: 8, seat: typescript_specialist }
 - { template: bench, step: 1, key: fizz, seat: fizz_generator }
 - { template: bench, step: 1, key: fizz_lean, seat: fizz_lean_generator }
 - { template: bench, step: 1, key: fizz_lean_v5, seat: fizz_lean_generator }

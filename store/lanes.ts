@@ -9,7 +9,7 @@ const LANE_LABEL = /^lane:([a-z]+)$/
 
 const PRIORITY_LABEL = /^P([0-9])$/
 
-export const LANES = ['machine', 'loupe', 'comms', 'research', 'uniswap', 'bench', 'site', 'rubin', 'bio', 'scrolls', 'fuzzrig', 'keychaindiff', 'paydesk'] as const
+export const LANES = ['machine', 'loupe', 'comms', 'research', 'bench', 'site', 'rubin', 'fuzzrig', 'keychaindiff', 'paydesk'] as const
 
 export type Lane = typeof LANES[number]
 
@@ -23,13 +23,10 @@ export const LANE: Record<Lane, { template: Template; seat: string; home: string
   machine: { template: 'pr_path', seat: 'typescript_specialist', home: 'caliperforge/caliperforge', pipe: 'internal' },
   comms: { template: 'comms', seat: 'typescript_specialist', home: 'caliperforge/caliperforge', pipe: 'internal' },
   research: { template: 'research', seat: 'typescript_specialist', home: 'caliperforge/caliperforge', pipe: 'research' },
-  uniswap: { template: 'pr_path', seat: 'python_specialist', home: 'caliperforge/v4-hook-index', pipe: 'uniswap' },
   bench: { template: 'pr_path', seat: 'solidity_specialist', home: 'caliperforge/fuzz-bench', pipe: 'bench' },
   site: { template: 'pr_path', seat: 'web_specialist', home: 'caliperforge/site', pipe: 'site' },
   loupe: { template: 'pr_path', seat: 'web_specialist', home: 'caliperforge/atelier-web', pipe: 'loupe' },
   rubin: { template: 'pr_path', seat: 'python_specialist', home: 'caliperforge/vo-conformance', pipe: 'rubin' },
-  bio: { template: 'pr_path', seat: 'python_specialist', home: 'caliperforge/vcf-conformance', pipe: 'bio' },
-  scrolls: { template: 'pr_path', seat: 'python_specialist', home: 'caliperforge/vesuvius-lab', pipe: 'scrolls' },
   fuzzrig: { template: 'pr_path', seat: 'typescript_specialist', home: 'caliperforge/fuzz-rig', pipe: 'fuzzrig' },
   keychaindiff: { template: 'pr_path', seat: 'typescript_specialist', home: 'caliperforge/keychain-diff', pipe: 'keychaindiff' },
   paydesk: { template: 'pr_path', seat: 'typescript_specialist', home: 'caliperforge/paydesk', pipe: 'paydesk' },

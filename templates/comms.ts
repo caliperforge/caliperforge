@@ -6,23 +6,22 @@ import type { Fired, Provider } from '../providers/kind.ts'
 import { read } from '../reviews/verdict.ts'
 import { CLOSING, listed, merged, subject } from '../sequencer/daily.ts'
 import type { Outcome } from '../sequencer/kind.ts'
-import { packed } from '../sequencer/pack.ts'
 import { prose } from '../sequencer/prose.ts'
 import { ran } from '../sequencer/seat.ts'
 import { staffed } from '../sequencer/staffing.ts'
-import { scripted, shift, sound, weekly } from '../sequencer/weekly.ts'
+import { scripted, sound, weekly } from '../sequencer/weekly.ts'
 import { drop, get, maybe, move, put } from '../sequencer/workspace.ts'
 import { edited, learningsIn, noted, proofed, returned } from '../store/desk.ts'
 import type { Run } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
-import { landedIn, packetOf, spanOf } from '../store/packet.ts'
+import { landedIn, packetOf } from '../store/packet.ts'
 import { planTitle, type PlanRow } from '../store/plans.ts'
 import { caught } from './catchup.ts'
 import { Fence, HEAD, noting, Stored } from './fence.ts'
 import { held } from './held.ts'
 import { ROOT, type Step } from './pr-path.ts'
 
-const SEATED = new Set(['draft', 'text_review', 'grow'])
+const SEATED = new Set(['draft', 'text_review'])
 
 function row(name: string, step: number): Step {
   const seat = staffed(ROOT, 'comms', step, null)?.seat
@@ -32,7 +31,7 @@ function row(name: string, step: number): Step {
 }
 
 /** A merge signal opens one of these. P7 fills the write-up and its voice fixtures. */
-export const steps: Step[] = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture', 'grow', 'pack'].map((name, i) => row(name, i))
+export const steps: Step[] = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture'].map((name, i) => row(name, i))
 
 export function gather(db: Db, root: string, plan: PlanRow): Outcome {
   const week = titled(db, plan, 'weekly')
@@ -43,8 +42,7 @@ export function gather(db: Db, root: string, plan: PlanRow): Outcome {
     put(root, plan.id, 'packet.json', JSON.stringify({ learnings, landed: landedIn(db, from, to) }))
     return { outcome: 'pass', spans: [], note: `${String(learnings.length)} date(s)` }
   }
-  const end = titled(db, plan, 'growth')?.slice('growth '.length)
-  const packet = end === undefined ? packetOf(db, plan.id) : spanOf(db, shift(end, -6), end)
+  const packet = packetOf(db, plan.id)
   put(root, plan.id, 'packet.json', JSON.stringify(packet))
   return { outcome: 'pass', spans: [], note: `${String(packet.landed.length)} landed, ${String(packet.refusals.length)} refused, ${String(Buffer.byteLength(JSON.stringify(packet)))} bytes` }
 }
@@ -102,16 +100,6 @@ export function titled(db: Db, plan: PlanRow, kind: string): string | null {
   return title?.startsWith(`${kind} `) === true ? title : null
 }
 
-const grown = (db: Db, plan: PlanRow): string | null => titled(db, plan, 'growth') ?? titled(db, plan, 'weekly')
-
-export async function grow(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider): Promise<Outcome> {
-  if (grown(db, plan) === null) return { outcome: 'pass', spans: [], note: 'skipped: not a growth or weekly plan' }
-  const fired = await ran(db, root, plan, step, provider, `# packet.json\n\n${get(root, plan.id, 'packet.json')}`, false)
-  if (fired.ended !== 'completed') return halted(step, fired)
-  put(root, plan.id, 'growth.md', fired.text)
-  return { outcome: 'pass', spans: [], note: `${step.runs}: growth.md written` }
-}
-
 const halted = (step: Step, fired: Fired): Outcome => ({ outcome: 'refuse', spans: [fired.stop_reason ?? 'seat.exit'], note: `${step.runs} ${fired.ended}` })
 
 function ruling(root: string, id: number): string {
@@ -140,7 +128,7 @@ function dated(root: string, plan: PlanRow, step: Step, text: string): Outcome {
 
 export async function draft(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider): Promise<Outcome> {
   const title = titled(db, plan, 'daily') ?? titled(db, plan, 'ship') ?? titled(db, plan, 'weekly') ?? titled(db, plan, 'catchup')
-  if (title === null && (titled(db, plan, 'growth') ?? titled(db, plan, 'scorecard')) !== null) return { outcome: 'pass', spans: [], note: 'not a post plan' }
+  if (title === null && titled(db, plan, 'scorecard') !== null) return { outcome: 'pass', spans: [], note: 'not a post plan' }
   if (title === null) {
     return { outcome: 'refuse', spans: ['plans'], note: `not a post plan: "${planTitle(db, plan.id) ?? 'no title'}" starts with none of ${Object.keys(MODES).join(', ')}` }
   }
@@ -176,22 +164,6 @@ export async function review(db: Db, root: string, plan: PlanRow, step: Step, pr
   drop(root, plan.id, 'refusal.md')
   drop(root, plan.id, 'refusal.prev.md')
   return { outcome: 'pass', spans: [], note: `${step.runs}: review.md written` }
-}
-
-/** A weekly plan's post already holds its plan id on the desk, so its pack row sits this far above it. */
-const PACK = 2_000_000
-
-export function pack(db: Db, root: string, plan: PlanRow): Outcome {
-  const title = grown(db, plan)
-  if (title === null) return { outcome: 'pass', spans: [], note: 'skipped: not a growth or weekly plan' }
-  const got = packed(maybe(root, plan.id, 'growth.md') ?? '')
-  if (got === null) return { outcome: 'refuse', spans: ['growth.md'], note: 'growth.md has no fence of a topic, 14 Notes of 31–60 words with no ?, replies and partners' }
-  const { topic, notes, replies, partners } = got
-  const work = /\d{4}-\d{2}-\d{2}$/.exec(title)?.[0] ?? plan.queued_at.slice(0, 10)
-  const id = title.startsWith('weekly ') ? PACK + plan.id : plan.id
-  proofed(db, { id, kind: 'growth', dest: 'pack', title: topic, dek: '', body: JSON.stringify({ notes, replies, partners }), sources: '[]', checks: '[]',
-    work_date: work, written_date: new Date().toISOString().slice(0, 10) })
-  return { outcome: 'pass', spans: [], note: `desk_posts ${String(id)} pack in proof for ${work}` }
 }
 
 const FIELDS = ['title', 'dek', 'body'] as const

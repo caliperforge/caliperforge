@@ -34,13 +34,10 @@ test('the store ships three lanes, one each, 07:00 to 22:00',() => {
       { name: 'pr-path', enabled: 1, window_start: '07:00', window_end: '22:00', max_concurrent: 1 },
       { name: 'comms', enabled: 1, window_start: '07:00', window_end: '22:00', max_concurrent: 1 },
       { name: 'research', enabled: 1, window_start: '07:00', window_end: '22:00', max_concurrent: 1 },
-      { name: 'uniswap', enabled: 0, window_start: '07:00', window_end: '22:00', max_concurrent: 1 },
       { name: 'bench', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
       { name: 'site', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 1 },
       { name: 'rubin', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
-      { name: 'bio', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
       { name: 'refuzz', enabled: 0, window_start: '22:00', window_end: '06:00', max_concurrent: 1 },
-      { name: 'scrolls', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
       { name: 'fuzzrig', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
       { name: 'keychaindiff', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
       { name: 'paydesk', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
@@ -53,11 +50,11 @@ test('one zone row, Guatemala, and every window reads it',() => {
   expect(settingKeys(db, 'tick.zone*')).toHaveLength(1)
   expect(hhmm(db, OPENS)).toBe('07:00')
   expect(hhmm(db, new Date('2026-09-19T03:59:00.000Z'))).toBe('21:59')
-  expect(openPipes(db, hhmm(db, new Date('2026-09-18T12:59:00.000Z'))).map((p) => p.name)).toEqual(['bench', 'site', 'rubin', 'bio', 'scrolls', 'fuzzrig', 'keychaindiff', 'paydesk'])
+  expect(openPipes(db, hhmm(db, new Date('2026-09-18T12:59:00.000Z'))).map((p) => p.name)).toEqual(['bench', 'site', 'rubin', 'fuzzrig', 'keychaindiff', 'paydesk'])
   expect(openPipes(db, hhmm(db, OPENS)).map((p) => p.name))
-    .toEqual(['pr-path', 'comms', 'research', 'bench', 'site', 'rubin', 'bio', 'scrolls', 'fuzzrig', 'keychaindiff', 'paydesk'])
+    .toEqual(['pr-path', 'comms', 'research', 'bench', 'site', 'rubin', 'fuzzrig', 'keychaindiff', 'paydesk'])
   expect(openPipes(db, hhmm(db, new Date('2026-09-19T04:01:00.000Z'))).map((p) => p.name))
-    .toEqual(['bench', 'site', 'rubin', 'bio', 'scrolls', 'fuzzrig', 'keychaindiff', 'paydesk'])
+    .toEqual(['bench', 'site', 'rubin', 'fuzzrig', 'keychaindiff', 'paydesk'])
 })
 
 test('a lane with no template reads as on, nothing queued',async () => {
@@ -66,17 +63,17 @@ test('a lane with no template reads as on, nothing queued',async () => {
   const root = mkdtempSync(join(tmpdir(), 'cf-pipes-'))
   expect(await tick(db, root, stub(CARRIED), OPENS)).toEqual([])
   const would = dry(db, OPENS)
-  expect(would).toMatchObject({ hhmm: '07:00', zone: -360, cap: 3, pipes: 11, would: [] })
+  expect(would).toMatchObject({ hhmm: '07:00', zone: -360, cap: 3, pipes: 9, would: [] })
   expect(would.quiet).toEqual([
     { pipe: 'pr-path', live: 0, ready: 0 }, { pipe: 'comms', live: 0, ready: 0 },
     { pipe: 'research', live: 0, ready: 0 }, { pipe: 'bench', live: 0, ready: 0 },
-    { pipe: 'site', live: 0, ready: 0 }, { pipe: 'rubin', live: 0, ready: 0 }, { pipe: 'bio', live: 0, ready: 0 },
-    { pipe: 'scrolls', live: 0, ready: 0 }, { pipe: 'fuzzrig', live: 0, ready: 0 }, { pipe: 'keychaindiff', live: 0, ready: 0 },
+    { pipe: 'site', live: 0, ready: 0 }, { pipe: 'rubin', live: 0, ready: 0 },
+    { pipe: 'fuzzrig', live: 0, ready: 0 }, { pipe: 'keychaindiff', live: 0, ready: 0 },
     { pipe: 'paydesk', live: 0, ready: 0 },
   ])
-  expect(dryLines(would)).toBe('tick --dry\t07:00 utc-06:00\tcap 3\t11 pipe(s) open\n'
+  expect(dryLines(would)).toBe('tick --dry\t07:00 utc-06:00\tcap 3\t9 pipe(s) open\n'
     + '  pr-path\ton, nothing queued\n  comms\ton, nothing queued\n  research\ton, nothing queued\n  bench\ton, nothing queued\n'
-    + '  site\ton, nothing queued\n  rubin\ton, nothing queued\n  bio\ton, nothing queued\n  scrolls\ton, nothing queued\n'
+    + '  site\ton, nothing queued\n  rubin\ton, nothing queued\n'
     + '  fuzzrig\ton, nothing queued\n  keychaindiff\ton, nothing queued\n  paydesk\ton, nothing queued\n')
 })
 
@@ -98,13 +95,12 @@ test('the cap goes to steppable lanes; a missed one says so',() => {
   queued(db, 2, 'research', 'pr_path')
   const would = dry(db, OPENS)
   expect(would.cap).toBe(1)
-  expect(would.pipes).toBe(11)
+  expect(would.pipes).toBe(9)
   expect(would.would).toEqual([{ pipe: 'comms', plan: 1, step: 0, template: 'pr_path' }])
   expect(would.quiet).toEqual([
     { pipe: 'pr-path', live: 0, ready: 0 }, { pipe: 'research', live: 1, ready: 1 },
     { pipe: 'bench', live: 0, ready: 0 }, { pipe: 'site', live: 0, ready: 0 },
-    { pipe: 'rubin', live: 0, ready: 0 }, { pipe: 'bio', live: 0, ready: 0 },
-    { pipe: 'scrolls', live: 0, ready: 0 }, { pipe: 'fuzzrig', live: 0, ready: 0 },
+    { pipe: 'rubin', live: 0, ready: 0 }, { pipe: 'fuzzrig', live: 0, ready: 0 },
     { pipe: 'keychaindiff', live: 0, ready: 0 }, { pipe: 'paydesk', live: 0, ready: 0 },
   ])
   expect(dryLines(would)).toContain('  research\ton, 1 ready, cap spent on a lower lane\n')

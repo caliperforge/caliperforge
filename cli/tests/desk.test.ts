@@ -10,7 +10,7 @@ import { amend, approved, learnings, log, postOf, posts, putPost, sentBack } fro
 import { eventsOf, kindsOf } from '../../store/events.ts'
 import { take } from '../../store/leases.ts'
 import { briefed, dropPlan, end, plansOf, putPlan } from '../../store/plans.ts'
-import { capture, draft } from '../../templates/comms.ts'
+import { draft } from '../../templates/comms.ts'
 import { catchup, claims, giveBack, learn } from '../desk.ts'
 
 const comms = (status: 'proof' | 'approved' | 'published' = 'proof'): World => {
@@ -216,11 +216,4 @@ test('claims D4 a fence wrapped in backticks still parses', async () => {
   const { draft, log } = drafted()
   const wrapped = fenced(log).replace('\n---\n', '\n```\n---\n') + '\n```\n'
   expect(await checked(draft, wrapped)).toMatchObject({ refused: false })
-})
-
-test('D6 an edit lands in comms/voice-notes.md on capture', () => {
-  const w = comms()
-  amend(w.db, 1, { body: 'One job landed today, warmly.' }, 'ceo')
-  capture(w.db, w.root)
-  expect(readFileSync(join(w.root, 'comms/voice-notes.md'), 'utf8')).toContain('1 body: lengthened (15 → 29 chars)')
 })

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -93,7 +93,7 @@ test('dailyLogs D1 D4: a daily logs items and writes its post', async () => {
   expect(posts(w.db).map(({ id }) => ({ id }))).toEqual([{ id: 1 }, { id: 2 }])
   expect(postOf(w.db, 1)).toMatchObject({ kind: 'daily', status: 'proof' })
   expect(learned(w)).toEqual([{ date: local(w), numbers: '[]', items: JSON.stringify(items('a', 'b', 'c')), sources: '[]' }])
-  expect(existsSync(join(w.root, 'comms/voice-notes.md'))).toBe(false)
+  expect(readdirSync(w.root)).not.toContain('comms')
 })
 
 test('two ticks past 20:30 on one local day file one daily plan', async () => {

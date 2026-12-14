@@ -141,10 +141,10 @@ test('D4 a halted second issue holds the After for the COO', () => {
 })
 
 test('a comms plan steps through templates/comms.ts', () => {
-  for (const n of [0, 1, 2, 3, 4, 5, 6]) expect(mapOf('comms').at(n)).toEqual(comms[n])
+  for (const n of [0, 1, 2, 3, 4, 5]) expect(mapOf('comms').at(n)).toEqual(comms[n])
   expect(mapOf('comms').steps.map((s) => [s.step, s.name])).toEqual(
-    ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture'].map((name, i) => [i, name]))
-  expect(() => mapOf('comms').at(7)).toThrow('comms has no step 7')
+    ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish'].map((name, i) => [i, name]))
+  expect(() => mapOf('comms').at(6)).toThrow('comms has no step 6')
   expect(mapOf('comms').steps.filter((s) => s.fires !== 'kernel')).toMatchObject([
     { step: 1, name: 'draft', fires: 'seat', runs: 'writer' }, { step: 3, name: 'text_review', fires: 'seat', runs: 'text_review' }])
 })

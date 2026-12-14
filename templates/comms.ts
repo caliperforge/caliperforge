@@ -1,5 +1,3 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import type { Landed } from '../cli/batch.ts'
 import type { Fired, Provider } from '../providers/kind.ts'
@@ -11,7 +9,7 @@ import { ran } from '../sequencer/seat.ts'
 import { staffed } from '../sequencer/staffing.ts'
 import { scripted, sound, weekly } from '../sequencer/weekly.ts'
 import { drop, get, maybe, move, put } from '../sequencer/workspace.ts'
-import { edited, learningsIn, noted, proofed, returned } from '../store/desk.ts'
+import { learningsIn, noted, proofed, returned } from '../store/desk.ts'
 import type { Run } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { landedIn, packetOf } from '../store/packet.ts'
@@ -31,7 +29,7 @@ function row(name: string, step: number): Step {
 }
 
 /** A merge signal opens one of these. P7 fills the write-up and its voice fixtures. */
-export const steps: Step[] = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture'].map((name, i) => row(name, i))
+export const steps: Step[] = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish'].map((name, i) => row(name, i))
 
 export function gather(db: Db, root: string, plan: PlanRow): Outcome {
   const week = titled(db, plan, 'weekly')
@@ -164,30 +162,4 @@ export async function review(db: Db, root: string, plan: PlanRow, step: Step, pr
   drop(root, plan.id, 'refusal.md')
   drop(root, plan.id, 'refusal.prev.md')
   return { outcome: 'pass', spans: [], note: `${step.runs}: review.md written` }
-}
-
-const FIELDS = ['title', 'dek', 'body'] as const
-
-function pattern(draft: number, edit: number): string {
-  if (edit === 0) return 'cut'
-  if (edit * 10 < draft * 9) return 'shortened'
-  if (edit * 10 > draft * 11) return 'lengthened'
-  return 'reworded'
-}
-
-export function capture(db: Db, root: string): Outcome {
-  const today = new Date().toISOString().slice(0, 10)
-  const path = join(root, 'comms/voice-notes.md')
-  const had = existsSync(path) ? readFileSync(path, 'utf8').split('\n') : null
-  const lines = edited(db).flatMap((row) => FIELDS.flatMap((field) => {
-    const edit = row[`edited_${field}`]
-    if (edit === null) return []
-    const note = row.note === null ? '' : ` — note: ${row.note.trim().replace(/\s*[\r\n]\s*/g, ' ')}`
-    return [`- ${today} ${String(row.id)} ${field}: ${pattern(row[field].length, edit.length)} (${String(row[field].length)} → ${String(edit.length)} chars)${note}`]
-  })).filter((line) => had?.includes(line) !== true)
-  if (lines.length > 0) {
-    mkdirSync(dirname(path), { recursive: true })
-    appendFileSync(path, `${had === null ? '# Voice notes\n\n' : ''}${lines.join('\n')}\n`)
-  }
-  return { outcome: 'pass', spans: [], note: `${String(lines.length)} voice note(s) added` }
 }

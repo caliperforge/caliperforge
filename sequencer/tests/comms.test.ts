@@ -21,7 +21,7 @@ import { rule } from '../rule.ts'
 import { afresh, drop, FORK, get, git, maybe, put } from '../workspace.ts'
 import { plan, reads, stub, world, type World } from './world.ts'
 
-const NAMES = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish', 'capture']
+const NAMES = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish']
 
 const refusal = (w: World, blip: number, at = new Date().toISOString().replace('T', ' ').slice(0, 19)): number =>
   refusalAt(w.db, 1, blip, at)
@@ -93,7 +93,7 @@ test('dailyLogs D1 D4: a daily logs items and writes its post', async () => {
   expect(posts(w.db).map(({ id }) => ({ id }))).toEqual([{ id: 1 }, { id: 2 }])
   expect(postOf(w.db, 1)).toMatchObject({ kind: 'daily', status: 'proof' })
   expect(learned(w)).toEqual([{ date: local(w), numbers: '[]', items: JSON.stringify(items('a', 'b', 'c')), sources: '[]' }])
-  expect(readFileSync(join(w.root, 'comms/voice-notes.md'), 'utf8')).toBe(`# Voice notes\n\n- ${today} 2 title: lengthened (7 → 13 chars)\n`)
+  expect(readdirSync(w.root)).not.toContain('comms')
 })
 
 test('two ticks past 20:30 on one local day file one daily plan', async () => {

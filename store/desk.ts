@@ -13,11 +13,6 @@ export interface Edited {
   note: string | null
 }
 
-export function edited(db: Db): Edited[] {
-  return db.prepare(`SELECT id, title, dek, body, edited_title, edited_dek, edited_body, note FROM desk_posts
-    WHERE edited_title IS NOT NULL OR edited_dek IS NOT NULL OR edited_body IS NOT NULL ORDER BY id`).all() as Edited[]
-}
-
 export interface Post extends Edited {
   kind: string
   dest: 'site' | 'substack' | 'note' | 'pack' | 'scorecard' | 'paste'

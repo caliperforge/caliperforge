@@ -5,7 +5,7 @@ import { migrate, open, type Db } from '../../store/index.ts'
 import { get } from '../../store/lanes.ts'
 import { spell } from '../../store/readings.ts'
 import { mechanisms } from '../drift.ts'
-import { available, memory, under } from '../memory.ts'
+import { available, memory, skipped, under } from '../memory.ts'
 
 const repo = join(import.meta.dirname, '../..')
 
@@ -59,6 +59,17 @@ it('a check at the floor ends the spell; the next opens anew', () => {
   expect(under(d, new Date('2026-12-07T10:10:00Z'))).toBe(true)
   expect(ofKind(d, 'memory_wait')).toHaveLength(2)
   expect(spell(d)).toEqual({ started: '2026-12-07T10:10:00.000Z', lowest: 2000 })
+})
+
+it('a tick under the floor skips with one line, over it runs', () => {
+  const low = db()
+  reads(3000)
+  expect(skipped(low)).toBe('tick skipped: under host.min_free_mb 4096 MB\n')
+  expect(ofKind(low, 'memory_wait')).toHaveLength(1)
+  const high = db()
+  reads(5000)
+  expect(skipped(high)).toBeNull()
+  expect(ofKind(high, 'memory_wait')).toEqual([])
 })
 
 it('host.min_free_mb seeds 4096 and memory_wait is registered', () => {

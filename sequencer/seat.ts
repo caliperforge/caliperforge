@@ -406,8 +406,8 @@ async function fireReview(db: Db, root: string, plan: PlanRow, step: Step, provi
   }
   const as = step.mode === 'review' && internal(plan) === (step.seat === 'typescript_specialist') ? step.seat : undefined
   try {
-    const { verdict, outcome } = await judge(db, root, step.runs, plan.id, input, provider, transcriptOf(root, plan.id, step.step), as,
-      staffedOn(db, root, plan, step.step))
+    const fire = (): ReturnType<typeof judge> => judge(db, root, step.runs, plan.id, input, provider, transcriptOf(root, plan.id, step.step), as, staffedOn(db, root, plan, step.step))
+    const { verdict, outcome } = await fire().catch((error: unknown) => { if (String(error).includes(LOCKED)) throw error; return fire() })
     if (outcome.outcome === 'pass') regated(db, plan.id, step.step, verdict, input.prior, input.tree)
     put(root, plan.id, `step-${String(step.step)}.verdict.md`, verdictText(outcome))
     left(root, plan.id, outcome)

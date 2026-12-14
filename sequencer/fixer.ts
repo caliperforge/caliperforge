@@ -25,7 +25,6 @@ import { closed } from './closed.ts'
 import { coder, repaired } from './coder.ts'
 import { hold, restart, unhold } from './hold.ts'
 import { CUT, moved } from './moved.ts'
-import { output } from './output.ts'
 import { barred, filed, returned } from './park.ts'
 import { prose } from './prose.ts'
 import { WIRE, type Wire } from './push.ts'
@@ -138,12 +137,10 @@ async function ask(db: Db, root: string, plan: PlanRow, decision: { why: string 
   const { manifest, prompt, hash } = seat(root, 'fixer')
   const dir = planDir(root, plan.id)
   const tools = m === 'live' && to === null ? manifest.tools : manifest.tools.filter((t) => ['Read', 'Glob', 'Grep'].includes(t))
-  const out = output(root, plan)
   const fired = await provider.fire({
     ...packet({ ...manifest, tools }, prompt, tight(root), issue(db, root, plan, decision, m, to), dir, pending(dir, 'fixer'),
-      false, out === null ? manifest.write_paths : [...manifest.write_paths, out]),
+      false, manifest.write_paths),
     wall: Math.min(wall(db), FIX_WALL),
-    ...(out === null ? {} : { reads: [out] }),
   })
   recorded(db, plan.id, plan.step, 'fixer', hash, provider.name, manifest, fired)
   return { got: fired.ended === 'completed' ? read(fired.text) : null, tokens: fired.usage.input + fired.usage.output }

@@ -1,5 +1,4 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import type { Packet, Provider } from '../../providers/kind.ts'
@@ -7,7 +6,6 @@ import { shape, split, STANDING, unclear, wide } from '../brief.ts'
 import { tick } from '../index.ts'
 import { assembly, onto } from '../home.ts'
 import { following, languages, parted, released } from '../split.ts'
-import { inputs } from '../output.ts'
 import { built, MEASURE, UNBUILT, WHY } from '../reroute.ts'
 import { upsertRule } from '../../store/index.ts'
 import { refilled } from '../refill.ts'
@@ -191,7 +189,8 @@ test("a part's ask lists the parent brief's files; one brief run", async () => {
 test("a part queued on a landing lists the parent brief's files", async () => {
   const w = await readSplit()
   landing(w, 0, [])
-  expect(maybe(w.root, partPlan(w, 1) ?? 0, 'ask.md')?.endsWith(READ)).toBe(true)
+  const { title, body } = allParts(w.db).find((p) => p.parent === ID && p.n === 1) ?? { title: '', body: '' }
+  expect(maybe(w.root, partPlan(w, 1) ?? 0, 'ask.md')).toBe(`# ${title}\n\n${body.trimEnd()}${READ}`)
 })
 
 test('parentCarried', () => {
@@ -211,18 +210,6 @@ test('parentCut', async () => {
   const body = allParts(w.db).find((p) => p.parent === ID && p.n === 0)?.body ?? ''
   expect(body).toContain(`## Parent ticket\n\n${'a'.repeat(6000)}\ncut, see #34`)
   expect(body).not.toContain('~')
-})
-
-test('D1, D2: a research part asks its own question', () => {
-  const w = mine()
-  const asked = '**Question:** parent q\n**Would be wrong if:** parent w\n**Done when:** parent d\n'
-  put(w.root, ID, 'ask.md', `# t\n\n${asked}\n## Answer from the director (2026-11-08)\n\n${asked}`)
-  parted(w.db, w.root, { ...plan(w.db, ID), template: 'research' }, split(PARTS) ?? [], watched([], w.root, ID))
-  const body = (allParts(w.db).find((p) => p.parent === ID && p.n === 0)?.body ?? '').split('## Parent ticket')[0] ?? ''
-  expect(body).toContain('**Question:** the machine files each part')
-  expect(body).toContain('**Done when:** two issues exist')
-  expect(body).toContain('**Would be wrong if:** it leaves out what this part asks, or answers what another part of #34 asks')
-  for (const parent of ['parent q', 'parent w', 'parent d']) expect(body).not.toContain(parent)
 })
 
 test('a parent After: line gates no part', async () => {
@@ -599,7 +586,7 @@ test('a part After a research part queues once it ends done', async () => {
   const b = partPlan(w, 1) ?? 0
   expect(plan(w.db, b)).toMatchObject({ state: 'queued' })
   expect(ofKind(w.db, 'unblocked').map((e) => ({ plan: e.plan, message: e.message }))).toEqual([{ plan: b, message: '#901 closed' }])
-  expect(inputs(w.root, b)).toContain(join(homedir(), 'cf_work/2519'))
+  expect(maybe(w.root, b, 'ask.md')).not.toContain('## Output of part')
 })
 
 test('a part After an unpushed done pr_path part stays unqueued', async () => {

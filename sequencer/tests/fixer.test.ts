@@ -644,15 +644,8 @@ async function outputFixer(template: string): Promise<Packet | undefined> {
 
 const admits = (p: Packet | undefined, paths: string[]) => paths.map((f) => p?.refuse(f) === null)
 
-test('D2 a research fixer writes its ask and its Output folder', async () => {
-  const p = await outputFixer('research')
-  expect(p?.reads).toEqual([OUT])
-  expect(admits(p, ['ask.md', 'rulings.md', 'question.md', join(OUT, 'a.md')])).toEqual([true, true, true, true])
-  expect(admits(p, ['src/index.ts', join(homedir(), 'cf_work/fx-other/a.md')])).toEqual([false, false])
-})
-
-test('D3 a pr_path fixer refuses an Output folder', async () => {
-  const p = await outputFixer('pr_path')
+test.each(['research', 'pr_path'])('a fixer is refused the ask\'s Output folder (%s)', async (template) => {
+  const p = await outputFixer(template)
   expect(p?.reads).toBeUndefined()
   expect(admits(p, ['ask.md', join(OUT, 'a.md')])).toEqual([true, false])
 })

@@ -19,7 +19,7 @@ import { approved } from './approve.ts'
 import { words } from './signals.ts'
 import { landed } from './landed.ts'
 import { firstLine } from './unpolled.ts'
-import { handed, preread, relayed } from './relayed.ts'
+import { preread, relayed } from './relayed.ts'
 import { MEASURE } from './reroute.ts'
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -183,9 +183,7 @@ function filed(db: Db, plan: PlanRow, prefix: string, parts: Part[], n: number, 
   const title = `${prefix}${letter(n)}: ${part.title}`
   const of = `${letter(n)} of ${String(parts.length)}`
   const id = String(plan.id)
-  const asked = plan.template !== 'research' ? [] : [`**Question:** ${part.what}`,
-    `**Would be wrong if:** it leaves out what this part asks, or answers what another part of #${prefix} asks`, `**Done when:** ${part.ends}`]
-  const body = [`**What:** ${part.what}`, `**Why:** ${part.why}`, `**When it ends:** ${part.ends}`, ...asked, '',
+  const body = [`**What:** ${part.what}`, `**Why:** ${part.why}`, `**When it ends:** ${part.ends}`, '',
     internal(plan) ? `Part ${of} of #${prefix}, split by the brief writer.`
       : `Internal only: part ${of} of plan ${id}, split by the brief writer; it builds against asm/${id} on our fork and opens no pull request upstream.`,
     ...(prior === undefined ? [] : [`After: ${ref(prior)}`]), ...(section === '' ? [] : ['', section]), ''].join('\n')
@@ -235,7 +233,7 @@ function queue(db: Db, root: string, parent: PlanRow, n: number): number | null 
 function made(db: Db, root: string, parent: PlanRow, n: number, row: { url: string; title: string; body: string }): number {
   const id = inheritedBy(db, root, parent.id, n, queuePart(db, parent, n, row.url, parent.lane ?? 'machine', parent.seat ?? LANE.machine.seat))
   logged(db, { plan: id, kind: 'filed', actor: 'split', outcome: 'pass', message: row.url, pointer: null, run: null })
-  put(root, id, 'ask.md', preread(db, root, parent.id, `# ${row.title}\n\n${handed(db, root, parent.id, n, row.body)}`))
+  put(root, id, 'ask.md', preread(db, root, parent.id, `# ${row.title}\n\n${row.body}`))
   return id
 }
 

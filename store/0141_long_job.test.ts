@@ -36,12 +36,13 @@ const row = (plan: number, wait_reason: Decision['wait_reason']): Decision =>
   ({ plan, step: 0, wait_reason, verb: 'next', why: 'waits on its job', evidence: null, tokens: 0 })
 
 it('plans and decisions store long_job', () => {
-  const d = latest()
+  const d = before('0142')
   const plan = planRow(d)
-  waiting(d, [{ plan, why: 'long_job' }])
-  expect(planById(d, plan).wait_reason).toBe('long_job')
-  decided(d, row(plan, 'long_job'))
-  expect(decisions(d, plan)).toEqual([row(plan, 'long_job')])
+  const why = 'long_job' as Wait
+  waiting(d, [{ plan, why }])
+  expect(d.prepare('SELECT wait_reason FROM plans WHERE id = ?').pluck().get(plan)).toBe('long_job')
+  decided(d, row(plan, why))
+  expect(decisions(d, plan)).toEqual([row(plan, why)])
 })
 
 it('an unlisted wait reason is refused by both tables', () => {
@@ -53,7 +54,7 @@ it('an unlisted wait reason is refused by both tables', () => {
 })
 
 it('research.long_job_seconds reads 14400', () => {
-  expect(get(latest(), 'research.long_job_seconds')).toBe('14400')
+  expect(get(before('0142'), 'research.long_job_seconds')).toBe('14400')
 })
 
 it('0141 keeps a 0140 plan and decision, one plan per issue', () => {
@@ -62,7 +63,7 @@ it('0141 keeps a 0140 plan and decision, one plan per issue', () => {
   waiting(d, [{ plan, why: 'bench_night' }])
   decided(d, row(plan, 'bench_night'), '2026-11-08 00:00:00')
   const plans = planRows(d)
-  expect(migrate(d, join(root, 'schema'))).toEqual(['0141_long_job.sql', '0142_refuzz_night.sql', '0143_bench_report_only.sql', '0144_gardens_clean.sql', '0145_events_start.sql', '0146_scrolls_lane.sql', '0147_fuzzrig_lane.sql', '0148_board_weekly.sql', '0149_measure_compact.sql', '0150_backup_prune.sql', '0151_scratch_prune.sql', '0152_rule_refs_indexed.sql', '0153_health_readings.sql', '0154_keychaindiff_lane.sql', '0155_memory_floor.sql', '0156_ci_private_actions.sql', '0157_paydesk_lane.sql', '0158_fuzzer_runs_path.sql', '0159_board_retired.sql', '0160_paydesk_runs_path.sql', '0161_retired_lanes.sql'])
+  expect(migrate(d, join(root, 'schema'))).toEqual(['0141_long_job.sql', '0142_refuzz_night.sql', '0143_bench_report_only.sql', '0144_gardens_clean.sql', '0145_events_start.sql', '0146_scrolls_lane.sql', '0147_fuzzrig_lane.sql', '0148_board_weekly.sql', '0149_measure_compact.sql', '0150_backup_prune.sql', '0151_scratch_prune.sql', '0152_rule_refs_indexed.sql', '0153_health_readings.sql', '0154_keychaindiff_lane.sql', '0155_memory_floor.sql', '0156_ci_private_actions.sql', '0157_paydesk_lane.sql', '0158_fuzzer_runs_path.sql', '0159_board_retired.sql', '0160_paydesk_runs_path.sql', '0161_retired_lanes.sql', '0162_long_job_retired.sql'])
   expect(planRows(d)).toEqual(plans)
   expect(decisions(d, plan)).toEqual([row(plan, 'bench_night')])
   expect(() => issued(d, planById(d, plan).pipe_id)).toThrow(/UNIQUE/)

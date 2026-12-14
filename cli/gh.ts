@@ -182,12 +182,14 @@ export function prNumber(url: string): number {
 
 export const trunk = (fork: string, read: Read): string => z.object({ default_branch: z.string() }).parse(read(['api', `repos/${fork}`])).default_branch
 
-/** The fork's `from` branch, else its default branch, holds the head's base before the head is pushed onto it. */
+/** The fork's `from` branch, else its default branch, holds the head's base before the head is pushed onto it; only a named branch can hold our work, so only it refuses a move off its history. */
 export function forward(fork: string, base: string, from: string | null = null, read: Read = gh, exec: Run = run): void {
   const branch = from ?? trunk(fork, read)
   const { status } = z.object({ status: z.string() }).parse(read(['api', `repos/${fork}/compare/${branch}...${base}`]))
-  if (status === 'diverged') throw new Error(`${fork} ${branch} has diverged from ${base}`)
-  if (status === 'ahead') exec(['api', '-X', 'PATCH', `repos/${fork}/git/refs/heads/${branch}`, '-f', `sha=${base}`])
+  if (status === 'diverged' && from !== null) throw new Error(`${fork} ${branch} has diverged from ${base}`)
+  const patch = ['api', '-X', 'PATCH', `repos/${fork}/git/refs/heads/${branch}`, '-f', `sha=${base}`]
+  if (status === 'ahead') exec(patch)
+  if (status === 'diverged') exec([...patch, '-F', 'force=true'])
 }
 
 /**

@@ -44,11 +44,16 @@ test.each(['behind', 'identical'])('D2 %s sends no PATCH', (status) => {
   expect(calls).toEqual([])
 })
 
-test('D2 diverged throws and sends nothing', () => {
+test('a diverged default branch is reset to base', () => {
   const calls: string[][] = []
-  expect(() => { forward(FORK, BASE, null, read('diverged', []), recorder(calls)) })
-    .toThrow(`${FORK} main has diverged from ${BASE}`)
-  expect(calls).toEqual([])
+  forward(FORK, BASE, null, read('diverged', []), recorder(calls))
+  expect(calls).toEqual([[...PATCH, '-F', 'force=true']])
+})
+
+test('a failed reset propagates', () => {
+  const calls: string[][] = []
+  expect(() => { forward(FORK, BASE, null, read('diverged', []), recorder(calls, true)) }).toThrow('422')
+  expect(calls).toEqual([[...PATCH, '-F', 'force=true']])
 })
 
 test('D2 a failed PATCH propagates', () => {
@@ -141,11 +146,10 @@ test('D4 a repository with no default branch throws first', () => {
   expect(calls).toEqual([])
 })
 
-test('D4 a diverged master fork names master', () => {
+test('a diverged master fork resets master', () => {
   const calls: string[][] = []
-  expect(() => { forward(FORK, BASE, null, read('diverged', [], 'master'), recorder(calls)) })
-    .toThrow(`${FORK} master has diverged from ${BASE}`)
-  expect(calls).toEqual([])
+  forward(FORK, BASE, null, read('diverged', [], 'master'), recorder(calls))
+  expect(calls).toEqual([['api', '-X', 'PATCH', `repos/${FORK}/git/refs/heads/master`, '-f', `sha=${BASE}`, '-F', 'force=true']])
 })
 
 const PQC = 'feat/pqc-signers'

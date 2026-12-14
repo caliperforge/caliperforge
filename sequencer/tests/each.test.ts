@@ -6,9 +6,9 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { expect, test, vi } from 'vitest'
 import { eventsOf, runRows } from '../../store/events.ts'
 import { lapping } from '../../store/index.ts'
-import { width } from '../../store/lanes.ts'
+import { amend, width } from '../../store/lanes.ts'
 import { alive, BEAT, clear, held, take, type Taken } from '../../store/leases.ts'
-import { dropPlan } from '../../store/plans.ts'
+import { addPipe, dropPlan, pipeNamed } from '../../store/plans.ts'
 import { load } from '../../runner/rules.ts'
 import { runOf } from '../../store/runs.ts'
 import { lap, tick } from '../index.ts'
@@ -54,6 +54,20 @@ test('apart runs each leased job away and frees what it never took', async () =>
   expect(sent).toHaveLength(1)
   expect(fired).toEqual([])
   expect(held(w.db)).toEqual([])
+})
+
+test('two idle lanes lease in one tick beside a live third lane', async () => {
+  const w = two()
+  for (const name of ['second', 'third']) addPipe(w.db, { name, enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 1 })
+  amend(w.db, 3, { pipe_id: Number(pipeNamed(w.db, 'second')?.id) })
+  internalPlan(w.db, w.root, 4, 'third job', 36)
+  amend(w.db, 4, { pipe_id: Number(pipeNamed(w.db, 'third')?.id) })
+  take(w.db, 4, new Date(), process.pid)
+  const sent: number[] = []
+  await tick(w.db, w.root, stub(CARRIED), undefined, undefined, watched([], w.root, 2), 0, undefined, 1,
+    (id) => { sent.push(id); return Promise.resolve([]) })
+  expect(sent.sort()).toEqual([2, 3])
+  expect(held(w.db)).toEqual([expect.objectContaining({ plan: 4, pid: process.pid })])
 })
 
 test('lap takes the lease from its tick and steps the job', async () => {

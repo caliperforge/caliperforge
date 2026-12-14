@@ -8,6 +8,7 @@ import { credential } from '../providers/credential.ts'
 import { mechanisms } from '../sequencer/drift.ts'
 import { CHAIN_MINUTES, dry, EACH, lap, tick } from '../sequencer/index.ts'
 import { garden } from '../sequencer/garden.ts'
+import { skipped } from '../sequencer/memory.ts'
 import { breached } from '../sequencer/breach.ts'
 import { halted, upgraded } from '../sequencer/upgrade.ts'
 import { late } from '../sequencer/signals.ts'
@@ -123,6 +124,11 @@ async function ticked(options: { dry?: boolean }, now: Date): Promise<void> {
   const note = halted(handle, root)
   if (note !== null) {
     halt(handle, now, note)
+    return
+  }
+  const skip = skipped(handle, now)
+  if (skip !== null) {
+    out(skip)
     return
   }
   const { auth } = credential()

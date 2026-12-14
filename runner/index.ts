@@ -74,6 +74,6 @@ export async function fire(
 }
 
 export function planRow(db: Db): number {
-  return addPlan(db, { pipe_id: Number(pipeNamed(db, 'refuzz')?.id), target_id: null, template: 'research', state: 'running',
+  return addPlan(db, { pipe_id: Number(pipeNamed(db, 'research')?.id), target_id: null, template: 'research', state: 'running',
     queued_at: new Date().toISOString(), step: 0, lane: null, seat: null, origin: null })
 }

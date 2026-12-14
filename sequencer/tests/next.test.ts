@@ -210,7 +210,6 @@ test('a pr_path plan on a closed lane is never offered', () => {
   const db = fresh(join(import.meta.dirname, '../../schema'))
   const bench = Number(pipeNamed(db, 'bench')?.id)
   hours(db, bench, '07:00', '20:00')
-  enable(db, Number(pipeNamed(db, 'refuzz')?.id), true)
   putPlan(db, { id: 1, pipe_id: bench, target_id: null, template: 'pr_path', state: 'queued', queued_at: '2026-09-18T13:00:00.000Z', step: 0, retries: 0,
     lane: 'bench', seat: 'solidity_specialist', origin: 'https://github.com/caliperforge/fuzz-bench/issues/1' })
   const offered = (now: Date) => lanes(db, now).flatMap((l) => l.plans.map((p) => p.id))

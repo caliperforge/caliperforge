@@ -37,7 +37,6 @@ test('the store ships three lanes, one each, 07:00 to 22:00',() => {
       { name: 'bench', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
       { name: 'site', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 1 },
       { name: 'rubin', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
-      { name: 'refuzz', enabled: 0, window_start: '22:00', window_end: '06:00', max_concurrent: 1 },
       { name: 'fuzzrig', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
       { name: 'keychaindiff', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },
       { name: 'paydesk', enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 },

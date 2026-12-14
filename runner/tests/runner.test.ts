@@ -414,15 +414,15 @@ test('runs.rule_hash refuses 64 characters that are not all hex', () => {
   expect(rejects(db, insert('a'.repeat(64)))).toBe(false)
 })
 
-test('planRow files on refuzz and never adds a pipe', () => {
+test('planRow files on research and never adds a pipe', () => {
   const db = fresh(join(root, 'schema'))
   const before = pipes(db)
-  expect(planById(db, planRow(db))).toMatchObject({ pipe_id: pipeNamed(db, 'refuzz')?.id, template: 'research', state: 'running', step: 0 })
+  expect(planById(db, planRow(db))).toMatchObject({ pipe_id: pipeNamed(db, 'research')?.id, template: 'research', state: 'running', step: 0 })
   expect(pipes(db)).toEqual(before)
   const bare = fresh(join(root, 'schema'))
-  dropPipes(bare, ['refuzz'])
+  dropPipes(bare, ['research'])
   expect(() => planRow(bare)).toThrow(/NOT NULL/)
-  expect(pipes(bare)).toEqual(before.filter((p) => p.name !== 'refuzz'))
+  expect(pipes(bare)).toEqual(before.filter((p) => p.name !== 'research'))
 })
 
 test('one fired step writes one runs row with the rule hash sent', async () => {

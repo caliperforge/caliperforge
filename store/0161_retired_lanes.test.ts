@@ -50,8 +50,8 @@ function seeded(): Db {
 it('drops the four pipes from fresh and migrated stores', () => {
   const db = seeded()
   expect(names(db)).toEqual(expect.arrayContaining(GONE))
-  const kept = pipes(db).filter((p) => !GONE.includes(p.name))
-  expect(migrate(db, schema)).toEqual(['0161_retired_lanes.sql', '0162_long_job_retired.sql', '0163_bench_waits_dropped.sql'])
+  const kept = pipes(db).filter((p) => ![...GONE, 'refuzz'].includes(p.name))
+  expect(migrate(db, schema)).toEqual(['0161_retired_lanes.sql', '0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql'])
   expect(pipes(db)).toEqual(kept)
   expect(names(fresh(schema)).filter((n) => GONE.includes(n))).toEqual([])
 })

@@ -209,14 +209,6 @@ test('sitePushSeen D4: a needs_coo push is seen', () => {
   expect(drift(d, REGISTRY.filter((e) => e.name === 'site_push'), NOW)).toMatchObject([{ name: 'site_push', state: 'seen' }])
 })
 
-test('researchQuoteTextSeen D6', () => {
-  const entry = REGISTRY.filter((e) => e.name === 'research_quote_text')
-  const d = db()
-  expect(drift(d, entry, NOW)).toEqual([])
-  logged(d, { plan: 1, kind: 'check', actor: 'check', outcome: 'refuse', message: 'quote not on the page for x', pointer: null, run: null }, '2026-10-02 10:00:00')
-  expect(drift(d, entry, NOW)).toMatchObject([{ name: 'research_quote_text', state: 'seen', newest: '2026-10-02 10:00:00' }])
-})
-
 test('directorToFixerSeen D7', () => {
   const entry = REGISTRY.filter((e) => e.name === 'director_to_fixer')
   const at = '2026-10-02 10:00:00'

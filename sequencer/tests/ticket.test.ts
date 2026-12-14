@@ -177,14 +177,14 @@ test('an open ticket with a live plan holds the job on that plan', () => {
 const RESEARCH = 'research answers skip the ruling'
 
 test('a registry line with no Replaces: line is not filed', () => {
-  const { db, filed, origin } = ticket(RESEARCH, 'Moves research_question_ruled.')
+  const { db, filed, origin } = ticket(RESEARCH, 'Moves ruling_unmoved.')
   expect(origin).toBe(false)
   expect(filed).toEqual([])
   expect(plan(db, 1).state).toBe('queued')
   expect(ofKind(db, 'covered')).toMatchObject([{ outcome: 'refuse',
-    message: expect.stringMatching(/: not filed: names registry line research_question_ruled with no Replaces: line$/) as string }])
+    message: expect.stringMatching(/: not filed: names registry line ruling_unmoved with no Replaces: line$/) as string }])
 })
 
 test('a registry line with a Replaces: line files', () => {
-  expect(ticket(RESEARCH, 'Moves research_question_ruled.\n\nReplaces: nothing (checked)').filed).toHaveLength(1)
+  expect(ticket(RESEARCH, 'Moves ruling_unmoved.\n\nReplaces: nothing (checked)').filed).toHaveLength(1)
 })

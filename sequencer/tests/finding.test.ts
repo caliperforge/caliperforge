@@ -129,12 +129,12 @@ test.each([
 test('a defect naming a registry line with no Replaces: stays open', async () => {
   const { db, home } = seeded()
   const s: Seen = { filed: [], amended: [] }
-  const reply = 'title: research answers skip the ruling\nfiles: sequencer/research.ts\nends: research_question_ruled fires\n'
+  const reply = 'title: research answers skip the ruling\nfiles: sequencer/research.ts\nends: ruling_unmoved fires\n'
   await answer(db, home, stub([], 'defect', reply), now, wired(s))
   expect(s.filed).toEqual([])
   expect(findings(db)).toMatchObject([{ outcome: null, closed_at: null }])
   expect(ofKind(db, 'director')).toMatchObject([{ outcome: 'needs_coo',
-    message: 'finding 1: not filed: names registry line research_question_ruled with no Replaces: line' }])
+    message: 'finding 1: not filed: names registry line ruling_unmoved with no Replaces: line' }])
   expect(compared(db)).toMatchObject([{ plan: null, actor: 'finding', outcome: 'refuse' }])
 })
 

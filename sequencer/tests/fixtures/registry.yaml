@@ -64,12 +64,6 @@
   where: "kind = 'cli_error' AND message LIKE '%rev-parse HEAD%'"
   gap: 1d
   expected: 0
-- name: research_after_empty_build
-  table: events
-  column: at
-  where: "kind = 'director' AND outcome = 'needs_coo' AND message LIKE 'research did not apply%'"
-  gap: 7d
-  expected: 0
 - name: split_measure_only
   table: plans
   column: queued_at
@@ -244,12 +238,6 @@
   table: events
   column: at
   where: "kind = 'long_job' AND actor = 'held'"
-  gap: 7d
-  expected: 0
-- name: research_pr_path_moved
-  table: events
-  column: at
-  where: "actor = 'brief_writer' AND outcome = 'escalate' AND message LIKE '%hand-run brief%' AND plan IN (SELECT id FROM plans WHERE template = 'pr_path' AND lane = 'research')"
   gap: 7d
   expected: 0
 - name: scratch_prune
@@ -626,20 +614,6 @@
   where: "message LIKE '%: the network is down; the next tick tries again' AND julianday(events.at) < julianday('now', '-2 hours') AND NOT EXISTS (SELECT 1 FROM events n WHERE n.plan = events.plan AND n.id > events.id)"
   gap: 7d
   expected: 0
-- name: research_quote_text
-  switch: { key: science.dir }
-  table: events
-  column: at
-  where: "kind = 'check' AND outcome = 'refuse' AND message LIKE 'quote not on the page%'"
-  gap: 7d
-  expected: 0
-- name: research_moving_ref
-  switch: { key: science.dir }
-  table: refusals
-  column: at
-  where: "span = 'research.moving_ref' AND NOT EXISTS (SELECT 1 FROM events e WHERE e.plan = refusals.plan AND e.kind = 'research.unpinned')"
-  gap: 7d
-  expected: 0
 - name: ruling_unmoved
   table: verdicts
   column: id
@@ -762,12 +736,6 @@
   table: events
   column: at
   where: "kind = 'bench.grade' AND message GLOB '*cannot run: the fix touches no*'"
-  gap: 7d
-  expected: 0
-- name: research_question_ruled
-  table: events
-  column: at
-  where: "actor = 'senior_review' AND kind = 'review' AND outcome = 'refuse' AND message LIKE '%question as filed%'"
   gap: 7d
   expected: 0
 - name: lane_fix_runs

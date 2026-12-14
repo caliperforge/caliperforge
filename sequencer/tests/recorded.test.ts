@@ -67,7 +67,7 @@ test('a fetcher run that called WebSearch logs one event', () => {
   fire('fetcher', 'WebSearch')
   const run = newestRun(db)
   fire('fetcher', 'WebFetch')
-  fire('researcher', 'WebSearch')
+  fire('account_lead', 'WebSearch')
   expect(eventsAfter(db, 0).filter((e) => e.kind === 'fetcher.websearch'))
     .toEqual([{ plan, kind: 'fetcher.websearch', actor: 'fetcher', outcome: 'pass', message: 'WebSearch', pointer: null, run }])
 })

@@ -8,7 +8,7 @@ import { handout, long, WHOLE } from '../handout.ts'
 import { tick } from '../index.ts'
 import { planById } from '../../store/plans.ts'
 import { rule } from '../rule.ts'
-import { PROMPT } from '../prompt.ts'
+import { fitted, PROMPT } from '../prompt.ts'
 import { stopped } from '../seat.ts'
 import { runRows } from '../../store/events.ts'
 import { maybe, put, ruled } from '../workspace.ts'
@@ -271,6 +271,28 @@ test('D3 a resume past PROMPT summarises files to fit', async () => {
   expect(again).toContain('# Your last fire stopped before it finished')
   expect(again).toMatch(/^# src\/f\d\.ts not inlined: /m)
   expect(Buffer.byteLength(again, 'utf8')).toBeLessThanOrEqual(PROMPT)
+})
+
+test('D1 a rebuild past PROMPT summarises files to fit', async () => {
+  const w = returning()
+  const packets: Packet[] = []
+  const body = `${Array<string>(600).fill('x'.repeat(99)).join('\n')}\n`
+  const provider = builds(packets, (cwd) => {
+    for (let i = 0; i < 8; i += 1) writeFileSync(join(cwd, `src/f${String(i)}.ts`), body)
+  }, RETURN)
+  for (let at = 0; at < 5 && packets.length < 2; at += 1) await tick(w.db, w.root, provider)
+  const again = packets[1]?.prompt ?? ''
+  expect(again).toContain('# Refused — rebuild only these spans')
+  expect(again).toMatch(/^# src\/f\d\.ts not inlined: /m)
+  expect(Buffer.byteLength(again, 'utf8')).toBeLessThanOrEqual(PROMPT)
+})
+
+test('D3 D5 the diff block gives way to the text beside it', () => {
+  const diff = 'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -0,0 +1 @@\n+export const a = 1'
+  expect(fitted('# head', diff, '')).toBe(`# head\n\n\`\`\`\`diff\n${diff}\n\`\`\`\``)
+  const cut = fitted('# head', diff, 'x'.repeat(PROMPT / 2))
+  expect(cut).toMatch(/^# src\/a\.ts not inlined: /m)
+  expect(cut).not.toContain('+export const a')
 })
 
 test('only a builder exit reads as stopped', () => {

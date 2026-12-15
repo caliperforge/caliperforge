@@ -4,7 +4,6 @@ import { join, relative } from 'node:path'
 import { map } from '../cli/map.ts'
 import { type Fired, FOREGROUND, type Provider } from '../providers/kind.ts'
 import { packet, real } from '../runner/index.ts'
-import { inlined } from '../runner/inlined.ts'
 import { reviewManifest, SYMBOLS_LEAD, type Bench } from '../runner/packet.ts'
 import { load, seat, senior as discipline, tight, type Seat } from '../runner/rules.ts'
 import { judge, loadReviews } from '../reviews/bench.ts'
@@ -31,7 +30,7 @@ import { repoOf } from './ready.ts'
 import { precedented, reviewed } from './precedented.ts'
 import { limitOf } from './size.ts'
 import { handout, long, touched, type Handed } from './handout.ts'
-import { PROMPT, tooLong } from './prompt.ts'
+import { fitted, PROMPT, tooLong } from './prompt.ts'
 import { capped, enclosed, handover, type Handover } from './handover.ts'
 import { symbolMap } from './symbols.ts'
 import { early, targetOf } from './steps.ts'
@@ -327,8 +326,8 @@ function rebuild(db: Db, root: string, plan: PlanRow, prev: string | null): stri
   const diff = diffOf(root, plan.id)
   if (stopped(refusal) && carried(root, plan.id) === null) return resumed(db, src, plan.id, `${issue}${rows}`, diff)
   const again = `${issue}\n\n# Refused — rebuild only these spans\n\n${refusal}${rows}`
-  const since = diff.trim() === '' ? again : `${again}\n\n# ${headed(root, plan.id)}\n\n\`\`\`\`diff\n${inlined(diff)}\n\`\`\`\``
-  return handed(since, handout(src, touched(diff, refusal)))
+  const files = handout(src, touched(diff, refusal))
+  return handed(diff.trim() === '' ? again : `${again}\n\n${fitted(`# ${headed(root, plan.id)}`, diff, again + files)}`, files)
 }
 
 /** A build the wall or an exit cut short was never judged: the refusal names the stop, not a fault in the work. */
@@ -348,7 +347,8 @@ function resumed(db: Db, src: string, plan: number, issue: string, diff: string)
   const rest = left.length === 0 ? '' : ` Not written yet: ${left.map((p) => `\`${p}\``).join(', ')}.`
   const head = '# Your last fire stopped before it finished\n\nThe diff below is your work so far and the checkout holds it. '
     + `Keep it: do not re-read or rewrite what it holds. Finish what is left.${rest} Answer every D row the diff does not answer yet.`
-  return handed(`${issue}\n\n${head}\n\n\`\`\`\`diff\n${inlined(diff, PROMPT / 2)}\n\`\`\`\``, handout(src, listing.filter((f) => !done.has(f.path))))
+  const files = handout(src, listing.filter((f) => !done.has(f.path)))
+  return handed(`${issue}\n\n${fitted(head, diff, issue + files)}`, files)
 }
 
 /** The rows the last fence claimed: a rebuild's own fence answers every case, not only the ones it touched. */

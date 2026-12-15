@@ -159,18 +159,18 @@ test.each([
 ])('a filing with $said lands the job at step $step', async ({ said, step, back }) => {
   const { db, home } = seeded('live')
   await woke(db, home, filing(said), now, () => undefined, wire([]))
-  expect(maybe(home, 7, 'resume.txt')).toBe(step === 2 ? '2\n' : null)
   expect(ofKind(db, 'resume_at').map(({ message }) => message)).toEqual(step === 2 ? ['step 2'] : [])
   end(db, ticketed(db)?.id ?? 0, 'done')
   pushed(db, ticketed(db)?.id ?? 0)
   await woke(db, home, filing(said), now, () => undefined, wire([]))
   expect(state(db).step).toBe(step)
-  expect(ofKind(db, 'return').map(({ actor, message }) => ({ actor, message }))).toEqual([{ actor: 'fixer', message: back }])
-  expect(maybe(home, 7, 'resume.txt')).toBeNull()
+  expect(returns(db)).toEqual([{ actor: 'fixer', message: back }])
   expect(drift(db, RESUMED, new Date())).toEqual([])
 })
 
-test('a step filed for a replaced hold is not resumed', async () => {
+const returns = (db: ReturnType<typeof open>) => ofKind(db, 'return').map(({ actor, message }) => ({ actor, message }))
+
+test('a replaced hold on the filed plan resumes at the filed step', async () => {
   const { db, home } = seeded('live')
   await woke(db, home, filing('resume at: 2'), now, () => undefined, wire([]))
   const on = ticketed(db)?.id ?? 0
@@ -178,8 +178,23 @@ test('a step filed for a replaced hold is not resumed', async () => {
   end(db, on, 'done')
   pushed(db, on)
   await woke(db, home, filing('no resume at'), now, () => undefined, wire([]))
+  expect(state(db).step).toBe(2)
+  expect(returns(db)).toEqual([{ actor: 'fixer', message: 'step 4 → 2' }])
+  expect(drift(db, RESUMED, new Date())).toEqual([])
+})
+
+test('a hold on another plan that lands first returns at its step', async () => {
+  const { db, home } = seeded('live')
+  second(db)
+  await woke(db, home, filing('resume at: 2'), now, () => undefined, wire([]))
+  expect(ofKind(db, 'resume_at').map(({ message }) => message)).toEqual(['step 2'])
+  hold(db, home, 7, 'waits on plan 8', now, 8)
+  end(db, 8, 'done')
+  pushed(db, 8)
+  await woke(db, home, filing('no resume at'), now, () => undefined, wire([]))
   expect(state(db).step).toBe(4)
-  expect(maybe(home, 7, 'resume.txt')).toBeNull()
+  expect(returns(db)).toEqual([{ actor: 'fixer', message: 'step 4' }])
+  expect(drift(db, RESUMED, new Date())).toEqual([])
 })
 
 test('filed_resume_step sees a return off the filed step', async () => {
@@ -432,6 +447,19 @@ test('park: held, not reaped, not re-woken', async () => {
 })
 
 const LATER = '9999-12-31T00:00:00.000Z'
+
+test('a lapsed park resumes at the landed filed step once', async () => {
+  const { db, home } = seeded('live')
+  await woke(db, home, filing('resume at: 2'), now, () => undefined, wire([]))
+  end(db, ticketed(db)?.id ?? 0, 'done')
+  hold(db, home, 7, 'builds on a job not yet filed', now, null, now)
+  await woke(db, home, filing('no resume at'), now, () => undefined, wire([]))
+  expect(state(db).step).toBe(2)
+  hold(db, home, 7, 'builds on a job not yet filed', now, null, now)
+  await woke(db, home, filing('no resume at'), now, () => undefined, wire([]))
+  expect(returns(db)).toEqual([{ actor: 'fixer', message: 'step 4 → 2' }, { actor: 'fixer', message: 'step 2' }])
+  expect(drift(db, RESUMED, new Date())).toEqual([])
+})
 
 test.each(['', 'until: next week\n'])('park without a time it parses is unreadable: %j', async (until) => {
   const { db, home } = seeded('live')

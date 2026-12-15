@@ -3,6 +3,7 @@ import type { Read } from '../cli/gh.ts'
 import { record } from '../cli/inbox.ts'
 import { closedWithin } from '../store/closes.ts'
 import { logged } from '../store/events.ts'
+import { filedAt } from '../store/filed.ts'
 import type { Db } from '../store/index.ts'
 import { originRef } from '../store/plans.ts'
 import { unhold } from './hold.ts'
@@ -21,7 +22,7 @@ export function closed(db: Db, root: string, r: Waiter, held: { ticket: string; 
     return false
   }
   const note = `plan ${String(r.on_)} ended ${r.theirs}, but ${r.origin ?? ''} is closed as completed, so this job is back in its lane`
-  unhold(db, root, r.id, 'fixer')
+  unhold(db, root, r.id, 'fixer', filedAt(db, r.id))
   record(root, [{ at: held.at, plan: r.id, ticket: held.ticket, kind: 'refused', step: r.step, name: 'fixer', note }])
   logged(db, { plan: r.id, kind: 'waits_closed', actor: 'fixer', outcome: 'pass', message: note, pointer: r.origin, run: null })
   return true

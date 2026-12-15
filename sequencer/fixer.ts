@@ -11,9 +11,10 @@ import { mark } from '../store/decisions.ts'
 import { pushed } from '../store/deliverables.ts'
 import { setting } from '../store/drift.ts'
 import { logged as event } from '../store/events.ts'
+import { filedAt } from '../store/filed.ts'
 import { filesOf, listed, recorded as paths, type PlanFile } from '../store/files.ts'
 import { schema, type Db } from '../store/index.ts'
-import { returnToLane } from '../store/holds.ts'
+import { returnToLane, rewound } from '../store/holds.ts'
 import { wall } from '../store/lanes.ts'
 import { clearWaitsOn, end, held, requeue, retry, type PlanRow } from '../store/plans.ts'
 import { clear } from '../store/refusals.ts'
@@ -32,7 +33,7 @@ import { rule } from './rule.ts'
 import { recorded } from './seat.ts'
 import { landed } from './landed.ts'
 import { stuck } from './stuck.ts'
-import { RESUME, ticketed } from './ticket.ts'
+import { ticketed } from './ticket.ts'
 import { afresh, cloned, drop, maybe, move, planDir, put, titleOf } from './workspace.ts'
 
 /**
@@ -184,7 +185,7 @@ function awaits(db: Db, root: string, plan: PlanRow, f: Fix, now: Date): string 
 function overdue(db: Db, root: string, now: Date): void {
   const at = now.toISOString()
   for (const r of lapsed(db, at)) {
-    unhold(db, root, r.id, 'fixer')
+    unhold(db, root, r.id, 'fixer', filedAt(db, r.id))
     record(root, [{ at, plan: r.id, ticket: ticketOf(db, r.id), kind: 'refused', step: r.step, name: 'fixer',
       note: `held until ${r.held_until} passed, so this job is back in its lane` }])
   }
@@ -198,10 +199,8 @@ export function released(db: Db, root: string, now: Date, post: Post, read: Read
     const at = now.toISOString()
     const ended = r.theirs === 'done' && !landed(db, r.on_) ? stuck(db, r.on_)[0] : { id: r.on_, state: r.theirs }
     if (ended === undefined) continue
-    const resume = maybe(root, r.id, 'parked.md')?.split('\n')[2] === r.origin ? maybe(root, r.id, RESUME) : null
-    drop(root, r.id, RESUME)
     if (ended.state === 'done') {
-      unhold(db, root, r.id, 'fixer', resume === null ? undefined : Number(resume))
+      unhold(db, root, r.id, 'fixer', filedAt(db, r.id))
       record(root, [{ at, plan: r.id, ticket, kind: 'refused', step: r.step, name: 'fixer', note: `plan ${String(r.on_)} landed, so this job is back in its lane` }])
       continue
     }
@@ -227,7 +226,12 @@ function apply(db: Db, root: string, plan: PlanRow, f: Fix, wire: Wire, now: Dat
   const to = f.answer === undefined ? undefined : rule(db, root, plan, 'fixer', f.answer)
   if (to === null) return 'escalated'
   switch (to === 'issue.md' && f.then === 'return' ? 'retry' : f.then) {
-    case 'return': returned(root, plan.id); restart(root, plan.id, returnToLane(db, plan.id, 'fixer')); return 'return'
+    case 'return': {
+      returned(root, plan.id)
+      const at = filedAt(db, plan.id)
+      restart(root, plan.id, at === undefined ? returnToLane(db, plan.id, 'fixer') : rewound(db, plan.id, at, 'fixer'))
+      return 'return'
+    }
     case 'retry': {
       returned(root, plan.id)
       const step = db.transaction(() => { clear(db, plan.id); return retry(db, plan) })()

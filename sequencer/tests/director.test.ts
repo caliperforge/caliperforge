@@ -1223,9 +1223,9 @@ async function refiledRepeat() {
 async function filedResumes() {
   const { db, home } = seeded('1')
   await cooLite(db, home, row(db), stub((REPLY.file ?? '').replace(/---\n$/, 'resume at: step 2\n---\n')), now, () => undefined, filing([]))
-  expect(maybe(home, 7, 'resume.txt')).toBe('2\n')
   expect(ofKind(db, 'resume_at').map(({ actor, message }) => ({ actor, message }))).toEqual([{ actor: 'ticketed', message: 'step 2' }])
   expect(pointers(db, 'resume_at')).toEqual([FILED])
+  expect(existsSync(join(planDir(home, 7), 'resume.txt'))).toBe(false)
 }
 
 async function replayed() {

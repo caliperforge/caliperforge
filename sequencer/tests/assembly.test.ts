@@ -6,7 +6,8 @@ import { approve as approveCard } from '../../cli/batch.ts'
 import type { Pr } from '../../cli/gh.ts'
 import { audit } from '../../rails/completion-audit/index.ts'
 import { record as recordVerdict } from '../../rails/record.ts'
-import { decide, digestOf } from '../../store/approvals.ts'
+import { load } from '../../runner/rules.ts'
+import { decide, digestOf, gates } from '../../store/approvals.ts'
 import { deliverablesOf, newest, pushedRow } from '../../store/deliverables.ts'
 import { filesOf, listed } from '../../store/files.ts'
 import { addPart, partAt, partsOf } from '../../store/parts.ts'
@@ -18,9 +19,11 @@ import { approve as approvePublish } from '../card.ts'
 import { tick } from '../index.ts'
 import { kernelPlan, onto } from '../home.ts'
 import type { Fired } from '../kind.ts'
+import { prBody } from '../pr.ts'
 import { land, type Wire } from '../push.ts'
 import { repoOf } from '../ready.ts'
 import { started } from '../signals.ts'
+import { following } from '../split.ts'
 import { checkout, diffOf, doneIds, fetchMain, FORK, get, maybe, put, SELF, srcDir } from '../workspace.ts'
 import { built, CARRIED, plan, PR, REFUSE, stub, tip, watched, world, type World } from './world.ts'
 
@@ -38,7 +41,7 @@ function part(w: World, id: number, n: number, state: PlanRow['state'] = 'queued
   put(w.root, id, 'ask.md', '# hello part\n\n- **D1** add `hello()` in `src/hello.ts`\n')
 }
 
-function assembling(ci = false, target: number | null = 1): Assembly {
+function assembling(ci = false, target: number | null = 1, template?: string): Assembly {
   const w = world()
   end(w.db, 1, 'done')
   part(w, ID, 0, 'queued', target)
@@ -48,6 +51,10 @@ function assembling(ci = false, target: number | null = 1): Assembly {
   if (ci) {
     mkdirSync(join(fork, '.github/workflows'), { recursive: true })
     writeFileSync(join(fork, '.github/workflows/ci.yml'), 'name: CI\non: push\njobs: {}\n')
+  }
+  if (template !== undefined) {
+    mkdirSync(join(fork, '.github'), { recursive: true })
+    writeFileSync(join(fork, '.github/pull_request_template.md'), template)
   }
   git(fork, ['add', '-A'])
   git(fork, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'asm'])
@@ -268,8 +275,8 @@ test('D2 a refused part rebuilds; sibling and asm/1 untouched', async () => {
 })
 
 /** The part landed on asm/1, and the parent holding the `base.sha` its brief was written against. */
-async function landed(ci = false, asm = false): Promise<Assembly> {
-  const a = assembling(ci)
+async function landed(ci = false, asm = false, template?: string): Promise<Assembly> {
+  const a = assembling(ci, 1, template)
   put(a.w.root, 1, 'base.sha', `${git(a.upstream, ['rev-parse', 'main'])}\n`)
   const wire = pushing([], a)
   await laps(a, 3, wire)
@@ -283,12 +290,35 @@ test('D1 the parent goes to senior with its parts, cases and files', async () =>
   const a = await landed()
   expect(plan(a.w.db, 1)).toMatchObject({ step: 5, state: expect.stringMatching(/^(queued|running)$/) as unknown, retries: 0 })
   const issue = get(a.w.root, 1, 'issue.md')
-  expect(issue).toBe(['# hello', '', '- **D1** add `hello()` in `src/hello.ts`', '', '## Parts, joined on asm/1', '',
+  expect(issue).toBe(['# hello', '', '- **D1** add `hello()` in `src/hello.ts`', '',
+    '**What:** add `hello()`.', '**Why:** the ask asks for it.', '', '## Parts, joined on asm/1', '',
     '- part', '', '## Cases', '', '- D1 every part\'s cases hold together on asm/1',
     '- D2 a gap between parts is refused: a case no part answers, a name one part adds and no part uses, a change two parts make twice', '',
     '## Files', '', '- src/hello.ts', ''].join('\n'))
   expect(filesOf(a.w.db, 1)).toEqual(filesOf(a.w.db, ID))
   expect(audit(get(a.w.root, 1, 'step-2.handback.md'), doneIds(issue))).toMatchObject({ outcome: 'pass' })
+})
+
+test('parts sharing a What line give the parent one', () => {
+  const a = assembling()
+  part(a.w, 3, 1)
+  load(a.w.db, a.w.root)
+  const digest = '0'.repeat(64)
+  for (const id of [ID, 3]) {
+    put(a.w.root, id, 'issue.md', `# part\n\n**What:** add \`hello()\`.\n**Why:** plan ${String(id)} needs it.\n`)
+    pushedRow(a.w.db, { plan: id, step: 6, seat: 'typescript_specialist', diff_digest: digest, evidence: PR }, gates(a.w.db, id, digest))
+    end(a.w.db, id, 'done')
+  }
+  following(a.w.db, a.w.root, plan(a.w.db, 3), 'a'.repeat(40), watched([], a.w.root, 3))
+  expect(get(a.w.root, 1, 'issue.md')).toContain('\n\n**What:** add `hello()`.\n**Why:** plan 2 needs it. plan 3 needs it.\n\n## Parts')
+})
+
+test('an assembled parent under a What and why template is ready', async () => {
+  const a = await landed(false, false, '## Linked issue\n\nFixes #<!-- an accepted issue -->\n\n## What and why\n\n<!-- what changes and why -->\n')
+  await laps(a, 4, watched([], a.w.root, 1))
+  expect(plan(a.w.db, 1).step).toBe(7)
+  expect(verdict(a, 'ready')).toBe('pass')
+  expect(prBody(12, a.w.root, 1)).toContain('## What and why\n\nthe ask asks for it.\n\nadd `hello()`.')
 })
 
 /** The parent at its PR card, rewound by hand to step 3 for one lap. */

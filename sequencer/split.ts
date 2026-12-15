@@ -11,7 +11,7 @@ import type { SignalRow } from '../store/signals.ts'
 import { human, type Part, writable } from './brief.ts'
 import type { Outcome } from './kind.ts'
 import { languageOfPath, TEST } from './route.ts'
-import { WIRE, type Wire } from './push.ts'
+import { said as stated, WIRE, type Wire } from './push.ts'
 import { doneIds, drop, get, maybe, put, srcDir } from './workspace.ts'
 import { bequeathed, inheritedBy } from './bequeathed.ts'
 import { homeOf } from './home.ts'
@@ -125,7 +125,9 @@ function assemble(db: Db, root: string, parent: PlanRow): string {
   const branch = `asm/${String(parent.id)}`
   const parts = partsOf(db, parent.id)
   const files = parts.flatMap((p) => p.plan === null ? [] : filesOf(db, p.plan)).filter((f, at, all) => all.findIndex((g) => g.path === f.path) === at)
-  const issue = [get(root, parent.id, 'ask.md').trimEnd(), '', `## Parts, joined on ${branch}`, '',
+  const lines = ['**What:**', '**Why:**'].map((key) => [key, [...new Set(parts.flatMap((p) => p.plan === null ? [] : stated(maybe(root, p.plan, 'issue.md') ?? '', [key])))].join(' ')] as const)
+    .flatMap(([key, line]) => line === '' ? [] : [`${key} ${line}`])
+  const issue = [get(root, parent.id, 'ask.md').trimEnd(), '', ...(lines.length === 0 ? [] : [...lines, '']), `## Parts, joined on ${branch}`, '',
     ...parts.map((p) => `- ${p.title}`), '', '## Cases', '', `- D1 every part's cases hold together on ${branch}`,
     '- D2 a gap between parts is refused: a case no part answers, a name one part adds and no part uses, a change two parts make twice', '',
     '## Files', '', ...files.map((f) => `- ${f.path}`), ''].join('\n')

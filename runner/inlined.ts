@@ -3,11 +3,15 @@ import { parse, type FileDiff } from '../rails/diff.ts'
 
 export const INLINE = 64 * 1024
 
-/** A diff for a prompt: each file's part over `INLINE` bytes becomes one line naming it, so one data file cannot fill the window. */
-export function inlined(diff: string): string {
+/** A diff for a prompt: each file's part over `INLINE` bytes, or past `budget` bytes in all, becomes one line naming it, so one data file cannot fill the window. */
+export function inlined(diff: string, budget = Infinity): string {
+  let total = 0
   return sections(diff).map((section) => {
-    const file = Buffer.byteLength(section, 'utf8') > INLINE ? parse(section)[0] : undefined
-    return file === undefined ? section : summary(section, file)
+    const bytes = Buffer.byteLength(section, 'utf8')
+    const file = bytes > INLINE || total + bytes > budget ? parse(section)[0] : undefined
+    const kept = file === undefined ? section : summary(section, file)
+    total += Buffer.byteLength(kept, 'utf8') + 1
+    return kept
   }).join('\n')
 }
 

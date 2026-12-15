@@ -5,7 +5,7 @@ import { add } from '../cli/plan.ts'
 import { CARD, waits } from '../cli/queue.ts'
 import { vouched } from '../precedents/openings.ts'
 import { parse } from '../rails/diff.ts'
-import { building, filesOf, recorded, sharing, strays as recordStrays } from '../store/files.ts'
+import { building, filesOf, listed as list, recorded, sharing, strays as recordStrays } from '../store/files.ts'
 import { eventsOf } from '../store/events.ts'
 import { stands } from '../store/stands.ts'
 import type { Db } from '../store/index.ts'
@@ -21,6 +21,7 @@ import type { Outcome } from './kind.ts'
 import { preReview } from './rails.ts'
 import { readyGate, proven, repoOf, target, type Target } from './ready.ts'
 import { stood } from './stance.ts'
+import { outsideRows, owns } from './outside.ts'
 import { hardware } from './hardware.ts'
 import { opened, push, reviewable, type Wire } from './push.ts'
 import { polled } from './unpolled.ts'
@@ -146,13 +147,16 @@ function railed(db: Db, root: string, plan: PlanRow, wire?: Wire): Outcome {
  * Jobs are held apart on the paths their briefs named, and a build that wrote outside that list
  * breaks the promise silently. So every path the build wrote outside it goes into `plan_files` as a stray -- which
  * `sharing()` in store/files.ts reads on the next pick, and the rails do not -- and one an older job is building holds
- * this job here, that job named, until it settles. A path nobody else holds goes on to the rails.
+ * this job here, that job named, until it settles. A path nobody else holds goes on to the rails. A stray that
+ * issue.md owns under `## Outside the files` is listed, so the write fence holds it; the handback's rows are not read.
  */
 function strayed(db: Db, root: string, plan: PlanRow): Outcome | null {
   const listed = filesOf(db, plan.id).map((f) => f.path)
   if (listed.length === 0) return null
   const wrote = parse(diffOf(root, plan.id)).map((f) => f.path)
   recordStrays(db, plan.id, wrote.filter((path) => !listed.includes(path)))
+  const rows = outsideRows(maybe(root, plan.id, 'issue.md') ?? '')
+  for (const path of wrote.filter((p) => !listed.includes(p) && owns(rows, p))) list(db, plan.id, path, false)
   const other = building(db, plan.id, wrote)
   if (other === null) return null
   return { outcome: 'pass', held: true, spans: [other.path], note: `wrote ${other.path}, which plan ${String(other.plan)} is building; waits for it` }

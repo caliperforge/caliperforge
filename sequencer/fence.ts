@@ -7,6 +7,7 @@ import type { Db } from '../store/index.ts'
 import { planById } from '../store/plans.ts'
 import { section, TEST } from './brief.ts'
 import { homeOf } from './home.ts'
+import { outsideRows, owns } from './outside.ts'
 
 /** The manifest entry that says a seat's fence is the file list the brief settled, not a directory. */
 export const BRIEF_FILES = 'brief:files'
@@ -28,9 +29,6 @@ export function fenceFor(db: Db, plan: number, manifest: string[]): string[] {
   return [...new Set([...paths, ...paths.flatMap((p) => /^(?:[^/]*\/)*?(?:[Tt]ests?|spec|__tests__)(?=\/)/.exec(p)?.[0] ?? []), ...locks, ...(paths.includes('.gitmodules') ? ['lib'] : []), ...(eventsOf(db, plan, 'pinned').some((e) => e.outcome === 'pass') ? ['package.json', 'package-lock.json'] : [])])]
 }
 
-/** A row a builder owns a path outside the list with: `- <path> — <why>`. */
-const OWNED = /^\s*[-*]\s*`?([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`?\s+(?:—|–|--?)\s+\S/
-
 /**
  * The paths a kernel build touched that its brief's file list does not hold. A test beside a listed
  * file is the builder's to write, and so is a path its handback or brief owns under `## Outside the files` with the
@@ -39,9 +37,9 @@ const OWNED = /^\s*[-*]\s*`?([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`?\s+(?:—|–|--?)
  */
 export function strays(touched: string[], listed: string[], handback: string, brief = ''): string[] {
   if (listed.length === 0) return []
-  const owned = new Set([handback, brief].flatMap((text) => section(text, '## Outside the files').split('\n').flatMap((l) => OWNED.exec(l)?.[1] ?? [])))
-  if (section(brief, '## Pinned').trim() !== '') owned.add('package.json').add('package-lock.json')
-  return touched.filter((path) => !owned.has(path) && !admits(listed, path))
+  const owned = [handback, brief].flatMap(outsideRows)
+  if (section(brief, '## Pinned').trim() !== '') owned.push('package.json', 'package-lock.json')
+  return touched.filter((path) => !owns(owned, path) && !admits(listed, path))
 }
 
 /** A listed path, a test beside one, or a digest file step 3 fills itself. */

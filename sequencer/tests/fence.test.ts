@@ -3,14 +3,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { runRows } from '../../store/events.ts'
+import { filesOf } from '../../store/files.ts'
 import { amend } from '../../store/lanes.ts'
 import { dropPlan } from '../../store/plans.ts'
 import { refusalsOf } from '../../store/refusals.ts'
 import { cooLite } from '../director.ts'
-import { broken, deletions, renumbered, strays } from '../fence.ts'
+import { BRIEF_FILES, broken, deletions, fenceFor, renumbered, strays } from '../fence.ts'
 import { tick } from '../index.ts'
 import { modes } from '../moded.ts'
-import { fetchMain, get, git, MAIN, mergeMain, srcDir } from '../workspace.ts'
+import { fetchMain, get, git, MAIN, mergeMain, put, srcDir } from '../workspace.ts'
 import { CARRIED, internalPlan, moveMain, ours, plan, stub, watched, world, type World } from './world.ts'
 
 const ID = 2
@@ -79,6 +80,11 @@ test('a row owns a stray only with its reason, under its heading', () => {
 test('D6 a brief row owns a stray only with its reason', () => {
   expect(strays(['cli/extra.ts'], LISTED, '', OWNED)).toEqual([])
   expect(strays(['cli/extra.ts'], LISTED, '', '## Outside the files\n\n- `cli/extra.ts`\n')).toEqual(['cli/extra.ts'])
+})
+
+test('a folder row owns the strays under it only with its reason', () => {
+  expect(strays(['cli/extra.ts', 'cli/a/b.ts'], LISTED, '', '## Outside the files\n\n- `cli/` — the commands live there\n')).toEqual([])
+  expect(strays(['cli/extra.ts'], LISTED, '', '## Outside the files\n\n- `cli/`\n')).toEqual(['cli/extra.ts'])
 })
 
 test('package files are admitted only under a Pinned row', () => {
@@ -153,6 +159,37 @@ test('D6 a plan with a target reads its repo\'s profile, not ours', async () => 
   const w = mine()
   const rails = await strayed(w, CARRIED, () => { amend(w.db, ID, { target_id: 1 }) })
   expect(rails).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
+})
+
+async function targeted(handback: string, issueRows: string): Promise<{ w: World; rails: unknown }> {
+  const w = mine()
+  const rails = await strayed(w, handback, () => {
+    amend(w.db, ID, { target_id: 1 })
+    put(w.root, ID, 'issue.md', `${get(w.root, ID, 'issue.md')}\n${issueRows}`)
+  })
+  return { w, rails }
+}
+
+const authoritySpans = (rails: unknown): string[] =>
+  ((rails as { spans: string[] }).spans).filter((s) => s.includes('authority'))
+
+test('an issue.md row lists its stray on a target plan', async () => {
+  const { w, rails } = await targeted(CARRIED, OWNED)
+  expect(authoritySpans(rails)).toEqual([])
+  expect(filesOf(w.db, ID).map((f) => f.path)).toContain('cli/extra.ts')
+  expect(fenceFor(w.db, ID, [BRIEF_FILES])).toContain('cli/extra.ts')
+})
+
+test('an issue.md folder row lists the strays under it', async () => {
+  const { w, rails } = await targeted(CARRIED, '## Outside the files\n\n- `cli/` — the commands live there\n')
+  expect(authoritySpans(rails)).toEqual([])
+  expect(filesOf(w.db, ID).map((f) => f.path)).toContain('cli/extra.ts')
+})
+
+test('a handback row alone leaves a target plan refused', async () => {
+  const { w, rails } = await targeted(OWNS, '')
+  expect(rails).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
+  expect(filesOf(w.db, ID).map((f) => f.path)).not.toContain('cli/extra.ts')
 })
 
 test('D3 only an unlisted failing test on a changed path returns', () => {

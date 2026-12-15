@@ -210,10 +210,10 @@ export function shape(brief: string, ask: string, src: string, outside = false, 
   return null
 }
 
-/** An internal brief under the ask's title; an outside brief, or an ask with no title, leaves it unchanged. */
+/** An internal brief under the ask's title, whatever stood above its `**What:**` line; an outside brief, or an ask with no title, leaves it unchanged. */
 export function retitled(brief: string, ask: string, outside: boolean): string {
-  const title = titleOf(ask)
-  return outside || title === null ? brief : brief.replace(/^#\s+(.*)$/m, () => `# ${title}`)
+  const title = titleOf(ask), what = /^\*\*What:\*\*/m.exec(brief)
+  return outside || title === null ? brief : what === null ? brief.replace(/^#\s+(.*)$/m, () => `# ${title}`) : `# ${title}\n\n${brief.slice(what.index)}`
 }
 
 function order(brief: string): Refused | null {

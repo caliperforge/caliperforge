@@ -23,7 +23,6 @@ import { lanes as opened, offered, route, working, type Route } from './next.ts'
 import { reap } from './workspace.ts'
 import { compact, prune, scratch } from './cleanup.ts'
 import { ended, hold, pending } from './hold.ts'
-import { rehold } from './rehold.ts'
 import { logged } from '../store/events.ts'
 import { ahead } from '../store/files.ts'
 import { slack } from '../cli/flow.ts'
@@ -50,7 +49,6 @@ export async function tick(db: Db, root: string, provider: Provider, now: Date =
   accounts(db, root, now)
   ripe(db, now)
   relane(db)
-  rehold(db, root, now)
   if (registry !== undefined) watched(db, root, registry, now, read, labels)
   if (labels !== undefined) { (lines ?? []).push(...landless(db, root, labels), ...intake(db, root, labels), ...refill(db, root, labels, now)); await harvested(db, root, provider, now, labels) }
   if (labels !== undefined) (lines ?? []).push(...unrelayed(db, root, (wire ?? WIRE).runs))

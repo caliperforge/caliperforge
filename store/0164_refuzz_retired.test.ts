@@ -36,7 +36,7 @@ it('0164 moves refuzz plans to research and drops it, once', () => {
   const db = seeded()
   const research = pipeNamed(db, 'research')?.id
   const [plans, scores, kept] = [all(db, 'plans'), all(db, 'bench_scorecard'), pipes(db).filter((p) => p.name !== 'refuzz')]
-  expect(migrate(db, schema)).toEqual(['0164_refuzz_retired.sql'])
+  expect(migrate(db, schema)).toEqual(['0164_refuzz_retired.sql', '0165_bench_runs_path.sql'])
   expect(all(db, 'plans')).toEqual(plans.map((p) => ({ ...p, pipe_id: research })))
   expect(all(db, 'bench_scorecard')).toEqual(scores)
   expect(pipes(db)).toEqual(kept)

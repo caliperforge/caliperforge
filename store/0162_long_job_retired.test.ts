@@ -38,7 +38,7 @@ function seeded(): { db: Db; long: number; night: number } {
 it('clears long_job waits and keeps every other column', () => {
   const { db } = seeded()
   const before = all(db)
-  expect(migrate(db, schema)).toEqual(['0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql'])
+  expect(migrate(db, schema)).toEqual(['0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql'])
   expect(all(db)).toEqual([{ ...before[0], wait_reason: null }, before[1]])
   expect(migrate(db, schema)).toEqual([])
 })

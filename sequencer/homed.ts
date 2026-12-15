@@ -6,7 +6,7 @@ import { maybe } from './workspace.ts'
 export function homed(root: string, plan: PlanRow, home: string): string | null {
   const named = /^\*\*What:\*\* (.*)$/m.exec(maybe(root, plan.id, 'ask.md') ?? '')?.[1]?.split(/[\s,]+/) ?? []
   const lane = plan.lane
-  if (lane === null) return null
+  if (lane === null || lane === 'research') return null
   const first = named.find((word, at) => homes(lane).includes(word) && named[at - 1]?.toLowerCase() !== 'from')
   return first === undefined || first === home ? null : first
 }

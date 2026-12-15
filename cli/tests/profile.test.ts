@@ -58,7 +58,7 @@ function refused(dir: string, d: Db, why: string): void {
 }
 
 test('D4 a plan that is not bench is refused', () => {
-  const { dir, d } = benched('research')
+  const { dir, d } = benched('fire')
   refused(dir, d, 'plan 1 is not a bench plan')
 })
 

@@ -83,7 +83,7 @@ function staged(): string {
   const path = seeded()
   store.exec(`INSERT INTO rules (id, kind, path, content_hash, loaded_at) VALUES ('brief_writer', 'roster', 'seats/brief_writer', ${D}, '2026-09-25');
     INSERT INTO plans (id, pipe_id, template, state, queued_at) VALUES
-    (2, 1, 'research', 'running', '2026-10-02'), (3, 1, 'research', 'running', '2026-10-03'), (4, 1, 'research', 'halted', '2026-10-03');
+    (2, 1, 'fire', 'running', '2026-10-02'), (3, 1, 'fire', 'running', '2026-10-03'), (4, 1, 'fire', 'halted', '2026-10-03');
     INSERT INTO verdicts (gate, kind, subject_digest, plan, step, outcome, origin_kind, origin_ref, tokens, seconds) VALUES
     ('premise', 'review', ${D}, 1, 0, 'pass', NULL, NULL, 0, 0), ('target', 'review', ${D}, 1, 0, 'refuse', 'ruling', 't', 0, 0),
     ('pre_review', 'review', ${D}, 1, 3, 'pass', NULL, NULL, 0, 0), ('pre_review', 'review', ${D}, 1, 3, 'refuse', 'rail', 'tight', 0, 0),
@@ -105,7 +105,7 @@ function staged(): string {
 function landed(): string {
   const path = seeded()
   store.exec(`INSERT INTO plans (id, pipe_id, template, state, queued_at) VALUES
-    (5, 1, 'research', 'done', '2026-10-02'), (6, 1, 'research', 'done', '2026-10-06'), (7, 1, 'research', 'refused', '2026-10-02')`)
+    (5, 1, 'fire', 'done', '2026-10-02'), (6, 1, 'fire', 'done', '2026-10-06'), (7, 1, 'fire', 'refused', '2026-10-02')`)
   for (const [plan, input_tokens, cache_read_tokens, output_tokens] of [[5, 100, 20, 10], [6, 40, 0, 2], [7, 1000, 500, 100]] as const) {
     addRun(store, { seat: 'typescript_specialist', at: '2026-10-06T09:00:00.000Z', input_tokens, cache_write_tokens: 0, cache_read_tokens,
       output_tokens, plan, step: 2, rule_hash: '0'.repeat(64), provider: 'claude-agent-sdk', model: 'm', effort: 'high',
@@ -126,8 +126,8 @@ function touched(): string {
 
 function looped(): string {
   const path = seeded()
-  store.exec(`INSERT INTO plans (id, pipe_id, template, state, queued_at) VALUES (5, 1, 'research', 'done', '2026-09-21'),
-    (7, 1, 'research', 'refused', '2026-09-30');
+  store.exec(`INSERT INTO plans (id, pipe_id, template, state, queued_at) VALUES (5, 1, 'fire', 'done', '2026-09-21'),
+    (7, 1, 'fire', 'refused', '2026-09-30');
     INSERT INTO plans (id, pipe_id, template, state, queued_at, lane, seat, origin, title) VALUES (8, 1, 'pr_path', 'done', '2026-10-03',
     'machine', 'typescript_specialist', 'https://github.com/o/r/issues/9', 'Repeat stop at step 2: refusal 000000000000');
     INSERT INTO language_notes (plan, seat, file, line, old, new, why, at) VALUES (1, 'typescript_specialist', 'a.ts', 1, 'x', 'y', 'z',
@@ -216,7 +216,7 @@ test('D2 gate_verdicts counts the five gates in pipeline order', () => {
 
 test('D3 plan_outcomes counts plans by template and state', () => {
   exported(staged(), site, now)
-  expect(json('plan_outcomes').rows).toEqual([['pr_path', 'done', 1], ['research', 'halted', 1], ['research', 'running', 2]])
+  expect(json('plan_outcomes').rows).toEqual([['fire', 'halted', 1], ['fire', 'running', 2], ['pr_path', 'done', 1]])
   expect(json('plan_outcomes').rows.map((r) => JSON.stringify(r)).sort())
     .toEqual(direct('SELECT template, state, count(*) FROM plans GROUP BY template, state'))
 })

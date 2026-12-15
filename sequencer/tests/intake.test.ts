@@ -126,7 +126,7 @@ test('D4: a lane with its pipe off or missing is left unlisted', () => {
   const bare = fresh(schema)
   dropPipes(bare, ['bench', 'site', 'rubin', 'fuzzrig', 'keychaindiff', 'paydesk'])
   for (const db of [piped(0), bare]) {
-    laneOff(db, Number(pipeNamed(db, 'research')?.id))
+    laneOff(db, Number(pipeNamed(db, 'comms')?.id))
     const log: string[] = []
     intake(db, root, canned(TWO, log))
     expect(log).toEqual([])
@@ -567,17 +567,8 @@ test('D2: the open-issue race is logged once, then the plan lists', () => {
   expect(states(db)).toEqual([{ origin: url(50), state: 'queued' }])
 })
 
-const ASKED = '**Question:** what is the cap?\n**Would be wrong if:** a page names another cap\n**Done when:** a quote names it'
-
-function researched(body: string): PlanRow {
+test('an issue labelled only lane:research files no plan', () => {
   const db = piped()
-  intake(db, root, canned([{ number: 500, labels: ['lane:research'], body }]))
-  const [plan] = allPlans(db)
-  if (plan === undefined) throw new Error('no plan filed')
-  expect(plan).toMatchObject({ template: 'research', lane: 'research', state: 'queued', step: 0, pipe_id: pipeNamed(db, 'research')?.id })
-  return plan
-}
-
-test('a research ticket queues on research', () => {
-  researched(ASKED)
+  intake(db, root, canned([{ number: 500, labels: ['lane:research'] }]))
+  expect(allPlans(db)).toEqual([])
 })

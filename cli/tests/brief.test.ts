@@ -65,7 +65,7 @@ function world(): Db {
 
 function plan(db: Db, id: number, state: PlanRow['state'], issue: number | null, target: number | null = null): void {
   const origin = issue === null ? null : `https://github.com/caliperforge/caliperforge/issues/${String(issue)}`
-  putPlan(db, { id, pipe_id: 1, target_id: target, template: issue === null ? 'research' : 'pr_path', state,
+  putPlan(db, { id, pipe_id: 1, target_id: target, template: issue === null ? 'fire' : 'pr_path', state,
     queued_at: '2026-09-19T00:00:00.000Z', step: 0, retries: 0, lane: issue === null ? null : 'machine', seat: 'typescript_specialist', origin })
 }
 

@@ -51,8 +51,8 @@ it('drops the four pipes from fresh and migrated stores', () => {
   const db = seeded()
   expect(names(db)).toEqual(expect.arrayContaining(GONE))
   const kept = pipes(db).filter((p) => ![...GONE, 'refuzz'].includes(p.name))
-  expect(migrate(db, schema)).toEqual(['0161_retired_lanes.sql', '0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql'])
-  expect(pipes(db)).toEqual(kept)
+  expect(migrate(db, schema)).toEqual(['0161_retired_lanes.sql', '0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql', '0166_research_retired.sql'])
+  expect(pipes(db)).toEqual(kept.map((p) => (p.name === 'research' ? { ...p, name: 'fire', enabled: 0 } : p)))
   expect(names(fresh(schema)).filter((n) => GONE.includes(n))).toEqual([])
 })
 
@@ -86,7 +86,7 @@ it('leaves no tick_lanes row on a deleted pipe', () => {
   const db = seeded()
   migrate(db, schema)
   expect(db.prepare('SELECT count(*) FROM tick_lanes WHERE pipe NOT IN (SELECT id FROM pipes)').pluck().get()).toBe(0)
-  expect(db.prepare('SELECT count(*) FROM tick_lanes').pluck().get()).toBe(pipes(db).length)
+  expect(db.prepare('SELECT count(*) FROM tick_lanes').pluck().get()).toBe(pipes(db).filter((p) => p.name !== 'fire').length)
   expect(db.prepare("SELECT type, name FROM sqlite_master WHERE tbl_name = 'plans' AND type IN ('index', 'trigger') ORDER BY name").all())
     .toEqual([
       { type: 'trigger', name: 'plans_held_on_entry' },
@@ -94,5 +94,6 @@ it('leaves no tick_lanes row on a deleted pipe', () => {
       { type: 'trigger', name: 'plans_leave_batch_on_approval' },
       { type: 'index', name: 'plans_one_comms' },
       { type: 'index', name: 'plans_one_per_issue' },
+      { type: 'trigger', name: 'plans_research_retired' },
     ])
 })

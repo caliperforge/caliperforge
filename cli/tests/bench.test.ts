@@ -237,7 +237,7 @@ function refused(dir: string, d: Db, why: string): void {
 }
 
 test('rescore D3 a non-bench plan is refused untouched', () => {
-  const { dir, d } = rescorable('done', 'research')
+  const { dir, d } = rescorable('done', 'fire')
   refused(dir, d, 'plan 1 is not a done bench plan')
 })
 
@@ -400,7 +400,7 @@ test('spend nets out credited runs, each listed once', () => {
 })
 
 test('credit refuses a non-bench plan and logs nothing', () => {
-  const { d, ours } = creditable('research')
+  const { d, ours } = creditable('fire')
   expect(() => { credit(d, 1, ours, 'why') }).toThrow('plan 1 is not a bench plan')
   expect(credits(d)).toEqual([])
 })

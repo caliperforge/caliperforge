@@ -14,11 +14,15 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const schema = join(root, 'schema')
 const AT = '2026-12-01T00:00:00.000Z'
 
+function cut(below: string): string {
+  const dir = mkdtempSync(join(tmpdir(), `cf-${below}-`))
+  for (const file of readdirSync(schema).filter((f) => f.endsWith('.sql') && f < below)) copyFileSync(join(schema, file), join(dir, file))
+  return dir
+}
+
 function seeded(): Db {
-  const old = mkdtempSync(join(tmpdir(), 'cf-0163-'))
-  for (const file of readdirSync(schema).filter((f) => f.endsWith('.sql') && f < '0164')) copyFileSync(join(schema, file), join(old, file))
   const db = open(':memory:')
-  migrate(db, old)
+  migrate(db, cut('0164'))
   const refuzz = Number(pipeNamed(db, 'refuzz')?.id)
   putPlan(db, { id: 1, pipe_id: refuzz, target_id: null, template: 'research', state: 'running', queued_at: AT, step: 0, retries: 0 })
   putPlan(db, { id: 2, pipe_id: refuzz, target_id: null, template: 'bench', state: 'done', queued_at: AT, step: 4, retries: 0 })
@@ -36,13 +40,14 @@ it('0164 moves refuzz plans to research and drops it, once', () => {
   const db = seeded()
   const research = pipeNamed(db, 'research')?.id
   const [plans, scores, kept] = [all(db, 'plans'), all(db, 'bench_scorecard'), pipes(db).filter((p) => p.name !== 'refuzz')]
-  expect(migrate(db, schema)).toEqual(['0164_refuzz_retired.sql', '0165_bench_runs_path.sql'])
+  const to = cut('0165')
+  expect(migrate(db, to)).toEqual(['0164_refuzz_retired.sql'])
   expect(all(db, 'plans')).toEqual(plans.map((p) => ({ ...p, pipe_id: research })))
   expect(all(db, 'bench_scorecard')).toEqual(scores)
   expect(pipes(db)).toEqual(kept)
   expect(count(db, 'SELECT count(*) FROM tick_lanes WHERE pipe NOT IN (SELECT id FROM pipes)')).toBe(0)
   expect(count(db, 'SELECT count(*) FROM tick_lanes')).toBe(kept.length)
-  expect(migrate(db, schema)).toEqual([])
+  expect(migrate(db, to)).toEqual([])
 })
 
 it('fresh and migrated stores: no refuzz, no orphan plan', () => {

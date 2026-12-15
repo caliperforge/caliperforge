@@ -64,7 +64,7 @@ test('a labelled issue files one queued row: lane, seat, origin', () => {
 
 const ASKED = '**Question:** what is the cap?\n**Would be wrong if:** a page names another cap\n**Done when:** a quote names it'
 
-test('seat label beats lane template; lanes file on own templates', () => {
+test('seat label beats lane template; lane:research is refused', () => {
   const db = piped()
   const rows = [
     { ...ISSUE, number: 30, url: `${URL.slice(0, -2)}30`, labels: ['lane:comms', 'seat:kotlin_specialist'] },
@@ -72,8 +72,9 @@ test('seat label beats lane template; lanes file on own templates', () => {
   ]
   expect(add(db, root, 'caliperforge/caliperforge#30', 'ceo', 'internal', canned(rows)))
     .toMatchObject({ lane: 'comms', seat: 'kotlin_specialist' })
-  expect(add(db, root, 'caliperforge/caliperforge#31', 'ceo', 'internal', canned(rows))).toMatchObject({ lane: 'research' })
-  expect(allPlans(db).map((p) => p.template)).toEqual(['comms', 'research'])
+  expect(add(db, root, 'caliperforge/caliperforge#31', 'ceo', 'internal', canned(rows)))
+    .toMatchObject({ plan: null, state: 'refused', origin: { origin_kind: 'ruling', origin_ref: 'plan.lane_label' } })
+  expect(allPlans(db).map((p) => p.template)).toEqual(['comms'])
 })
 
 test('no lane label refuses with a ruling naming each label to add', () => {
@@ -81,7 +82,8 @@ test('no lane label refuses with a ruling naming each label to add', () => {
   const filed = add(db, root, 'caliperforge/caliperforge#25', 'ceo', 'internal', canned([{ ...ISSUE, labels: ['bug'] }]))
   expect(filed.state).toBe('refused')
   expect(filed.plan).toBeNull()
-  expect(filed.why).toContain('lane:machine, lane:loupe, lane:comms, lane:research')
+  expect(filed.why).toContain('lane:machine, lane:loupe, lane:comms, lane:bench')
+  expect(filed.why).not.toContain('lane:research')
   expect(filed.origin).toEqual({ origin_kind: 'ruling', origin_ref: 'plan.lane_label' })
   expect(rulingSubject(db, Number(filed.ruling))).toBe('plan.lane_label')
   expect(allPlans(db)).toHaveLength(0)

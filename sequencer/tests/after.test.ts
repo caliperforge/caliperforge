@@ -120,8 +120,8 @@ test('a planless open After is queued as a plan and waited on', () => {
     held_why: `waits for #1, plan ${String(one?.id)}, to land` })
 })
 
-test('D1 an After done research plan passes measure unheld', () => {
-  const { db, root, two } = seeded({ state: 'done', template: 'research' })
+test('D1 an After done fire plan passes measure unheld', () => {
+  const { db, root, two } = seeded({ state: 'done', template: 'fire' })
   const measured = measure(db, root, plan(db, two))
   expect(measured.outcome).toBe('pass')
   expect(measured.held).toBeUndefined()
@@ -154,8 +154,8 @@ test('a split After waits on an open part, else holds for the COO', () => {
   }
 })
 
-test('D3 an After refused research plan holds for the COO', () => {
-  const { db, root, one, two } = seeded({ state: 'refused', template: 'research' })
+test('D3 an After refused fire plan holds for the COO', () => {
+  const { db, root, one, two } = seeded({ state: 'refused', template: 'fire' })
   expect(measure(db, root, plan(db, two)).held).toBe(true)
   expect(row(db, two)).toEqual({ state: 'blocked_on_ceo', step: 0, waits_on: null, held_by: 'coo',
     held_why: `#1's plan ${String(one)} ended refused` })

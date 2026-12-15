@@ -53,8 +53,8 @@ function second(w: World): number {
 
 test('queued at the template priority; cf priority moves it',async () => {
   const w = world()
-  expect([templatePriority(w.db, 'pr_path'), templatePriority(w.db, 'research'), templatePriority(w.db, 'comms')])
-    .toEqual([1, 2, 3])
+  expect([templatePriority(w.db, 'pr_path'), templatePriority(w.db, 'comms')])
+    .toEqual([1, 3])
   priority(w.db, 1, 0)
   expect(plan(w.db, 1)).toMatchObject({ priority: 0 })
   expect(() => { priority(w.db, 99, 0) }).toThrow(/no plan 99/)

@@ -69,7 +69,7 @@ it('1247c D1 atelier is no longer a lane', () => {
 
 it('reads no retired lane label and refuses a lane:bio issue', () => {
   for (const lane of ['uniswap', 'bio', 'scrolls']) expect(laneOf([{ name: `lane:${lane}` }])).toBeNull()
-  expect(LANES).toHaveLength(10)
+  expect(LANES).toHaveLength(9)
   const filed = add(fresh(schema), mkdtempSync(join(tmpdir(), 'cf-bio-')), `${FORK}/caliperforge#1`, 'ceo', undefined, canned('bio', 'caliperforge'))
   expect(filed).toMatchObject({ state: 'refused', origin: { origin_ref: 'plan.lane_label' } })
 })

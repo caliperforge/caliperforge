@@ -8,8 +8,10 @@ import { fresh, rejects } from '../../checks/sqlite.ts'
 import { FENCED, fired, gate } from '../../providers/claude-agent-sdk/index.ts'
 import { CAPPED, type Packet, type Provider } from '../../providers/kind.ts'
 import { addRule, migrate, open, rules as ruleRows, spied } from '../../store/index.ts'
+import { idle } from '../../store/gardens.ts'
 import { pipes } from '../../store/lanes.ts'
-import { dropPipes, pipeNamed, planById } from '../../store/plans.ts'
+import { lanePipe } from '../../store/origins.ts'
+import { dropPipes, PipeRow, pipeNamed, planById } from '../../store/plans.ts'
 import { runOf } from '../../store/runs.ts'
 import { fire, packet, planRow, refuse } from '../index.ts'
 import { digest, expected, listed, load, registered, rules, Seat, seat } from '../rules.ts'
@@ -414,15 +416,19 @@ test('runs.rule_hash refuses 64 characters that are not all hex', () => {
   expect(rejects(db, insert('a'.repeat(64)))).toBe(false)
 })
 
-test('planRow files on research and never adds a pipe', () => {
+test('planRow files a fire plan on fire, never adds a pipe', () => {
   const db = fresh(join(root, 'schema'))
+  lanePipe(db, 'internal')
+  const internal = PipeRow.parse(pipeNamed(db, 'internal'))
   const before = pipes(db)
-  expect(planById(db, planRow(db))).toMatchObject({ pipe_id: pipeNamed(db, 'research')?.id, template: 'research', state: 'running', step: 0 })
+  const wasIdle = idle(db, internal)
+  expect(planById(db, planRow(db))).toMatchObject({ pipe_id: pipeNamed(db, 'fire')?.id, template: 'fire', state: 'running', step: 0 })
   expect(pipes(db)).toEqual(before)
+  expect(idle(db, internal)).toBe(wasIdle)
   const bare = fresh(join(root, 'schema'))
-  dropPipes(bare, ['research'])
+  dropPipes(bare, ['fire'])
   expect(() => planRow(bare)).toThrow(/NOT NULL/)
-  expect(pipes(bare)).toEqual(before.filter((p) => p.name !== 'research'))
+  expect(pipes(bare)).toEqual(before.filter((p) => !['fire', 'internal'].includes(p.name)))
 })
 
 test('one fired step writes one runs row with the rule hash sent', async () => {

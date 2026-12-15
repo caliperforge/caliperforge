@@ -4,11 +4,10 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { fresh } from '../checks/sqlite.ts'
-import { planRow } from '../runner/index.ts'
 import { decided, decisions, type Decision } from './decisions.ts'
 import { setting } from './drift.ts'
 import { migrate, open, type Db } from './index.ts'
-import { PlanRow, waiting, type Wait } from './plans.ts'
+import { addPlan, pipeNamed, PlanRow, waiting, type Wait } from './plans.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const schema = join(root, 'schema')
@@ -26,10 +25,16 @@ const all = (db: Db): Record<string, unknown>[] => db.prepare('SELECT * FROM pla
 const row = (plan: number, wait_reason: Decision['wait_reason']): Decision =>
   ({ plan, step: 0, wait_reason, verb: 'next', why: 'waits on its job', evidence: null, tokens: 0 })
 
+/** A running plan on `research`, for a store cut before 0166 renamed it `fire`. */
+function early(db: Db): number {
+  return addPlan(db, { pipe_id: Number(pipeNamed(db, 'research')?.id), target_id: null, template: 'research', state: 'running',
+    queued_at: '2026-12-01T00:00:00.000Z', step: 0, lane: null, seat: null, origin: null })
+}
+
 function seeded(): { db: Db; long: number; night: number } {
   const db = at0161()
-  const long = planRow(db)
-  const night = planRow(db)
+  const long = early(db)
+  const night = early(db)
   waiting(db, [{ plan: long, why: job }, { plan: night, why: 'file_overlap' }])
   decided(db, row(long, job))
   return { db, long, night }
@@ -38,7 +43,7 @@ function seeded(): { db: Db; long: number; night: number } {
 it('clears long_job waits and keeps every other column', () => {
   const { db } = seeded()
   const before = all(db)
-  expect(migrate(db, schema)).toEqual(['0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql'])
+  expect(migrate(db, schema)).toEqual(['0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql', '0166_research_retired.sql'])
   expect(all(db)).toEqual([{ ...before[0], wait_reason: null }, before[1]])
   expect(migrate(db, schema)).toEqual([])
 })
@@ -74,5 +79,6 @@ it('rebuilds plans with both indexes and all three triggers', () => {
       { type: 'trigger', name: 'plans_leave_batch_on_approval' },
       { type: 'index', name: 'plans_one_comms' },
       { type: 'index', name: 'plans_one_per_issue' },
+      { type: 'trigger', name: 'plans_research_retired' },
     ])
 })

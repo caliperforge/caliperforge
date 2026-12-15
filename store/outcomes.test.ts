@@ -13,7 +13,7 @@ const BLIP = '0'.repeat(64)
 function plan(state: string, step = 3): Db {
   const db = fresh(schema)
   db.prepare(`INSERT INTO plans (id, pipe_id, template, state, queued_at, step)
-    VALUES (1, 1, 'research', ?, '2026-09-19T00:00:00.000Z', ?)`).run(state, step)
+    VALUES (1, 1, 'fire', ?, '2026-09-19T00:00:00.000Z', ?)`).run(state, step)
   return db
 }
 

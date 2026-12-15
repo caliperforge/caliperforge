@@ -23,7 +23,7 @@ function measured(states: PlanRow['state'][]): { db: Db; root: string } {
   const root = join(home, 'cf_work/measure')
   states.forEach((state, i) => {
     const id = i + 2
-    putPlan(db, { id, pipe_id: Number(pipeNamed(db, 'research')?.id), target_id: null, template: 'research', state, queued_at: '2026-11-30', step: 1, retries: 0 })
+    putPlan(db, { id, pipe_id: Number(pipeNamed(db, 'fire')?.id), target_id: null, template: 'fire', state, queued_at: '2026-11-30', step: 1, retries: 0 })
     clone(join(root, String(id)))
   })
   return { db, root }
@@ -173,7 +173,7 @@ function filled(dir: string, days: number, paths: string[]): void {
 }
 
 function planned(db: Db, id: number, state: PlanRow['state']): void {
-  putPlan(db, { id, pipe_id: Number(pipeNamed(db, 'research')?.id), target_id: null, template: 'research', state, queued_at: '2026-11-30', step: 1, retries: 0 })
+  putPlan(db, { id, pipe_id: Number(pipeNamed(db, 'fire')?.id), target_id: null, template: 'fire', state, queued_at: '2026-11-30', step: 1, retries: 0 })
 }
 
 test('a stale folder no open plan names is removed and logged', () => {

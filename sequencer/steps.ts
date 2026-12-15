@@ -50,17 +50,17 @@ function listed(name: string, list: Step[]): StepMap {
   }
 }
 
-const MAPS: Record<PlanRow['template'], StepMap> = {
+const MAPS: Record<Exclude<PlanRow['template'], 'research'>, StepMap> = {
   pr_path: { steps, at, last },
   /** templates/comms.ts and templates/account.ts import back into this module through sequencer/seat.ts, so their steps may not exist yet when this one loads. */
   get comms() { return listed('comms', comms) },
-  research: listed('research', []),
+  fire: listed('fire', []),
   bench: listed('bench', []),
   get account() { return listed('account', account) },
 }
 
 export function mapOf(template: PlanRow['template']): StepMap {
-  return MAPS[template]
+  return MAPS[template === 'research' ? 'fire' : template]
 }
 
 /**

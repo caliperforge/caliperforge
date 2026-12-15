@@ -178,7 +178,7 @@ function outside(): Db {
     INSERT INTO targets (id, account_id, repo, issue_no, named_merger, state, evidence_measured_at, evidence)
     VALUES (1, 1, 'acme/widget', 12, 'maintainer', 'ready', '2026-09-19', 'https://github.com/acme/widget/issues/12');
     INSERT INTO plans (id, pipe_id, target_id, template, state, queued_at, seat, step) VALUES
-    (10, 1, 1, 'research', 'running', '${AT}', 'typescript_specialist', 2);
+    (10, 1, 1, 'fire', 'running', '${AT}', 'typescript_specialist', 2);
     ${verdict(10, 'review', 'pass')} ${verdict(10, 'senior_review', 'pass')} ${greptile(10, 'caliperforge/widget')}`)
   put(root, 10, 'findings-H.md', [1, 2, 3, 4].map((n) => `- G${String(n)} a finding\n`).join(''))
   return db
@@ -195,7 +195,7 @@ test('700c D3 internal, pre-step-6 or own-repo Greptile: no row', () => {
   db.exec(`INSERT INTO plans (id, pipe_id, target_id, template, state, queued_at, lane, seat, origin, step) VALUES
     (11, 1, 1, 'pr_path', 'running', '${AT}', 'machine', 'typescript_specialist', 'https://github.com/o/r/issues/2', 6);
     INSERT INTO plans (id, pipe_id, target_id, template, state, queued_at, seat, step) VALUES
-    (12, 1, 1, 'research', 'running', '${AT}', 'typescript_specialist', 5), (13, 1, 1, 'research', 'running', '${AT}', 'typescript_specialist', 5);
+    (12, 1, 1, 'fire', 'running', '${AT}', 'typescript_specialist', 5), (13, 1, 1, 'fire', 'running', '${AT}', 'typescript_specialist', 5);
     ${verdict(12, 'review', 'pass')} ${greptile(13, 'acme/widget')}`)
   pull(db, root, now)
   expect(cells('review_vs_outside.csv')).toEqual(['10,acme/widget,pass,pass,3,4,1'])

@@ -17,7 +17,7 @@ function homes(): { columns: string[]; rows: unknown[][] } {
   const [acme, site] = [target('acme/widget'), target('caliperforge/site')]
   for (const [id, target_id, state, at] of [[1, acme, 'done', '2026-09-22'], [2, site, 'done', '2026-09-29'], [3, null, 'done', '2026-10-06'],
     [4, acme, 'refused', '2026-10-06']] as const) {
-    putPlan(db, { id, pipe_id: 1, target_id, template: 'research', state, queued_at: at, step: 2, retries: 0 })
+    putPlan(db, { id, pipe_id: 1, target_id, template: 'fire', state, queued_at: at, step: 2, retries: 0 })
     addRun(db, { seat: 'typescript_specialist', at: `${at}T09:00:00.000Z`, input_tokens: 1, cache_write_tokens: 0, cache_read_tokens: 0,
       output_tokens: 1, plan: id, step: 2, rule_hash: '0'.repeat(64), provider: 'claude-agent-sdk', model: 'm', effort: 'high',
       cache_write_1h_tokens: null, seconds: 1, exit: 0, transcript_path: 't.transcript.jsonl', cost_usd: 0 })

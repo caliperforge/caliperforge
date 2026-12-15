@@ -108,7 +108,7 @@ test('judge()\'s prompt ends with the target\'s rules and notes', async () => {
   const target = addTarget(db, { account_id: 1, repo: PAY_KIT, issue_no: 1, named_merger: 'm', state: 'ready',
     evidence_measured_at: '2026-10-02', evidence: `https://github.com/${PAY_KIT}/issues/1` })
   const plan = 1
-  putPlan(db, { id: plan, pipe_id: 1, target_id: target, template: 'research', state: 'running', queued_at: '2026-10-02',
+  putPlan(db, { id: plan, pipe_id: 1, target_id: target, template: 'fire', state: 'running', queued_at: '2026-10-02',
     step: 4, retries: 0 })
   const fixture = (name: string): string => readFileSync(join(root, 'reviews/code_quality/fixtures', name), 'utf8')
   const diff = fixture('seeded.diff')

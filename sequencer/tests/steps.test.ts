@@ -149,10 +149,11 @@ test('a comms plan steps through templates/comms.ts', () => {
     { step: 1, name: 'draft', fires: 'seat', runs: 'writer' }, { step: 3, name: 'text_review', fires: 'seat', runs: 'text_review' }])
 })
 
-test('a step no map has throws; research has none', () => {
+test('a step no map has throws; fire has none, research is fire', () => {
   expect(() => mapOf('comms').at(9)).toThrow('comms has no step 9')
-  expect(() => mapOf('research').at(0)).toThrow('research has no step 0')
-  expect(mapOf('research').steps).toEqual([])
+  expect(() => mapOf('fire').at(0)).toThrow('fire has no step 0')
+  expect(mapOf('fire').steps).toEqual([])
+  expect(mapOf('research')).toBe(mapOf('fire'))
 })
 
 const POST = 'Post: AI finds bugs faster than people fix them'

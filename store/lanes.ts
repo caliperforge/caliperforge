@@ -9,11 +9,11 @@ const LANE_LABEL = /^lane:([a-z]+)$/
 
 const PRIORITY_LABEL = /^P([0-9])$/
 
-export const LANES = ['machine', 'loupe', 'comms', 'research', 'bench', 'site', 'rubin', 'fuzzrig', 'keychaindiff', 'paydesk'] as const
+export const LANES = ['machine', 'loupe', 'comms', 'bench', 'site', 'rubin', 'fuzzrig', 'keychaindiff', 'paydesk'] as const
 
 export type Lane = typeof LANES[number]
 
-type Template = 'pr_path' | 'research' | 'comms'
+type Template = 'pr_path' | 'comms'
 
 /**
  * Each lane in one place: the template it files on, the seat that template falls to when no `seat:`
@@ -22,7 +22,6 @@ type Template = 'pr_path' | 'research' | 'comms'
 export const LANE: Record<Lane, { template: Template; seat: string; home: string; pipe: string }> = {
   machine: { template: 'pr_path', seat: 'typescript_specialist', home: 'caliperforge/caliperforge', pipe: 'internal' },
   comms: { template: 'comms', seat: 'typescript_specialist', home: 'caliperforge/caliperforge', pipe: 'internal' },
-  research: { template: 'research', seat: 'typescript_specialist', home: 'caliperforge/caliperforge', pipe: 'research' },
   bench: { template: 'pr_path', seat: 'solidity_specialist', home: 'caliperforge/fuzz-bench', pipe: 'bench' },
   site: { template: 'pr_path', seat: 'web_specialist', home: 'caliperforge/site', pipe: 'site' },
   loupe: { template: 'pr_path', seat: 'web_specialist', home: 'caliperforge/atelier-web', pipe: 'loupe' },

@@ -11,7 +11,6 @@ import { liveTree, SIGNOFF } from '../sequencer/workspace.ts'
 import { dump, migrate, open as openDb, type Db } from '../store/index.ts'
 import { dial, hhmm, lanes, record, Reading, width, windows } from '../store/lanes.ts'
 import { refusedPush } from '../store/approvals.ts'
-import { underpowered } from '../store/bench.ts'
 import { directorDays } from '../store/decisions.ts'
 import { overdue, week } from '../store/drift.ts'
 import { fixes, handUps, logged, repriced } from '../store/events.ts'
@@ -25,6 +24,7 @@ import { backfill } from '../store/transcript.ts'
 import { actors, actorSection, byType, type ByType, caught, caughtSection, costs, costSection, crashes, day, fileWaits, halted, hands, healthSection, heavySection, heldBy, laneLine,
   misses, missSection, open as openPlans, rulings, section, tail, tickets, ticketSection, unkeptLines, unpriced, waitLine, waits, windowLine } from './brief.ts'
 import { briefCostSection } from './brief-cost.ts'
+import { benchRuns, benchSection } from './bench-runs.ts'
 import { fuzzerSection, runsDir } from './fuzzer.ts'
 import { paydeskRuns, paydeskSection } from './paydesk-runs.ts'
 import { check, fill } from './digests.ts'
@@ -43,7 +43,6 @@ import { refusalDays, refusalSection } from './refusals.ts'
 import { close } from './session.ts'
 import { staffingSection, unstaffed } from './staffing.ts'
 import { tailLine } from './tail.ts'
-import { benchSection } from './underpowered.ts'
 import { liveness, livenessLine, stalledLanes } from './watch.ts'
 
 export interface Cli { root: string; db: () => Db; out: (text: string) => void }
@@ -233,7 +232,7 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     out(greptileLine(root, new Date()))
     out(missSection(misses(handle, root, new Date())))
     out(caughtSection(caught(handle, root, new Date())))
-    out(benchSection(underpowered(handle)))
+    out(benchSection(benchRuns(handle)))
     out(outsideSection(tally(handle), new Date()))
     out(escapeSection(escapesWeek(handle, new Date())))
     out(openingLines(openings(handle, null), new Date()))

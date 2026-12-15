@@ -1,0 +1,1 @@
+{"status": "ok", "verdict": "caught", "not_powered": null, "tokens": {"uncached": 100, "cache_write": 200, "cache_read": 300, "output": 400}, "cash": 1.5}

@@ -15,7 +15,6 @@ import { openingLines } from '../openings.ts'
 import { outsideSection } from '../outside.ts'
 import { refusalDays, refusalSection } from '../refusals.ts'
 import { tailLine } from '../tail.ts'
-import { benchSection } from '../underpowered.ts'
 import { directorSection, fixerLine, handUpLine } from '../director.ts'
 import { decisionSection, driftSection } from '../drift.ts'
 import { escapeSection } from '../escapes.ts'
@@ -26,7 +25,6 @@ import { hold } from '../../sequencer/hold.ts'
 import { monthly } from '../../sequencer/ready.ts'
 import { put } from '../../sequencer/workspace.ts'
 import type { Listed } from '../../precedents/openings.ts'
-import { record as addScore, underpowered } from '../../store/bench.ts'
 import { decided, directorDays } from '../../store/decisions.ts'
 import { addFinding, closeFinding, type Finding, overdue, week } from '../../store/drift.ts'
 import { addPrice, addRun, briefWeeks } from '../../store/brief.ts'
@@ -476,28 +474,6 @@ test('D4 a G id repeated on a second head counts once', () => {
   review(db, 2, 'caliperforge/widget', 'greptile-apps', '2026-10-02T09:00:00Z', 1, 2, next)
   put(root, 1, `findings-${next}.md`, '- G2 src/b.ts:7 y\n')
   expect(caughtSection(caught(db, root, now))).toBe(`${CAUGHT}  plan 1\tcaliperforge/widget#3\t1/2\t50%\n`)
-})
-
-const BENCH = 'bench not_powered'
-
-test('D6 a not_powered score is listed with its reason', () => {
-  const db = world()
-  expect(benchSection(underpowered(db))).toBe(`${BENCH} (0)\n  none\n`)
-  const score = { target: 'euler-earn-m01', generator: 'fizz', catches: 0, false_positives: 1, untested: null, tokens: 1, seconds: 1, x_ray: null,
-    gross_usd: 0, net_usd: 0 }
-  plan(db, 1, 'done', null)
-  plan(db, 2, 'done', null)
-  addScore(db, { plan: 1, ...score, target: 'yuzu-m01', pre_fix_calls: 69467, fix_calls: 69467, not_powered: 'pre_fix_calls' })
-  addScore(db, { plan: 2, ...score, pre_fix_calls: 505660, fix_calls: 505660, not_powered: null })
-  expect(benchSection(underpowered(db))).toBe(`${BENCH} (1)\n  plan 1\tyuzu-m01\tfizz\tpre_fix_calls\tpre_fix 69467\tfix 69467\n`)
-})
-
-test('D7 a few_properties score is listed', () => {
-  const db = world()
-  plan(db, 1, 'done', null)
-  addScore(db, { plan: 1, target: 'euler-earn-m01', generator: 'fizz', catches: 0, false_positives: 0, untested: null, tokens: 1, seconds: 1, x_ray: null,
-    pre_fix_calls: 505660, fix_calls: 505660, not_powered: 'few_properties', gross_usd: 0, net_usd: 0 })
-  expect(benchSection(underpowered(db))).toBe(`${BENCH} (1)\n  plan 1\teuler-earn-m01\tfizz\tfew_properties\tpre_fix 505660\tfix 505660\n`)
 })
 
 test('D1 D2 D3 open PRs count ball us and the oldest quiet', () => {

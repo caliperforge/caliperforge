@@ -1,0 +1,1 @@
+{"status": "ok", "verdict": "missed", "not_powered": "pre_fix_calls", "tokens": {"uncached": 10, "cache_write": 20, "cache_read": 30, "output": 40}, "cash": 9.99}

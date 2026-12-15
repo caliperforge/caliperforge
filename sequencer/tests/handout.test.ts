@@ -263,6 +263,16 @@ test('D4 D5 a resume summarises a file over INLINE', async () => {
   expect(rows.filter((row) => again.includes(`+${row}`))).toEqual([])
 })
 
+test('D3 a resume past PROMPT summarises files to fit', async () => {
+  const body = `${Array<string>(600).fill('x'.repeat(99)).join('\n')}\n`
+  const again = await resumedAfter((cwd) => {
+    for (let i = 0; i < 8; i += 1) writeFileSync(join(cwd, `src/f${String(i)}.ts`), body)
+  })
+  expect(again).toContain('# Your last fire stopped before it finished')
+  expect(again).toMatch(/^# src\/f\d\.ts not inlined: /m)
+  expect(Buffer.byteLength(again, 'utf8')).toBeLessThanOrEqual(PROMPT)
+})
+
 test('only a builder exit reads as stopped', () => {
   expect(stopped('step 2 build refused by outside_specialist\n\noutside_specialist stopped\n\nspans:\n  - ruling:run.token_wall\n')).toBe(true)
   expect(stopped('step 2 build refused by outside_specialist\n\nrails: src/a.ts outside the fence\n\nspans:\n  - src/a.ts\n')).toBe(false)

@@ -34,6 +34,13 @@ test('D2 an added file over INLINE is one line, neighbours kept', () => {
   expect(out).toBe(`${small('a.ts')}\n${line('data.json', added, ROWS.length, 0)}\n${small('b.ts')}\n`)
 })
 
+test('D2 a section past the budget is one line, earlier ones kept', () => {
+  const diff = `${small('a.ts')}\n${small('b.ts')}\n${small('c.ts')}`
+  const budget = Buffer.byteLength(`${small('a.ts')}\n${small('b.ts')}`, 'utf8')
+  expect(inlined(diff, budget)).toBe(`${small('a.ts')}\n${small('b.ts')}\n${line('c.ts', small('c.ts'), 1, 1)}`)
+  expect(inlined(diff)).toBe(diff)
+})
+
 test('D2 a deleted file over INLINE is named by its old path', () => {
   expect(inlined(`${deleted}\n${small('a.ts')}`)).toBe(`${line('old.json', deleted, 0, ROWS.length)}\n${small('a.ts')}`)
 })

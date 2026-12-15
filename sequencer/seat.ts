@@ -348,7 +348,7 @@ function resumed(db: Db, src: string, plan: number, issue: string, diff: string)
   const rest = left.length === 0 ? '' : ` Not written yet: ${left.map((p) => `\`${p}\``).join(', ')}.`
   const head = '# Your last fire stopped before it finished\n\nThe diff below is your work so far and the checkout holds it. '
     + `Keep it: do not re-read or rewrite what it holds. Finish what is left.${rest} Answer every D row the diff does not answer yet.`
-  return handed(`${issue}\n\n${head}\n\n\`\`\`\`diff\n${inlined(diff)}\n\`\`\`\``, handout(src, listing.filter((f) => !done.has(f.path))))
+  return handed(`${issue}\n\n${head}\n\n\`\`\`\`diff\n${inlined(diff, PROMPT / 2)}\n\`\`\`\``, handout(src, listing.filter((f) => !done.has(f.path))))
 }
 
 /** The rows the last fence claimed: a rebuild's own fence answers every case, not only the ones it touched. */

@@ -31,7 +31,6 @@ import { builderWork, outOfReach, WAITING } from './reach.ts'
 import { WIRE, type Wire } from './push.ts'
 import { redundant } from './redundant.ts'
 import { repeating, twice } from './refiling.ts'
-import { rewait } from './rehold.ts'
 import { accepted, edits, excusing, fenced, opened, owned, rule, stray } from './rule.ts'
 import { recorded } from './seat.ts'
 import { parted } from './split.ts'
@@ -329,7 +328,7 @@ function apply(db: Db, root: string, plan: PlanRow, m: Move, wire: Wire, now: Da
       if (to === null) return false
       opened(db, root, plan.id)
       const at = resumeAt(plan, m)
-      rewait(db, root, plan.id, now, () => { if (to === 'ask.md') { clear(db, plan.id); unhold(db, root, plan.id, 'director', at !== undefined && at < plan.step ? at : undefined) } else afresh(root, plan.id, (owned(root, plan, m.answer ?? '') ? !edits(root, plan, m.answer ?? '') : accepted(root, plan, m.answer ?? '') || excusing(root, plan, m.answer ?? '')) ? returnToLane(db, plan.id, 'director') : db.transaction(() => { clear(db, plan.id); return retry(db, plan, at) })()) })
+      if (to === 'ask.md') { clear(db, plan.id); unhold(db, root, plan.id, 'director', at !== undefined && at < plan.step ? at : undefined) } else afresh(root, plan.id, (owned(root, plan, m.answer ?? '') ? !edits(root, plan, m.answer ?? '') : accepted(root, plan, m.answer ?? '') || excusing(root, plan, m.answer ?? '')) ? returnToLane(db, plan.id, 'director') : db.transaction(() => { clear(db, plan.id); return retry(db, plan, at) })())
       return true
     }
     case 'waive':

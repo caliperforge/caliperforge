@@ -365,6 +365,12 @@ test('D1 D2 an outside brief may carry a conventional title', () => {
   expect(retitled(feat, drifts, true)).toBe(feat)
 })
 
+test('a reply with no **What:** line is not retitled', () => {
+  const question = 'I could not brief this: the router it needs is not on main.\n'
+  expect(retitled(question, ask, false)).toBe(question)
+  expect(unclear(retitled(question, ask, false))).toBe(question.trim())
+})
+
 test('a wrong title, dropped line or misordered part is refused', () => {
   expect(on(brief.replace('# A seat', '# Some seat'))).toMatchObject({ span: '# <title>' })
   expect(on(brief.replace('# A seat that briefs before any build\n', ''))).toMatchObject({ span: '# <title>' })
@@ -677,10 +683,14 @@ async function misnamed(edit = (b: string): string => b): Promise<{ w: World; fi
 }
 
 test('D1: an internal brief with only a wrong title is retitled', async () => {
-  const { w, fired } = await misnamed()
-  expect(fired).toMatchObject({ step: 1, outcome: 'pass' })
-  expect(briefOf(w)).toBe(plain(w))
-  expect(refusalRows(w.db, ID)).toEqual([])
+  const edits = [(b: string): string => b, (b: string): string => `Here is the brief.\n\n${b}`,
+    (b: string): string => b.replace('# Some', '## Some'), (b: string): string => b.replace('# Some other title\n', '')]
+  for (const edit of edits) {
+    const { w, fired } = await misnamed(edit)
+    expect(fired).toMatchObject({ step: 1, outcome: 'pass' })
+    expect(briefOf(w)).toBe(plain(w))
+    expect(refusalRows(w.db, ID)).toEqual([])
+  }
 })
 
 test('D2: a wrong title with another fault is refused on that', async () => {

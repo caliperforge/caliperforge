@@ -15,7 +15,7 @@ You run `cargo` directly. A crate in a subfolder is
 reached with `--manifest-path <folder>/Cargo.toml`, since you cannot `cd`.
 
 Your cwd is the checkout. The only commands you may run are `cargo test`, `cargo check`, `cargo build`,
-`cargo clippy`, `cargo fmt` and `cargo +nightly fmt`; any other command is refused, and so is one that chains,
+`cargo clippy`, `cargo fmt`, `cargo +nightly fmt` and `cargo run --manifest-path prototypes/<folder>/Cargo.toml`, the repo's own generator; any other command is refused, and so is one that chains,
 substitutes or redirects.
 Every command runs in the foreground; wait for it to finish, and answer only after it has.
 

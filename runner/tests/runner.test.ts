@@ -94,7 +94,7 @@ test('the builder holds checks on our tree, submodules on theirs', () => {
   const ours = packet(manifest, 'p', 't', 'i', cwd, TRANSCRIPT, true)
   const theirs = packet(manifest, 'p', 't', 'i', cwd, TRANSCRIPT)
   expect(ours.tools).toContain('Bash(npm run tight)')
-  expect(theirs.tools.filter((t) => t.startsWith('Bash('))).toEqual(['Bash(git submodule add:*)'])
+  expect(theirs.tools.filter((t) => t.startsWith('Bash('))).toEqual(['Bash(git submodule add:*)', 'Bash(npx tsx prototypes/:*)'])
   for (const command of ['npm run tight', 'npm run test -- x.test.ts', 'npm run lint -- --fix', 'npm run typecheck']) {
     expect(gate(theirs, bash(command))).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: 'deny' } })
   }

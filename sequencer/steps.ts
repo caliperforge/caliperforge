@@ -149,14 +149,15 @@ function railed(db: Db, root: string, plan: PlanRow, wire?: Wire): Outcome {
  * `sharing()` in store/files.ts reads on the next pick, and the rails do not -- and one an older job is building holds
  * this job here, that job named, until it settles. A path nobody else holds goes on to the rails. A stray that
  * issue.md owns under `## Outside the files` is listed, so the write fence holds it; the handback's rows are not read.
+ * A plan with no list records no strays, but a path issue.md owns is still listed.
  */
 function strayed(db: Db, root: string, plan: PlanRow): Outcome | null {
   const listed = filesOf(db, plan.id).map((f) => f.path)
-  if (listed.length === 0) return null
   const wrote = parse(diffOf(root, plan.id)).map((f) => f.path)
-  recordStrays(db, plan.id, wrote.filter((path) => !listed.includes(path)))
   const rows = outsideRows(maybe(root, plan.id, 'issue.md') ?? '')
+  if (listed.length > 0) recordStrays(db, plan.id, wrote.filter((path) => !listed.includes(path)))
   for (const path of wrote.filter((p) => !listed.includes(p) && owns(rows, p))) list(db, plan.id, path, false)
+  if (listed.length === 0) return null
   const other = building(db, plan.id, wrote)
   if (other === null) return null
   return { outcome: 'pass', held: true, spans: [other.path], note: `wrote ${other.path}, which plan ${String(other.plan)} is building; waits for it` }

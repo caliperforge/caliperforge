@@ -111,6 +111,20 @@ test('D3 an After closed unlanded or planless holds for the COO', () => {
   }
 })
 
+test("an After closed completed releases a refused plan's waiter", () => {
+  const done = seeded({ state: 'refused', closedAt: '2026-09-28' })
+  recordListing(done.db, home, [listing(1, 'first', '2026-09-28', 'COMPLETED')], false)
+  const measured = measure(done.db, done.root, plan(done.db, done.two))
+  expect(measured.outcome).toBe('pass')
+  expect(measured.held).toBeUndefined()
+  expect(row(done.db, done.two)).toMatchObject({ waits_on: null, held_by: null })
+  const dropped = seeded({ state: 'refused', closedAt: '2026-09-28' })
+  recordListing(dropped.db, home, [listing(1, 'first', '2026-09-28', 'NOT_PLANNED')], false)
+  expect(measure(dropped.db, dropped.root, plan(dropped.db, dropped.two)).held).toBe(true)
+  expect(row(dropped.db, dropped.two)).toEqual({ state: 'blocked_on_ceo', step: 0, waits_on: null, held_by: 'coo',
+    held_why: `#1 closed without plan ${String(dropped.one)} landing` })
+})
+
 test('a planless open After is queued as a plan and waited on', () => {
   const { db, root, two } = seeded(null)
   expect(measure(db, root, plan(db, two), viewed(['lane:machine']))).toMatchObject({ outcome: 'pass', held: true, spans: ['#1'] })

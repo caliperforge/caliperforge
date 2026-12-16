@@ -322,6 +322,18 @@ test('filedCoveredSeen', () => {
   expect(closed('DUPLICATE', 'covered by #4')).toEqual([])
 })
 
+test('a measure hold on a completed After close is seen', () => {
+  const entry = REGISTRY.filter((e) => e.name === 'after_split_parent_met')
+  const held = (reason: string): Drifted[] => {
+    const d = db()
+    d.exec(`INSERT INTO tickets (repo, number, title, lane, closed_at, state_reason) VALUES ('a/b', 5, 't', 'machine', '2026-10-02', '${reason}')`)
+    logged(d, { plan: 1, kind: 'measure', actor: 'measure', outcome: 'pass', message: '#5 closed without plan 9 landing', pointer: null, run: null }, '2026-10-02 10:00:00')
+    return drift(d, entry, NOW)
+  }
+  expect(held('COMPLETED')).toMatchObject([{ name: 'after_split_parent_met', state: 'seen', newest: '2026-10-02 10:00:00' }])
+  expect(held('NOT_PLANNED')).toEqual([])
+})
+
 test('a commit-message refusal at step 8 is seen', () => {
   const entry = REGISTRY.filter((e) => e.name === 'signoff_commit_message')
   const d = db()

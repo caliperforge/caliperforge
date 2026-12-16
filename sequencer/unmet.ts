@@ -7,9 +7,11 @@ import { unlanded } from './unlanded.ts'
 
 /** Why `After: #n` still holds, and the plan to wait on when one is open; null once #n has landed. */
 export function unmet(db: Db, repo: string, { n, closed_at }: { n: number; closed_at: string | null }): { on: number | null; issue: string; why: string } | null {
-  const found = newestOfOrigin(db, `https://github.com/${repo}/issues/${String(n)}`)
+  const url = `https://github.com/${repo}/issues/${String(n)}`
+  const found = newestOfOrigin(db, url)
   const pred = found === undefined ? undefined : { ...found, closed_at }
   if (pred?.state === 'done' && (landed(db, pred.id) || met(db, pred.id))) return null
+  if (pred !== undefined && pred.state !== 'done' && completed(db, url)) return null
   const part = pred?.state === 'done' ? unlanded(db, pred.id) : null
   const on = part === null ? pred : { ...part, closed_at: pred?.closed_at ?? null }
   const issue = part === null ? `#${String(n)}` : `#${String(originIssue(part))}`

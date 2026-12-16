@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { credit } from '../../../cli/bench.ts'
 import { seat } from '../../../runner/rules.ts'
+import { logged } from '../../../store/events.ts'
 import type { Db } from '../../../store/index.ts'
 import { pipeNamed, putPlan } from '../../../store/plans.ts'
 import { runTokens } from '../../../store/runs.ts'
@@ -17,6 +17,10 @@ const INVARIANTS = 7.560571099999999
 function ran(db: Db, plan: number, id: number, usd: number): void {
   db.exec(`INSERT INTO runs (id, plan, step, seat, rule_hash, provider, model, effort, input_tokens, cache_read_tokens, output_tokens, seconds, exit, transcript_path, cost_usd)
     VALUES (${String(id)}, ${String(plan)}, 1, 'fizz_lean_generator', '${'0'.repeat(64)}', 'claude-agent-sdk', 'm', 'high', 0, 0, 0, 0, 0, 'x.transcript.jsonl', ${String(usd)})`)
+}
+
+function credit(db: Db, plan: number, runs: number[], message: string): void {
+  for (const run of runs) logged(db, { plan, kind: 'bench.credit', actor: 'coo', outcome: 'pass', message, pointer: null, run })
 }
 
 function replayed() {

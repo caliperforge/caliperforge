@@ -25,7 +25,6 @@ import { receipt, slots } from '../store/ticks.ts'
 import { dryLines, tickNote } from './brief.ts'
 import { reported, slack } from './flow.ts'
 import { apart, FIRED } from './apart.ts'
-import { registerBench } from './bench.ts'
 import { registerInbox, registerLanes, registerSession, type Cli } from './cf-lanes.ts'
 import { registerPlans, registerRetry } from './cf-plans.ts'
 import { registerAdopt, registerApprovals, registerTargets } from './cf-targets.ts'
@@ -70,7 +69,6 @@ registerSite(cf, cli)
 registerRefile(cf, cli)
 registerRestore(cf, cli)
 registerExport(cf, cli)
-registerBench(cf, cli)
 registerPrecedents(cf, cli)
 registerProbe(cf, cli)
 

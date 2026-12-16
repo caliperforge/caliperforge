@@ -13,7 +13,7 @@ test('cf --help lists every command in registration order', () => {
   expect(commands()).toEqual([
     'migrate', 'digests', 'map', 'dump', 'runs', 'backfill-cost', 'backfill-tickets', 'fire', 'pipe', 'priority', 'lanes', 'usage',
     'measure', 'record', 'scan', 'queue', 'plan', 'plans', 'reap', 'release', 'return', 'park', 'hold', 'unpark', 'files', 'close',
-    'inbox', 'tight', 'retry', 'approve', 'refuse', 'batch', 'waive', 'session', 'push-check', 'halted', 'flow', 'brief', 'adopt', 'desk', 'learn', 'look', 'site', 'gh', 'restore', 'export', 'bench', 'precedents', 'openings', 'parity', 'probe', 'health', 'limit', 'science', 'tick', 'lap',
+    'inbox', 'tight', 'retry', 'approve', 'refuse', 'batch', 'waive', 'session', 'push-check', 'halted', 'flow', 'brief', 'adopt', 'desk', 'learn', 'look', 'site', 'gh', 'restore', 'export', 'precedents', 'openings', 'parity', 'probe', 'health', 'limit', 'science', 'tick', 'lap',
     'watch', 'signoff', 'coo-lite',
   ])
 })
@@ -64,6 +64,10 @@ test('cf priority without --why is refused', () => {
 
 test('cf research is an unknown command', () => {
   expect(stderr(['research', 'check', 'x'])).toContain("unknown command 'research'")
+})
+
+test('cf bench is an unknown command', () => {
+  expect(stderr(['bench', 'file', 'x'])).toContain("unknown command 'bench'")
 })
 
 test('cf paydesk is an unknown command', () => {

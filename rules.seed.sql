@@ -15,7 +15,7 @@ VALUES
   ('rules/registry/10-typescript_review.yaml', 'card', 'rules/registry/10-typescript_review.yaml', 'd6aa5ab5d7b711b64c580ce5bc8bc09debaaefad87b614e64ccf3944ee49ea51', '2026-10-04'),
   ('rules/registry/100-empty_repo_hold.yaml', 'card', 'rules/registry/100-empty_repo_hold.yaml', 'e3ae558df87f9a93f7d08c61a0f4229c83fd532e419b61ead6165b6a5a51bfe3', '2026-11-19'),
   ('rules/registry/100-split_measure_only.yaml', 'card', 'rules/registry/100-split_measure_only.yaml', '343046e266f9ddfc532166772ab43f6aafe35b6a3a4f3b08628f949d0098b88b', '2026-11-16'),
-  ('rules/registry/101-after_split_parent_met.yaml', 'card', 'rules/registry/101-after_split_parent_met.yaml', '9a301421c7e563ce2f064786aea18d4a33160187854c4ed7540afccb67dcde41', '2026-11-19'),
+  ('rules/registry/101-after_split_parent_met.yaml', 'card', 'rules/registry/101-after_split_parent_met.yaml', '1411ae8b96051b476836363e053e72da8ac94e0fde5c536afc1b823b7ded52ff', '2026-11-19'),
   ('rules/registry/101-github_read_bare_repo.yaml', 'card', 'rules/registry/101-github_read_bare_repo.yaml', '44ebdaf847364abfa2c7f507096997410a09b39cbbff7bc73c6db68f44fe83b2', '2026-11-17'),
   ('rules/registry/102-greptile_cycle.yaml', 'card', 'rules/registry/102-greptile_cycle.yaml', 'ffa97b53a228019570a2e5ddf23369adb189b742feed93dc5b87dc2473943cdd', '2026-11-21'),
   ('rules/registry/102-maintainer_gated.yaml', 'card', 'rules/registry/102-maintainer_gated.yaml', '4e0a4069ae7d0a4917ebba8ca0df98ab4d5f9555d80c9922aa7818591c87db3e', '2026-11-21'),

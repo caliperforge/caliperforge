@@ -14,5 +14,6 @@ tools:
   - Bash(cf look gh:*)
   - Bash(cf look git:*)
   - Bash(git submodule add:*)
+  - Bash(npx tsx prototypes/:*)
 write_paths:
   - brief:files

@@ -1,7 +1,7 @@
 import { admitted } from '../kind.ts'
 
 /** A `Bash(<prefix>/:*)` row, whose prefix ends mid-word where `admits` needs a space. */
-const FOLDER = /^Bash\((.+\/):\*\)$/
+export const FOLDER =/^Bash\((.+\/):\*\)$/
 
 /** Whether a folder row starts the command, and it stays unchained and names only paths inside the checkout. */
 export function foldered(tools: string[], command: string): boolean {

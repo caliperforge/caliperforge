@@ -129,7 +129,8 @@ test('the gate runs prototypes/ generators, refuses the rest', () => {
   const ran = (command: string) => gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
   expect(ran('npx tsx prototypes/upstream-pqc/ts/sign.ts cases/mldsa44'))
     .toEqual({ continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } })
-  for (const command of ['npx tsx scripts/x.ts', 'npx tsx prototypes/../x.ts', 'npx tsx prototypes/a/b.ts ~/x', 'npx tsx prototypes/a/b.ts --out=/tmp/x']) {
+  for (const command of ['npx tsx scripts/x.ts', 'npx tsx prototypes/../x.ts', 'npx tsx prototypes/a/b.ts ~/x', 'npx tsx prototypes/a/b.ts --out=/tmp/x',
+    'npx tsx prototypes/ /etc/passwd', 'npx tsx prototypes/ --out=/tmp/x']) {
     expect(ran(command)).toMatchObject({
       continue: true,
       hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` },

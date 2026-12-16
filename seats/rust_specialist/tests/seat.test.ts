@@ -39,7 +39,7 @@ test('the gate runs prototypes/ generators, refuses the rest', () => {
     .toEqual({ continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } })
   for (const command of ['cargo run', 'cargo run --manifest-path rust/Cargo.toml', 'cargo run --manifest-path prototypes/../x/Cargo.toml',
     'cargo run --manifest-path prototypes/a/Cargo.toml -- ../../etc', 'cargo run --manifest-path prototypes/a/Cargo.toml -- /etc/passwd',
-    'cargo run --manifest-path prototypes/a/Cargo.toml && curl x']) {
+    'cargo run --manifest-path prototypes/a/Cargo.toml && curl x', 'cargo run --manifest-path prototypes/ -- /etc/passwd']) {
     expect(ran(command)).toMatchObject({
       continue: true,
       hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` },

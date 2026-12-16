@@ -7,7 +7,7 @@ import { admitted, bare, type CostWall, type Fired, type Miss, type Packet, type
 import { allow } from './allow.ts'
 import { asked, WRITES, wroteOutside } from './asked.ts'
 import { catted } from './cat.ts'
-import { foldered } from './folder.ts'
+import { FOLDER, foldered } from './folder.ts'
 import { ghWrite } from './gh.ts'
 import { within } from './looked.ts'
 import { cut, sealed } from './offline.ts'
@@ -254,7 +254,7 @@ function ran(listed: Packet, args: unknown): SyncHookJSONOutput {
   }
   if (packet.tools.includes('Bash(git worktree add:*)') && /^git(?:\s|$)/.test(rest)) return rigged(packet, rest) ? allow() : refused
   if (foldered(packet.tools, rest)) return allow()
-  if (!admitted(packet.tools, rest) || OUTPUT.test(rest.replace(/['"\\]/g, '')) || (/^aws(?:\s|$)/.test(rest) && !UNSIGNED.test(rest))) return refused
+  if (!admitted(packet.tools.filter((tool) => !FOLDER.test(tool)), rest) || OUTPUT.test(rest.replace(/['"\\]/g, '')) || (/^aws(?:\s|$)/.test(rest) && !UNSIGNED.test(rest))) return refused
   const paths = catted(rest)
   const away = paths?.map((path) => readOutside(packet.cwd, 'Read', { file_path: path }, packet.reads)).find((reason) => reason !== null)
   return paths === null ? refused : away === undefined ? { continue: true } : deny(away)

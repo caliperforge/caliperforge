@@ -253,8 +253,7 @@ function ran(listed: Packet, args: unknown): SyncHookJSONOutput {
     return dir !== undefined && packet.refuse(`.cf/measure/${dir}`) === null ? { continue: true } : refused
   }
   if (packet.tools.includes('Bash(git worktree add:*)') && /^git(?:\s|$)/.test(rest)) return rigged(packet, rest) ? allow() : refused
-  const run = foldered(packet.tools, rest)
-  if (run !== undefined) return run ? allow() : refused
+  if (foldered(packet.tools, rest)) return allow()
   if (!admitted(packet.tools, rest) || OUTPUT.test(rest.replace(/['"\\]/g, '')) || (/^aws(?:\s|$)/.test(rest) && !UNSIGNED.test(rest))) return refused
   const paths = catted(rest)
   const away = paths?.map((path) => readOutside(packet.cwd, 'Read', { file_path: path }, packet.reads)).find((reason) => reason !== null)

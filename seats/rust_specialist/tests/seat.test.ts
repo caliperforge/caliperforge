@@ -34,7 +34,7 @@ test('the gate runs prototypes/ generators, refuses the rest', () => {
   const { manifest, prompt } = seat(root, 'rust_specialist')
   expect(prompt.replace(/\s+/g, ' ')).toContain('`cargo run --manifest-path prototypes/<folder>/Cargo.toml`, the repo\'s own generator')
   const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'))
-  const ran = (command: string) => gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
+  const ran = (command: string, on = p) => gate(on, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
   expect(ran('cargo run --manifest-path prototypes/upstream-pqc/rust/Cargo.toml -- cases/mldsa44'))
     .toEqual({ continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } })
   for (const command of ['cargo run', 'cargo run --manifest-path rust/Cargo.toml', 'cargo run --manifest-path prototypes/../x/Cargo.toml',
@@ -45,6 +45,9 @@ test('the gate runs prototypes/ generators, refuses the rest', () => {
       hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` },
     })
   }
+  const granted = packet({ ...manifest, tools: [...manifest.tools, 'Bash(cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml:*)'] },
+    prompt, '', '', root, join(root, 'x.transcript.jsonl'))
+  expect(ran('cargo run --manifest-path prototypes/mldsa-signer-rs/Cargo.toml -- /tmp/x', granted)).toEqual({ continue: true })
 })
 
 test('D1: What to check opens the prompt with the Rust checks', () => {

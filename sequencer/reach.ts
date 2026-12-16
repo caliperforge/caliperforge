@@ -10,8 +10,8 @@ const BARRED: [RegExp, string][] = [
   [/\b(?:INSERT INTO|UPDATE \w+ SET|DELETE FROM)\b|\bcf\.db\b|\bthe store\b/, 'the fixer writes no store row'],
 ]
 
-/** A fix that rewrites the brief names checkout paths as the brief's text. */
-const BRIEF = /\bissue\.md\b/
+/** A fix that rewrites the brief or the commit message names checkout paths as their text. */
+const BRIEF = /\b(?:issue\.md|commit\.msg)\b/
 
 /** A `Fork:` line naming one of our repos is ask.md's text, not a path. */
 const FORKED = new RegExp(`\\bFork:\\s*\`?${FORK}/[\\w.-]+(?: from [\\w.-]+/[\\w.-]+)?`, 'g')
@@ -21,7 +21,7 @@ function reach(why: string, paths: string[], root: string, plan: number): string
   const dir = real(planDir(root, plan))
   const path = why.replace(FORKED, 'Fork:').split(/\s+/).map((t) => t.replace(/^[`'"([{]+|[`'")\]}.,;:]+$/g, ''))
     .find((t) => (t.includes('/') || /\.[a-z]{2,5}$/i.test(t)) && !paths.includes(t)
-      && !paths.includes(relative(dir, real(resolve(root, t))))
+      && !paths.includes(relative(dir, real(resolve(root, t)))) && !paths.includes(relative(dir, real(resolve(dir, t))))
       && !(brief && !/^[~/]|^\.cf\/|(?:^|\/)\.\.(?:\/|$)/.test(t)))
   if (path !== undefined) return `\`${path}\` is outside the fixer's write_paths`
   return BARRED.find(([barred]) => barred.test(why))?.[1] ?? null

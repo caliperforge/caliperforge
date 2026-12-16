@@ -34,6 +34,7 @@ import { hold, unhold } from '../hold.ts'
 import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
 import { capped } from '../refusal.ts'
+import { outOfReach } from '../reach.ts'
 import { parted } from '../split.ts'
 import { ticketed } from '../ticket.ts'
 import { unruled } from '../unruled.ts'
@@ -998,6 +999,12 @@ async function unreachable() {
     expect(row(db).state).toBe('queued')
     expect(told(db)).toEqual([{ actor: 'director', outcome: 'pass', message: `fix: refused by the fence, ${reason}` }])
   }
+  const { home } = seeded('1')
+  for (const [why, token] of [['rewrite ~/base.sha', '~/base.sha'], ['rewrite ../x', '../x'], ['rewrite src/foo.ts', 'src/foo.ts'],
+    ['rewrite commit.msg from ~/x', '~/x'], ['rewrite commit.msg from /x', '/x'],
+    ['rewrite commit.msg from .cf/work/8/ask.md', '.cf/work/8/ask.md'], ['rewrite commit.msg from ../x', '../x']] as const) {
+    expect(outOfReach(home, 7, why)?.message).toBe(`fix: refused by the fence, ${outside(token)}`)
+  }
 }
 
 async function inReach() {
@@ -1009,7 +1016,9 @@ async function inReach() {
       return `add the Fork line to ${alias}/.cf/work/7/ask.md`
     },
     () => 'add the Fork line to `.cf/work/7/ask.md`', () => 'add `Fork: caliperforge/skills` to ask.md',
-    () => 'add `Fork: caliperforge/solana-fuzz from belumume/solana-fuzz` to ask.md']) {
+    () => 'add `Fork: caliperforge/solana-fuzz from belumume/solana-fuzz` to ask.md',
+    () => 'rewrite commit.msg to name asm/3398-2 and typescript/packages/vault/src/vault-signer.ts',
+    () => 'set ./base.sha to the new base']) {
     const { db, home } = seeded('1')
     fixLive(db)
     committed(home)

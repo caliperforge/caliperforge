@@ -9,7 +9,6 @@ import { gate, readOutside, walled } from '../../providers/claude-agent-sdk/inde
 import type { Fired, Packet, Provider } from '../../providers/kind.ts'
 import { real } from '../../runner/index.ts'
 import { seat } from '../../runner/rules.ts'
-import { medusaFile, rescore } from '../../cli/bench.ts'
 import { record, scores, supersede, type Score } from '../../store/bench.ts'
 import { eventsAfter, eventsOf, logged, runRows, type Event } from '../../store/events.ts'
 import { holdOf } from '../../store/holds.ts'
@@ -17,7 +16,7 @@ import { addRun } from '../../store/brief.ts'
 import { dropSettings } from '../../store/drift.ts'
 import { type Db, upsertRule } from '../../store/index.ts'
 import { set } from '../../store/lanes.ts'
-import { allPlans, end, holdOn, pipeNamed, planById, putPlan, requeue, type PlanRow } from '../../store/plans.ts'
+import { allPlans, holdOn, pipeNamed, planById, putPlan, requeue, type PlanRow } from '../../store/plans.ts'
 import { CEILING, generate, nullChecked, scored, scratch, steps } from '../../templates/bench.ts'
 import { costWall } from '../../templates/generated.ts'
 import { counted, powered } from '../../templates/powered.ts'
@@ -26,7 +25,7 @@ import { drift, mechanisms } from '../drift.ts'
 import { evict } from '../evict.ts'
 import { hold, unhold } from '../hold.ts'
 import { memory } from '../memory.ts'
-import { get, git, maybe, planDir, put, reap, srcDir } from '../workspace.ts'
+import { get, git, maybe, planDir, put, srcDir } from '../workspace.ts'
 
 const schema = join(import.meta.dirname, '../../schema')
 
@@ -919,15 +918,6 @@ test('a standalone medusa.json is the scored one but for workers', () => {
   expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
   const suite = JSON.parse(readFileSync(join(planDir(root, 1), 'fuzz-bench/suites/fizz/euler-earn-m01/medusa.json'), 'utf8')) as { fuzzing: object }
   expect(suite).toEqual({ fuzzing: { timeout: 7200, workers: 8, testLimit: 0, shrinkLimit: 500, corpusDirectory: 'fizz_data/corpus_medusa' }, slither: { useSlither: false } })
-  const bin = mkdtempSync(join(tmpdir(), 'cf-forge-'))
-  writeFileSync(join(bin, 'forge'), '#!/bin/sh\nmkdir -p out/build-info\n', { mode: 0o755 })
-  vi.stubEnv('PATH', `${bin}:${process.env.PATH ?? ''}`)
-  writeFileSync(join(srcDir(root, 1), 'medusa.json'), JSON.stringify({ ...config, compilation: { platformConfig: { target: '.' } } }))
-  const [out, ignored] = [join(srcDir(root, 1), 'test/fizz/medusa.json'), { ...suite, compilation: { platformConfig: { target: '../..', args: ['--foundry-ignore-compile'] } } }]
-  expect(medusaFile(db, srcDir(root, 1), 'test/fizz', 6)).toEqual({ path: out, clamped: [], compile: expect.any(Number) as number })
-  expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual({ ...ignored, fuzzing: { ...suite.fuzzing, workers: 6 } })
-  expect(medusaFile(db, srcDir(root, 1), 'test/fizz', 10)).toEqual({ path: out, clamped: [], compile: 0 })
-  expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual({ ...ignored, fuzzing: { ...suite.fuzzing, workers: 10 } })
 })
 
 test('D1 D2 the copy turns slither off and caps shrinking', () => {
@@ -1071,19 +1061,6 @@ test('D2 scored keeps the generate root without src foundry.toml', async () => {
   expect(readFileSync(join(planDir(root, 1), CARRIED, 'foundry.toml'), 'utf8')).toBe(BODY)
 })
 
-test('D3 a rescore after reap still finds root/foundry.toml', async () => {
-  const pair = `import os, sys\nos.path.exists(os.path.join(sys.argv[2], 'root/foundry.toml')) or sys.exit('forge build failed')\n${
-    writes('.jsonl', PAIRS)}`
-  const { root, db } = await hardhat(stub(1000, 'completed', FORGED), pair)
-  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
-  end(db, 1, 'done')
-  expect(reap(root, [1])).toEqual([1])
-  expect(rescore(db, root, 1, 'coo', 'forge build failed')).toBe(1)
-  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
-  expect(scores(db)).toHaveLength(2)
-  expect(readFileSync(join(planDir(root, 1), CARRIED, 'foundry.toml'), 'utf8')).toBe(BODY)
-})
-
 test('D4 a tracked foundry.toml or no property writes no root', async () => {
   const tracked = await hardhat(stub(1000, 'completed', true), undefined, true)
   expect(tracked.outcome).toMatchObject({ outcome: 'pass' })
@@ -1099,21 +1076,6 @@ test('a cost-walled generate archives its suite as partial', async () => {
   expect(JSON.parse(get(root, 1, 'generate.json'))).toEqual({ suite: 'test/fizz', tokens: 1000, seconds: 1, wall: COST_WALLED, partial: COST_WALLED, x_ray: 0, agents: 8 })
   expect(readFileSync(join(planDir(root, 1), CARRIED, '../FizzTest.sol'), 'utf8')).toBe(BODY)
   expect(readFileSync(join(planDir(root, 1), CARRIED, 'foundry.toml'), 'utf8')).toBe(BODY)
-})
-
-test('a walled, reaped plan rescores its partial suite', () => {
-  const { root, db } = scoring()
-  put(root, 1, 'generate.json', JSON.stringify({ suite: 'test/fizz', tokens: 1234, seconds: 56.5, agents: 8, wall: COST_WALLED, partial: COST_WALLED }))
-  cpSync(join(srcDir(root, 1), 'test/fizz'), join(planDir(root, 1), 'fuzz-bench/suites/fizz/euler-earn-m01'), { recursive: true })
-  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass', note: expect.stringContaining('unscored') as string })
-  end(db, 1, 'done')
-  expect(reap(root, [1])).toEqual([1])
-  expect(rescore(db, root, 1, 'coo', 'partial suite')).toBe(1)
-  expect(JSON.parse(get(root, 1, 'generate.json'))).toEqual({ suite: 'test/fizz', tokens: 1234, seconds: 56.5, agents: 8, partial: COST_WALLED })
-  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
-  expect(JSON.parse(get(root, 1, 'score.json'))).toMatchObject({ catches: 2, false_positives: 1, not_powered: 'wall', partial: COST_WALLED })
-  expect(scores(db)[1]).toMatchObject({ catches: 2, false_positives: 1, not_powered: 'wall' })
-  expect(runRows(db).filter((r) => r.step === 1)).toEqual([])
 })
 
 test('D1 D3 D4 D5 the suite depth gives way to the bench depth', () => {
@@ -1166,25 +1128,6 @@ test('rescore D5 a suite medusa.json is clamped, paths kept', () => {
   expect(JSON.parse(readFileSync(join(planDir(root, 1), 'fuzz-bench/suites/fizz/euler-earn-m01/medusa.json'), 'utf8'))).toEqual({
     fuzzing: { corpusDirectory: 'fizz_data/corpus_medusa', targetContractsBalances: ['0xd3c21bcecceda1000000'], timeout: 7200, workers: 8,
       testLimit: 0, shrinkLimit: 500 }, compilation: { platformConfig: { target: '../..', args: ['--foundry-ignore-compile'] } }, slither: { useSlither: false } })
-})
-
-test('rescore D1 D2 a done plan scores again on its suite', () => {
-  const { root, db } = scoring()
-  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
-  end(db, 1, 'done')
-  expect(reap(root, [1])).toEqual([1])
-  expect(rescore(db, root, 1, 'coo', 'error rows')).toBe(1)
-  expect(planById(db, 1)).toMatchObject({ step: 2, retries: 0 })
-  expect(['queued', 'running']).toContain(planById(db, 1).state)
-  expect(existsSync(join(srcDir(root, 1), 'test/fizz/FizzTest.sol'))).toBe(true)
-  expect(supersede(db, 1)).toBeNull()
-  expect(eventsAfter(db, 0).filter((e) => e.kind === 'rescore')).toEqual([{ plan: 1, kind: 'rescore', actor: 'coo', outcome: 'pass',
-    message: 'error rows', pointer: 'bench_scorecard 1', run: null }])
-  expect(scored(db, root, planById(db, 1))).toMatchObject({ outcome: 'pass' })
-  const row = { plan: 1, target: 'euler-earn-m01', generator: 'fizz', ...SCORE, x_ray: null }
-  expect(scores(db)).toEqual([row, row])
-  expect(supersede(db, 1)).toBe(2)
-  expect(runRows(db).filter((r) => r.step === 1)).toEqual([])
 })
 
 test('D3 a root medusa.json that does not parse is refused', () => {

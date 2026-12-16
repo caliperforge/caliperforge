@@ -1,10 +1,10 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { scoredSuite } from '../cli/bench.ts'
 import { firstLine } from '../sequencer/unpolled.ts'
-import { planDir } from '../sequencer/workspace.ts'
+import { get, maybe, planDir } from '../sequencer/workspace.ts'
 import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
+import { planById } from '../store/plans.ts'
 import { quieted } from './balances.ts'
 import { unproven } from './bench.ts'
 import { critic } from './critic.ts'
@@ -176,6 +176,22 @@ function unrooted(suites: string, dir: string): void {
 }
 
 const misreads = (result: string): boolean => (/^refuse (.*?) \| /.exec(result)?.[1] ?? '').split(', ').some((rule) => rule.endsWith('.misread'))
+
+const field = (yml: string, key: string): string | undefined => [...yml.matchAll(new RegExp(`^${key}: (.+)$`, 'gm'))].at(-1)?.[1]
+
+/** The suites folder is the only copy left: the tick reaps `src/` from every done plan. */
+export function scoredSuite(db: Db, root: string, id: number): { made: string; yml: string; target: string; generator: string; suites: string } {
+  const plan = planById(db, id)
+  if (plan.template !== 'bench' || plan.state !== 'done') throw new Error(`plan ${String(id)} is not a done bench plan`)
+  const made = maybe(root, id, 'generate.json')
+  if (made === null) throw new Error(`plan ${String(id)} has no generate.json`)
+  const yml = get(root, id, 'target.yml')
+  const [target, generator] = ['target', 'generator'].map((key) => field(yml, key))
+  if (target === undefined || generator === undefined) throw new Error(`plan ${String(id)} has no target or generator in target.yml`)
+  const suites = join(planDir(root, id), 'fuzz-bench/suites', generator, target)
+  if (!existsSync(suites)) throw new Error(`plan ${String(id)} has no fuzz-bench/suites/${generator}/${target}`)
+  return { made, yml, target, generator, suites }
+}
 
 export function regraded(db: Db, root: string, plan: number, fizz: string): string {
   const { suites, generator, target } = scoredSuite(db, root, plan)

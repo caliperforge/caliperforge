@@ -13,5 +13,6 @@ tools:
   - Bash(cargo clippy:*)
   - Bash(cargo fmt:*)
   - Bash(cargo +nightly fmt:*)
+  - Bash(cargo run --manifest-path prototypes/:*)
 write_paths:
   - brief:files

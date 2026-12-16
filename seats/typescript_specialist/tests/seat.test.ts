@@ -47,7 +47,8 @@ test('the prompt names the only commands the seat may run', () => {
   for (const text of ['Those npm scripts are the only commands you may run', '`git submodule add <url> <path>`',
     '`git submodule update --init <path>`', '`git -C <path> checkout <sha>`',
     'only when the brief lists `.gitmodules` and `<path>`', 'the index already holds it as a gitlink',
-    'each command the "On this checkout you may also run" line names']) expect(prompt).toContain(text)
+    'each command the "On this checkout you may also run" line names',
+    '`npx tsx prototypes/<folder>/<file>.ts`, the repo\'s own generator']) expect(prompt).toContain(text)
 })
 
 test('the prompt says every command runs in the foreground', () => {
@@ -119,6 +120,22 @@ test('the gate runs a listed submodule add, refuses others', () => {
     continue: true,
     hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'ruling:seat.tools refuses the command "git log -S CAP"' },
   })
+})
+
+test('the gate runs prototypes/ generators, refuses the rest', () => {
+  const { manifest, prompt } = seat(root, 'typescript_specialist')
+  expect(manifest.tools).toContain('Bash(npx tsx prototypes/:*)')
+  const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'))
+  const ran = (command: string) => gate(p, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
+  expect(ran('npx tsx prototypes/upstream-pqc/ts/sign.ts cases/mldsa44'))
+    .toEqual({ continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } })
+  for (const command of ['npx tsx scripts/x.ts', 'npx tsx prototypes/../x.ts', 'npx tsx prototypes/a/b.ts ~/x', 'npx tsx prototypes/a/b.ts --out=/tmp/x',
+    'npx tsx prototypes/ /etc/passwd', 'npx tsx prototypes/ --out=/tmp/x']) {
+    expect(ran(command)).toMatchObject({
+      continue: true,
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` },
+    })
+  }
 })
 
 test('D2: review mode reads What to check before the profile', () => {

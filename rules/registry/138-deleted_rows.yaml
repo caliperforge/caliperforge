@@ -1,0 +1,6 @@
+- name: deleted_rows
+  table: events
+  column: at
+  where: "kind = 'rails' AND outcome = 'refuse' AND message LIKE '%marked (deleted) in the brief and still in the tree%'"
+  gap: 7d
+  expected: 0

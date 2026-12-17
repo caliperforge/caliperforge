@@ -232,6 +232,7 @@ test('D1 D2: the audit moves the format only in its blocks', () => {
 
 test('D1-D3: a Files row on a file over 300 lines names its range', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ranged-'))
+  git(dir, ['init', '-q'])
   mkdirSync(join(dir, 'a'))
   writeFileSync(join(dir, 'a/long.ts'), Array.from({ length: 301 }, () => 'x').join('\n'))
   writeFileSync(join(dir, 'a/short.ts'), Array.from({ length: 299 }, () => 'x').join('\n'))
@@ -248,6 +249,8 @@ test('D1-D3: a Files row on a file over 300 lines names its range', () => {
   expect(row('- a/short.ts')).toBeNull()
   expect(row('- a/new.ts (new)')).toBeNull()
   expect(row('- a/long.ts (new)')).toMatchObject({ span: 'a/long.ts', reason: holding('already in the tree') })
+  expect(row('- a/long.ts (deleted)')).toBeNull()
+  expect(row('- a/gone.ts (deleted)')).toMatchObject({ span: 'a/gone.ts', reason: holding('is not in the checkout') })
   mkdirSync(join(dir, 'a/sub'))
   expect(row('- `.gitmodules` (new)', '- `a/sub`')).toBeNull()
 })
@@ -1379,6 +1382,15 @@ test('a path quoted before its own (new) row is new', () => {
 test('a (new) marks the path before it, not the lead', () => {
   expect(files(plus('- `package.json:11` adds `test/x.test.ts` (new) to the script')))
     .toEqual([{ path: 'package.json', is_new: false }, { path: 'test/x.test.ts', is_new: true }])
+})
+
+test('a (deleted) marks the path before it, not the lead', () => {
+  for (const row of ['- `templates/bench.ts` (deleted)', '- templates/bench.ts (deleted)']) {
+    expect(files(plus(row))).toStrictEqual([{ path: 'templates/bench.ts', is_new: false, deleted: true }])
+  }
+  expect(files(plus('- bin/cf (deleted)'))).toStrictEqual([{ path: 'bin/cf', is_new: false, deleted: true }])
+  expect(files(plus('- `package.json:11` drops `test/x.test.ts` (deleted) from the script')))
+    .toStrictEqual([{ path: 'package.json', is_new: false }, { path: 'test/x.test.ts', is_new: false, deleted: true }])
 })
 
 test('a path listed twice is new if either row marks it', () => {

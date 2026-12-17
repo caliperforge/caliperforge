@@ -38,6 +38,7 @@ import { broken, renumbered, strays } from './fence.ts'
 import { fenceFor, languageFor } from './route.ts'
 import { stamped } from './stamped.ts'
 import { unassembled } from './unassembled.ts'
+import { files } from './brief.ts'
 import { diffOf, doneIds, drop, get, handedBack as handbackOf, maybe, planDir, PR_BRANCH, put, srcDir } from './workspace.ts'
 import type { Wire } from './push.ts'
 import { repoOf } from './ready.ts'
@@ -61,7 +62,7 @@ export function preReview(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   const finishes = { entries: read?.finish ?? {}, minutes: read?.finish_minutes }
   const refusal = on?.digests === true && forkOf(root, plan) === null ? unfilled(db, plan.id, srcDir(root, plan.id)) : null
   if (refusal !== null) return refusal
-  const lost = unassembled(db, root, plan)
+  const lost = unassembled(db, root, plan) ?? undeleted(srcDir(root, plan.id), maybe(root, plan.id, 'issue.md') ?? '')
   if (lost !== null) return lost
   const bare = unbuilt(root, plan.id)
   const handback = bare ? '' : handbackOf(root, plan.id)
@@ -75,6 +76,12 @@ export function preReview(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
     if (verdict.outcome !== 'pass') return named(rail, verdict)
   }
   return on?.ratchet === true ? ratchetFirst(db, root, plan, diff, on, commands, finishes, waived.get('checks'), wire) : suite(db, root, plan, on, commands, finishes, waived.get('checks'), wire)
+}
+
+/** The kernel removes only the hand-back's `## Deleted` rows, so a `(deleted)` row the tree still holds was never named there. */
+export function undeleted(src: string, brief: string): Outcome | null {
+  const kept = files(brief).filter((f) => f.deleted === true && existsSync(join(src, f.path))).map((f) => f.path)
+  return kept.length === 0 ? null : { outcome: 'refuse', spans: kept, note: `deleted: ${kept.join(', ')} marked (deleted) in the brief and still in the tree; name each under ## Deleted in the hand-back` }
 }
 
 /** An adopted branch no builder has handed back yet. */

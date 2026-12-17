@@ -17,7 +17,7 @@ import { bequeathed, inheritedBy } from './bequeathed.ts'
 import { homeOf } from './home.ts'
 import { approved } from './approve.ts'
 import { words } from './signals.ts'
-import { landed } from './landed.ts'
+import { landed, seeded } from './landed.ts'
 import { firstLine } from './unpolled.ts'
 import { preread, relayed } from './relayed.ts'
 import { MEASURE } from './reroute.ts'
@@ -70,16 +70,6 @@ export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire:
     const note = error instanceof Error ? error.message : String(error)
     return { outcome: 'refuse', spans: ['gh'], blip: true, note: `split: ${note}` }
   }
-}
-
-/** Seeds our fork's `asm/<id>` at `base.sha`, over a stale seed when no part has landed on it; one already there is not sent again. */
-function seeded(db: Db, root: string, plan: PlanRow, wire: Wire): void {
-  const base = get(root, plan.id, 'base.sha').trim()
-  const branch = `refs/heads/asm/${String(plan.id)}`
-  const tip = wire.at?.(srcDir(root, plan.id), branch)
-  if (tip === base) return
-  const stale = tip !== undefined && tip !== '' && !partsOf(db, plan.id).some((p) => landed(db, p.plan))
-  wire.send(srcDir(root, plan.id), `${stale ? '+' : ''}${base}:${branch}`)
 }
 
 export function comments(thread: IssueComment[], source: string): string {

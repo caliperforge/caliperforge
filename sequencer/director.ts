@@ -38,6 +38,7 @@ import { mapOf } from './steps.ts'
 import { ticketed } from './ticket.ts'
 import { history, parentAsk } from './record.ts'
 import { READ, SERVER, server } from './upstream.ts'
+import { waiveWide } from './waived.ts'
 import { widen } from './widen.ts'
 import { afresh, cloned, drop, maybe, move, planDir, put, snapshot, srcDir } from './workspace.ts'
 
@@ -59,7 +60,8 @@ const Said = z.object({
   .refine((m) => m.move !== 'park' || m.until !== undefined, { path: ['until'] })
 
 const DESIGN = /^step 4 review refused by \S+\n\ndesign[: ]/
-const QUOTA = /^Greptile was asked .* is the COO's call$/
+const WIDE = /^ {2}- brief\.wide$/m
+const QUOTA =/^Greptile was asked .* is the COO's call$/
 
 type Move = z.infer<typeof Said> | { move: 'split'; why: string; parts: Part[] }
 
@@ -305,6 +307,7 @@ function waiving(db: Db, root: string, plan: PlanRow, m: z.infer<typeof Said>): 
   opened(db, root, plan.id)
   const refusal = maybe(root, plan.id, 'refusal.md') ?? ''
   if (DESIGN.test(refusal)) waive(root, plan.id, m.why)
+  if (WIDE.test(refusal)) waiveWide(db, root, plan.id, 'director', m.why)
   const from = /^step (\d+) /.exec(refusal)?.[1]
   const src = srcDir(root, plan.id), tree = cloned(src) ? snapshot(src) : undefined
   if (from !== undefined && tree !== undefined && resumed(db, plan.id, Number(from), tree, 'director')) {

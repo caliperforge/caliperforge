@@ -14,7 +14,7 @@ import type { Db } from '../store/index.ts'
 import { allPlans, internal, stampHead, type PlanRow } from '../store/plans.ts'
 import { template } from '../store/facts.ts'
 import { profile } from '../store/profile.ts'
-import { evidenceOf, lastCi, passed, pushTarget, railedParts, target, targetRepo, unanswered } from '../store/ready.ts'
+import { evidenceOf, lastCi, opened, passed, pushTarget, railedParts, target, targetRepo, unanswered } from '../store/ready.ts'
 import { diffAt } from '../store/refusals.ts'
 import { graded } from '../store/signals.ts'
 import type { Step } from '../templates/pr-path.ts'
@@ -31,7 +31,7 @@ import { awaited } from './awaited.ts'
 import { learned } from './learn.ts'
 import { baseMoved } from './merge.ts'
 import { stacked } from './stacked.ts'
-import { unruled } from './unruled.ts'
+import { overruled, unruled } from './unruled.ts'
 import { silent, waived } from './waived.ts'
 
 export { proven, target, unanswered, type Target } from '../store/ready.ts'
@@ -125,7 +125,11 @@ function greptile(db: Db, root: string, plan: PlanRow, repo: string, wire: Wire,
   }
   if (ruled.length === 0) return ''
   logged(db, { plan: plan.id, kind: 'greptile.accepted', actor: 'ready', outcome: 'pass', message: ruled.join(', '), pointer: at, run: null })
-  return `; Greptile scored ${at} ${String(score)}/5; the COO accepted ${ruled.join(', ')}`
+  const struck = new Set(overruled(root, plan.id).map((o) => o.id))
+  const accepted = ruled.filter((id) => !struck.has(id)).join(', ')
+  const over = ruled.filter((id) => struck.has(id)).join(', ')
+  const parts = [accepted === '' ? '' : `the COO accepted ${accepted}`, over === '' ? '' : `${over} overruled`].filter((p) => p !== '')
+  return `; Greptile scored ${at} ${String(score)}/5; ${parts.join('; ')}`
 }
 
 export const LIVE = 'live.json'
@@ -208,7 +212,8 @@ function proofOf(db: Db, root: string, plan: PlanRow, repo: string, row: Deliver
     spans: [row.diff_digest.slice(0, 12)],
     title: title(root, plan.id),
     named: [maybe(root, plan.id, 'ask.md') ?? '', ...parse(diffOf(root, plan.id)).flatMap((f) => f.added.map((l) => l.text))].join('\n'),
-    ...(to === null ? { body: '', template: null, closes: null } : posted(root, plan.id, to.issue_no, repo)),
+    ...(to === null || (opened(db, plan.id) !== null && maybe(root, plan.id, 'pr.md') === null)
+      ? { body: '', template: null, closes: null } : posted(root, plan.id, to.issue_no, repo)),
   }
 }
 

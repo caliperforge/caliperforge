@@ -6,6 +6,7 @@ import { addSetting } from '../../store/drift.ts'
 import { eventsOf } from '../../store/events.ts'
 import { rewind } from '../../store/plans.ts'
 import { refusalsOf } from '../../store/refusals.ts'
+import { setEvidence } from '../../store/targets.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { tick } from '../index.ts'
 import type { Fired } from '../kind.ts'
@@ -129,6 +130,18 @@ test('the plan profile alone requires the closing line', async () => {
   put(w.root, 1, 'profile.yml', 'issue_ref: Fixes\n')
   put(w.root, 1, 'pr.md', '## Linked issue\n\nAddresses #12.\n\n## Testing\n\n`npm test`\n')
   expect(await lap()).toMatchObject({ step: 6, outcome: 'refuse', spans: ['body:1 ready.closing'] })
+})
+
+test('an open PR is judged only on the pr.md step 8 posts', async () => {
+  const [w, lap] = await atReady([], {}, undefined, TEMPLATED)
+  fixes(w)
+  setEvidence(w.db, w.target, 'https://github.com/acme/widget/pull/7')
+  const brief = get(w.root, 1, 'issue.md')
+  rmSync(join(w.root, '.cf/work/1/issue.md'))
+  expect(readyGate(w.db, w.root, plan(w.db, 1), watched([], w.root, 1))).toMatchObject({ outcome: 'pass', spans: [] })
+  put(w.root, 1, 'issue.md', brief)
+  put(w.root, 1, 'pr.md', '## Linked issue\n\nFixes #12.\n\n## Testing\n\n<!-- commands run -->\n')
+  expect(await lap()).toMatchObject({ step: 6, outcome: 'refuse', spans: ['body:5 ready.template_empty'] })
 })
 
 test('a repo with no template is not held to one', async () => {

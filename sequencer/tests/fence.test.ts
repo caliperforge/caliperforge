@@ -165,6 +165,7 @@ test('D6 a plan with a target reads its repo\'s profile, not ours', async () => 
 async function targeted(handback: string, issueRows: string, unlisted = false): Promise<{ w: World; rails: unknown }> {
   const w = mine()
   const rails = await strayed(w, handback, () => {
+    if (unlisted) record(w.db, ID, [])
     amend(w.db, ID, { target_id: 1 })
     if (unlisted) record(w.db, ID, [])
     put(w.root, ID, 'issue.md', `${get(w.root, ID, 'issue.md')}\n${issueRows}`)
@@ -180,6 +181,19 @@ test('an issue.md row lists its stray on a target plan', async () => {
   expect(authoritySpans(rails)).toEqual([])
   expect(filesOf(w.db, ID).map((f) => f.path)).toContain('cli/extra.ts')
   expect(fenceFor(w.db, ID, [BRIEF_FILES])).toContain('cli/extra.ts')
+})
+
+test('an issue.md row lists its stray on a plan with no list', async () => {
+  const { w, rails } = await targeted(CARRIED, OWNED, true)
+  expect(authoritySpans(rails)).toEqual([])
+  expect(filesOf(w.db, ID).map((f) => f.path)).toContain('cli/extra.ts')
+  expect(fenceFor(w.db, ID, [BRIEF_FILES])).toContain('cli/extra.ts')
+})
+
+test('with no list and no issue.md row, the stray is refused', async () => {
+  const { w, rails } = await targeted(CARRIED, '', true)
+  expect(rails).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
+  expect(filesOf(w.db, ID).map((f) => f.path)).not.toContain('cli/extra.ts')
 })
 
 test('an issue.md folder row lists the strays under it', async () => {

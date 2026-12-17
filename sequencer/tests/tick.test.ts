@@ -1551,7 +1551,7 @@ test('a 3/5 head with findings accepted or overruled passes', async () => {
   expect(eventsOf(w.db, 1, 'greptile.accepted')).toEqual([{ actor: 'ready', outcome: 'pass', message: 'G11, G12' }])
 
   const [d2, again] = await atReady(accepting(['G11', 'G12'], (sha) => `${ruling(sha, 'G11')}G12 overruled: src/hello.ts:1 refuses it\n`))
-  expect((await again())?.note).toMatch(/the COO accepted G11, G12$/)
+  expect((await again())?.note).toMatch(/the COO accepted G11; G12 overruled$/)
   expect(plan(d2.db, 1).step).toBe(7)
 })
 
@@ -1580,7 +1580,7 @@ test('a 0/5 whose P1s are overruled citing the code passes', async () => {
     linking([11, 12])(at)
     put(at.root, 1, 'rulings.md', 'G11, G12 overruled: src/hello.ts:1 already refuses it\n')
   })
-  expect((await lap())?.note).toMatch(/the COO accepted G11, G12$/)
+  expect((await lap())?.note).toMatch(/G11, G12 overruled$/)
   expect(plan(w.db, 1).step).toBe(7)
   expect(eventsOf(w.db, 1, 'greptile.accepted')).toEqual([{ actor: 'ready', outcome: 'pass', message: 'G11, G12' }])
 })

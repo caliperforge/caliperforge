@@ -13,7 +13,7 @@ import { end, newestPlan, openPlan, pipeNamed, queueTargetPlan, type Holder } fr
 import { profile } from '../store/profile.ts'
 import { latest, rulingId } from '../store/rulings.ts'
 import { newestAccount, scannedTarget, setEvidence, setTake, setTargetState, targetRow, upsertTarget } from '../store/targets.ts'
-import { claimed, gh, implemented, issue as readIssue, lastMerger, WINDOW, type Issue, type Read } from './gh.ts'
+import { claimed, gh, implemented, issue as readIssue, mergers, WINDOW, type Issue, type Read } from './gh.ts'
 import { SOURCES } from './house.ts'
 import { measure } from './measure.ts'
 
@@ -75,8 +75,9 @@ export function add(db: Db, root: string, repo: string, url: string, pipe: strin
   if (part !== '' && scope.card === undefined) throw new Error('a part is one item of the issue; name it with --ask')
   const pulse = measured(db, repo, today)
   const row = readIssue(repo, no)
-  const merger = lastMerger(repo)
-  const claim = claimed(row)
+  const maintainers = mergers(repo)
+  const merger = maintainers[0] ?? null
+  const claim = claimed(row, maintainers)
   const shipped = claim === null && scope.card === undefined ? implemented(repo, row) : null
   const why = claim ?? shipped ?? (merger === null ? `${repo} has no named merger` : null)
   const state = why !== null ? 'refused' : 'ready'
@@ -160,9 +161,12 @@ export function vetted(db: Db, root: string, plan: number, id: number, check: Ch
   return says
 }
 
-export function approve(db: Db, root: string, id: number, pipe: string, by: Holder, check: Check | null = picked()): { digest: string; plan: number | null } {
+export function approve(db: Db, root: string, id: number, pipe: string, by: Holder, check: Check | null = picked(),
+  why?: string): { digest: string; plan: number | null } {
+  if (why !== undefined && scannedTarget(db, id).state !== 'refused') throw new Error(`target ${String(id)} is not refused`)
+  if (why !== undefined) db.transaction(() => { setTake(db, id, `take ${why}`); setTargetState(db, id, 'ready') })()
   const t = scannedTarget(db, id)
-  if (t.state === 'refused') throw new Error(`target ${String(id)} is refused`)
+  if (t.state === 'refused') throw new Error(`target ${String(id)} is refused; --why <reason> lifts it`)
   const unplanned = t.state === 'ready' && newestPlan(db, id) === null
   const row = unplanned ? readIssue(t.repo, t.issue_no) : null
   const digest = targetDigest(t)

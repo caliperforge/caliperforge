@@ -6,6 +6,7 @@ import type { Read } from '../gh.ts'
 const URL = 'https://github.com/acme/widget/issues/12'
 const SAID = { author: { login: 'keeper' }, body: 'yes please', url: `${URL}#issuecomment-1` }
 const SIGNED = { target: 57, digest: '0123456789abcdef'.repeat(4) }
+const INVITE = { author: { login: 'keeper' }, body: 'Yeah @michael-moffett please just PR', url: `${URL}#issuecomment-4` }
 
 const issue = (over: object = {}): object => ({ number: 12, title: 't', body: 'b', state: 'OPEN', url: URL,
   author: { login: 'reporter' }, assignees: [], comments: [SAID], closedByPullRequestsReferences: [], projectItems: [], ...over })
@@ -86,11 +87,23 @@ test.each([
   { why: 'an assignee', canned: { issue: issue({ assignees: [{ login: 'someone' }] }) }, park: `unclaimed: assigned to someone ${URL}` },
   { why: 'a claiming comment', canned: { issue: issue({ comments: [SAID, { author: { login: 'x' }, body: "I'll take this", url: `${URL}#c2` }] }) },
     park: `unclaimed: a comment claims the issue ${URL}` },
+  { why: 'a maintainer assignee with no invite', canned: { issue: issue({ assignees: [{ login: 'keeper' }] }) },
+    park: `unclaimed: assigned to keeper ${URL}` },
+  { why: 'an invite from a non-maintainer', canned: { issue: issue({ assignees: [{ login: 'keeper' }],
+    comments: [SAID, { ...INVITE, author: { login: 'reporter' } }] }) }, park: `unclaimed: assigned to keeper ${URL}` },
+  { why: 'a stranger beside an invited maintainer', canned: { issue: issue({ assignees: [{ login: 'someone' }, { login: 'keeper' }],
+    comments: [INVITE] }) }, park: `unclaimed: assigned to someone ${URL}` },
   { why: 'a linked closer', canned: { issue: issue({ closedByPullRequestsReferences: [{ number: 9 }] }) },
     park: 'unclaimed: pull request #9 implements it https://github.com/acme/widget/pull/9' },
   { why: 'an open sibling-repo PR', canned: { siblings: [sibling({ body: 'fixes acme/widget#12' })] }, park: SIBLING },
 ])('D2: $why parks the target, naming the question', ({ canned, park }) => {
   expect(find('acme/widget', 12, false, null, [], gh(canned)).park).toBe(park)
+})
+
+test('a maintainer assignee who invited us is no claim', () => {
+  const found = find('acme/widget', 12, false, null, [], gh({ issue: issue({ assignees: [{ login: 'keeper' }], comments: [INVITE] }) }))
+  expect(found.park).toBeNull()
+  expect(found.section).toContain(`\n- unclaimed: yes — no assignee, claim, closer or sibling pull request ${URL}\n`)
 })
 
 test('D1: a sibling with only an image width is no claim', () => {

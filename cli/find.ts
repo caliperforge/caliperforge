@@ -50,7 +50,7 @@ export function find(repo: string, no: number, carded: boolean, signed: Signed |
   const mergers = logins(merged.map((p) => p.mergedBy))
   const answers = Object.entries({
     wanted: wanted(repo, row, mergers, signed, openings, read),
-    unclaimed: unclaimed(repo, row, carded, read),
+    unclaimed: unclaimed(repo, row, carded, mergers, read),
     shape: shape(merged, mergers),
   })
   const lines = answers.map(([q, a]) => `- ${q}: ${a.yes ? 'yes' : 'no'} — ${a.says}`)
@@ -75,8 +75,8 @@ function wanted(repo: string, row: z.infer<typeof Issue>, mergers: string[], sig
   return { yes: false, says: `no maintainer opened or commented on it, and it is on no board ${row.url}` }
 }
 
-function unclaimed(repo: string, row: z.infer<typeof Issue>, carded: boolean, read: Read): Answer {
-  const claim = claimed(row)
+function unclaimed(repo: string, row: z.infer<typeof Issue>, carded: boolean, mergers: string[], read: Read): Answer {
+  const claim = claimed(row, mergers)
   if (claim !== null) return { yes: false, says: `${claim} ${row.url}` }
   const shipped = carded ? null : implemented(repo, row, read)
   if (shipped !== null) return { yes: false, says: `${shipped} ${shipped.replace(/^\D*#(\d+)\D*$/, `https://github.com/${repo}/pull/$1`)}` }

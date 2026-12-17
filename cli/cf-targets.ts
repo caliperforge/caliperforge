@@ -45,9 +45,9 @@ export function registerApprovals(cf: Command, { root, db, out }: Cli): void {
   const refuse = cf.command('refuse')
 
   approve.command('target').argument('<id>').option('--pipe <name>', 'pipe to file its plan on', 'pr-path').requiredOption(...BY)
-    .action((id: string, options: { pipe: string; by: string }) => {
-      const by = holderOf(options.by)
-      const done = approveTarget(db(), root, Number(id), options.pipe, by)
+    .option('--why <reason>', 'why a refused target goes on; kept as its take')
+    .action((id: string, options: { pipe: string; by: string; why?: string }) => {
+      const done = approveTarget(db(), root, Number(id), options.pipe, holderOf(options.by), undefined, options.why)
       out(`target ${id} approved\t${done.digest.slice(0, 12)}\tplan ${done.plan === null ? '-' : String(done.plan)}\n`)
     })
 

@@ -19,7 +19,7 @@ vi.mock('../measure.ts', async (importOriginal) => ({ ...await importOriginal<ob
 vi.mock('../gh.ts', async (importOriginal) => ({
   ...await importOriginal<object>(),
   issue: () => ({ number: 166, title: 't', body: 'b', state: 'OPEN', assignees: [], comments: [], closedByPullRequestsReferences: [] }),
-  lastMerger: () => 'maintainer',
+  mergers: () => ['maintainer', 'elder'],
   claimed: vi.fn(() => null),
   implemented: vi.fn(() => null),
 }))
@@ -83,6 +83,13 @@ test('D1: an unmeasured repo records the re-measure, then files', () => {
   ])
 })
 
+test('add judges claims by every merger and names the newest', () => {
+  const db = world()
+  queued(db)
+  expect(vi.mocked(claimed).mock.lastCall?.[1]).toEqual(['maintainer', 'elder'])
+  expect(targetRows(db).map((t) => t.named_merger)).toEqual(['maintainer'])
+})
+
 test('a refused target writes no event', () => {
   const db = world()
   vi.mocked(claimed).mockReturnValueOnce('assigned to someone')
@@ -125,8 +132,25 @@ test('approving a ready target files one plan with its ask, once', () => {
 test('D2: approving a refused target throws and writes nothing', () => {
   const db = world()
   const id = scanned(db, 'refused')
-  expect(() => approve(db, mkdtempSync(join(tmpdir(), 'cf-queue-')), id, 'pr-path', 'ceo')).toThrow(`target ${String(id)} is refused`)
+  const root = mkdtempSync(join(tmpdir(), 'cf-queue-'))
+  expect(() => approve(db, root, id, 'pr-path', 'ceo')).toThrow(`target ${String(id)} is refused; --why <reason> lifts it`)
+  expect(() => approve(db, root, id, 'pr-path', 'coo', null, 'a\nb')).toThrow(/CHECK/)
+  expect([targetRow(db, id).state, targetRows(db)[0]?.coo_take]).toEqual(['refused', null])
+  const ready = addTarget(db, { account_id: 1, repo: REPO, issue_no: 167, named_merger: 'maintainer', state: 'ready',
+    evidence_measured_at: TODAY, evidence: URL })
+  expect(() => approve(db, root, ready, 'pr-path', 'coo', null, 'go')).toThrow(`target ${String(ready)} is not refused`)
+  expect(targetRows(db).map((t) => t.coo_take)).toEqual([null, null])
   expect([decisions(db), allPlans(db).length, allEvents(db).length]).toEqual([[], 0, 0])
+})
+
+test('a why lifts a refused target into a plan, kept as its take', () => {
+  const db = world()
+  const id = scanned(db, 'refused')
+  const { plan } = approve(db, mkdtempSync(join(tmpdir(), 'cf-queue-')), id, 'pr-path', 'coo', null, 'the assignee invited us')
+  expect(targetRows(db).map((t) => [t.state, t.coo_take])).toEqual([['ready', 'take the assignee invited us']])
+  expect(decisions(db)).toEqual([{ decision: 'approved', reason: null }])
+  expect(allPlans(db).map((p) => p.id)).toEqual([plan])
+  expect(allEvents(db).map((e) => [e.kind, e.outcome])).toEqual([['filed', 'pass'], ['signoff', 'pass']])
 })
 
 test('approving a planned target writes the row and files nothing', () => {

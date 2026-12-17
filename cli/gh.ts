@@ -53,9 +53,11 @@ export function issueComments(repo: string, no: number, read: Read = gh): IssueC
   return Thread.parse(read(['issue', 'view', String(no), '--repo', repo, '--json', 'comments'])).comments
 }
 
-/** Someone else holding the issue; our own assignment or claim is not a claim against us. */
-export function claimed(row: Issue): string | null {
-  const who = row.assignees.find((a) => a.login !== OPERATOR)?.login
+/** Someone else holding the issue; our own assignment or claim, or a maintainer's who @-mentioned us, is not a claim against us. */
+export function claimed(row: Issue, maintainers: string[]): string | null {
+  const invite = new RegExp(`@${OPERATOR}(?![\\w-])`)
+  const invited = row.comments.some((c) => maintainers.some((m) => m === c.author?.login) && invite.test(c.body))
+  const who = row.assignees.find((a) => a.login !== OPERATOR && !(invited && maintainers.includes(a.login)))?.login
   if (who !== undefined) return `assigned to ${who}`
   return row.comments.some((c) => c.author?.login !== OPERATOR && CLAIM.test(c.body)) ? 'a comment claims the issue' : null
 }
@@ -96,6 +98,11 @@ function headOwner(repo: string, no: number, read: Read): string | null {
 export function lastMerger(repo: string, read: Read = gh): string | null {
   const merged = Merged.parse(read(['pr', 'list', '--repo', repo, '--state', 'merged', '--limit', '1', '--json', 'mergedBy']))
   return merged[0]?.mergedBy?.login ?? null
+}
+
+export function mergers(repo: string, read: Read = gh): string[] {
+  const merged = Merged.parse(read(['pr', 'list', '--repo', repo, '--state', 'merged', '--limit', String(WINDOW), '--json', 'mergedBy']))
+  return [...new Set(merged.flatMap((p) => (p.mergedBy === null ? [] : [p.mergedBy.login])))]
 }
 
 const Pr = z.object({

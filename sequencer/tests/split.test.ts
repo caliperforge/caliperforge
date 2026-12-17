@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import type { Packet, Provider } from '../../providers/kind.ts'
-import { shape, split, STANDING, unclear, wide } from '../brief.ts'
+import { shape, split, STANDING, unclear, wide, wideTicket } from '../brief.ts'
 import { tick } from '../index.ts'
 import { assembly, onto } from '../home.ts'
 import { following, languages, parted, released } from '../split.ts'
@@ -126,6 +126,14 @@ test('past five files besides tests a brief is wide', () => {
   const five = ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts']
   expect(wide(BRIEF_OF([...five, 'tests/a.test.ts', 'x.test.ts', 'fixtures/y.md']))).toBeNull()
   expect(wide(BRIEF_OF([...five, 'f.ts']))).toBe(6)
+})
+
+test('a (deleted) row does not count toward the five', () => {
+  const four = ['a.ts', 'b.ts', 'c.ts', 'd.ts']
+  const gone = [...Array(11).keys()].map((i) => `g${String(i)}.ts (deleted)`)
+  expect(wide(BRIEF_OF([...four, ...gone]))).toBeNull()
+  expect(wideTicket(`**Files:**\n${[...four, ...gone].map((p) => `- ${p}`).join('\n')}\n`)).toBeNull()
+  expect(wide(BRIEF_OF([...four, 'e.ts', 'f.ts', ...gone]))).toBe(6)
 })
 
 test('an internal split files parts, first queued, parent unbuilt', async () => {

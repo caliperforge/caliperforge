@@ -59,7 +59,7 @@ export const TEMPLATE = `The brief is exactly this, in this order, and at most $
 
 ## Files
 
-- <path:line>, or <path:start-end> on a file over ${String(WHOLE)} lines — the files this job changes, at most ${String(WIDE)} besides tests, \`(new)\` only for a path the tree does not hold yet; each row names files, never a folder
+- <path:line>, or <path:start-end> on a file over ${String(WHOLE)} lines — the files this job changes, at most ${String(WIDE)} besides tests, \`(new)\` only for a path the tree does not hold yet, \`(deleted)\` after a path the job removes, which does not count toward the ${String(WIDE)}; each row names files, never a folder
 
 ## Files to read
 
@@ -118,7 +118,7 @@ const GROUNDS: [RegExp, string][] = [
   [SHELL, 'the builder holds no shell'],
 ]
 
-const PATH = /^\s*[-*]\s*`?([A-Za-z0-9_./+-]*\.[A-Za-z0-9]+|[A-Za-z0-9_+-](?:[A-Za-z0-9_./+-]*[A-Za-z0-9_+-])?(?=`|:\d|\s+\(new\)|\s+[—–-]\s|\s*$))(?::\d+)?`?/
+const PATH = /^\s*[-*]\s*`?([A-Za-z0-9_./+-]*\.[A-Za-z0-9]+|[A-Za-z0-9_+-](?:[A-Za-z0-9_./+-]*[A-Za-z0-9_+-])?(?=`|:\d|\s+\(new\)|\s+\(deleted\)|\s+[—–-]\s|\s*$))(?::\d+)?`?/
 
 export const ROW = /^\s*[-*]\s*\**D\d+\**/gm
 
@@ -179,7 +179,7 @@ export function fenceOf(reply: string): string | null {
 
 /** How many files other than tests the brief touches, when that is more than one job holds. */
 export function wide(brief: string): number | null {
-  const count = files(brief).filter((f) => !TEST.test(f.path)).length
+  const count = files(brief).filter((f) => !TEST.test(f.path) && f.deleted !== true).length
   return count > WIDE ? count : null
 }
 
@@ -361,8 +361,8 @@ function meant(path: string, src: string): string {
 /** A file past `WHOLE` lines is handed by its block, so some `## Files` row names where that block ends: `path:start-end`. */
 function ranged(brief: string, src: string): Refused | null {
   const rows = section(brief, '## Files').split('\n').filter((l) => /^\s*[-*]/.test(l))
-  for (const { path, is_new } of files(brief)) {
-    if (is_new || statSync(join(src, path), { throwIfNoEntry: false })?.isFile() !== true) continue
+  for (const { path, is_new, deleted } of files(brief)) {
+    if (is_new || deleted === true || statSync(join(src, path), { throwIfNoEntry: false })?.isFile() !== true) continue
     const n = readFileSync(join(src, path), 'utf8').split('\n').length
     const named = rows.some((row) => row.split(`${path}:`).slice(1).some((after) => /^\d+-\d+/.test(after)))
     if (n > WHOLE && !named) return { span: path, reason: `${path} is ${String(n)} lines; name the range` }
@@ -396,17 +396,17 @@ const LINKED = /`([\w-][\w.-]*(?:\/[\w-][\w.-]*)*\/[\w-]+)`|^\s*[-*]\s*([\w-][\w
  * once each. A row may name several (`- Tests: \`a\`, \`b\``): an outside builder's fence is this list,
  * so a path the reader drops is a file the builder cannot write.
  */
-export function files(brief: string, linked: boolean = files(brief, false).some((f) => f.path === '.gitmodules')): PlanFile[] {
-  const found = new Map<string, boolean>()
+export function files(brief: string, linked: boolean = files(brief, false).some((f) => f.path === '.gitmodules')): (PlanFile & { deleted?: true })[] {
+  const found = new Map<string, string[]>()
   for (const line of section(brief, '## Files').split('\n')) {
     const lead = PATH.exec(line)
     const row = /^\s*[-*]/.test(line)
     const named = [...(lead === null ? [] : [lead]), ...(row ? line.matchAll(TICKED) : []), ...(row && linked ? line.matchAll(LINKED) : [])]
       .map((m) => ({ path: String(m[1] ?? m[2]), end: m.index + m[0].length })).sort((a, b) => a.end - b.end)
-    const marked = [...line.matchAll(/\(new\)/g)].map((n) => named.filter((p) => p.end <= n.index).at(-1)?.path)
-    for (const { path } of named.filter((p) => !/ [—–-] |: /.test(line.slice(named[0]?.end, p.end)))) found.set(path, found.get(path) === true || marked.includes(path))
+    const marks = [...line.matchAll(/\((new|deleted)\)/g)].map((n) => ({ mark: String(n[1]), path: named.filter((p) => p.end <= n.index).at(-1)?.path }))
+    for (const { path } of named.filter((p) => !/ [—–-] |: /.test(line.slice(named[0]?.end, p.end)))) found.set(path, [...found.get(path) ?? [], ...marks.filter((m) => m.path === path).map((m) => m.mark)])
   }
-  return [...found].map(([path, is_new]) => ({ path, is_new }))
+  return [...found].map(([path, marked]) => ({ path, is_new: marked.includes('new'), ...(marked.includes('deleted') ? { deleted: true as const } : {}) }))
 }
 
 /**

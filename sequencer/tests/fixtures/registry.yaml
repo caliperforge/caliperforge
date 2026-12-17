@@ -283,6 +283,12 @@
   column: at
   where: kind = 'unstaged'
   when: SELECT 1 FROM events WHERE kind = 'build' AND outcome = 'refuse' AND message LIKE '%is outside the fence%' AND julianday(at) >= julianday($since)
+- name: deleted_rows
+  table: events
+  column: at
+  where: "kind = 'rails' AND outcome = 'refuse' AND message LIKE '%marked (deleted) in the brief and still in the tree%'"
+  gap: 7d
+  expected: 0
 - name: web_specialist
   table: runs
   column: at

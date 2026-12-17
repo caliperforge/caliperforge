@@ -8,8 +8,10 @@ export function driftSection(rows: Finding[]): string {
   return `drift last 7 d\t${String(rows.length)} found → ${counts.join('\t')}\n`
 }
 
-export function decisionSection(plans: Parameters<typeof line>[0][], open: Finding[], now: Date): string {
+export function decisionSection(plans: Parameters<typeof line>[0][], open: Finding[], now: Date,
+  rings: { id: number; issue: string }[][]): string {
   const hours = (f: Finding): number => Math.floor((now.getTime() - Date.parse(f.found_at)) / 3_600_000)
-  const rows = [...plans.map(line), ...open.map((f) => `  finding ${String(f.id)}\t${f.name}\t${f.state}\t${String(hours(f))} h\t${f.detail}`)]
+  const loops = rings.map((ring) => `  loop\t${ring.map((p) => `plan ${String(p.id)} ${p.issue}`).join(' → ')}`)
+  const rows = [...plans.map(line), ...loops, ...open.map((f) => `  finding ${String(f.id)}\t${f.name}\t${f.state}\t${String(hours(f))} h\t${f.detail}`)]
   return `needs a decision (${String(rows.length)})\n${rows.length === 0 ? '  none\n' : `${rows.join('\n')}\n`}`
 }

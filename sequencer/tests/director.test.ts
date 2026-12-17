@@ -24,7 +24,7 @@ import { addPart } from '../../store/parts.ts'
 import { allPlans, held, needsCeo, pipeNamed, pipeOf, planById, planRows, putPlan, requeue, retry } from '../../store/plans.ts'
 import { alike, clear, clearedOf, fingerprint, overBudget, refusalAt, refused } from '../../store/refusals.ts'
 import { runTokens } from '../../store/runs.ts'
-import { split } from '../brief.ts'
+import { split, STANDING } from '../brief.ts'
 import { byHand, cooLite, read, woke } from '../director.ts'
 import { mechanisms } from '../drift.ts'
 import { answer as decide } from '../finding.ts'
@@ -35,9 +35,12 @@ import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
 import { capped } from '../refusal.ts'
 import { outOfReach } from '../reach.ts'
+import { fireBrief } from '../seat.ts'
 import { parted } from '../split.ts'
+import { mapOf } from '../steps.ts'
 import { ticketed } from '../ticket.ts'
 import { unruled } from '../unruled.ts'
+import { waiveWide } from '../waived.ts'
 import { issues } from './world.ts'
 import { afresh, drop, git, headSha, maybe, planDir, put, snapshot, srcDir } from '../workspace.ts'
 
@@ -726,7 +729,65 @@ async function ceilinged() {
   expect(fires).toEqual([])
 }
 
+const CYCLE = 'the import cycle holds the files together'
+const SEVEN = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((p) => `- src/${p}.ts (new)`)
+const WIDE = ['# let an internal plan run', '', '**What:** a.', '**Why:** b.', '**When it ends:** c.', '',
+  '## Approach', '', 'x', '', '## Settled facts', '', '- none: every name the change uses is in this checkout', '',
+  '## Reproduced', '', '- command: `npm run test`', '- expect: fails', '',
+  '## Cases', '', '- D1 one', '- D2 a call with no name is refused', '',
+  '## Must not break', '', '- y', '', '## Files', '', ...SEVEN, '',
+  '## Files to read', '', '- src/hello.ts — what it exports today', '',
+  '## Who else reads what this changes', '', '- nobody else', '', '## Tests', '', '- src/a.ts — the case', '',
+  '## Out of scope', '', '- z', '', '## Standing', '', ...STANDING, ''].join('\n')
+
+function wideStop() {
+  const seed = seeded('1')
+  seed.db.exec(UNBUILT)
+  drop(seed.home, 7, 'issue.md')
+  touch(srcDir(seed.home, 7), 'src/hello.ts')
+  put(seed.home, 7, 'ask.md', `# let an internal plan run\n\n## Files\n\n${SEVEN.join('\n')}\n`)
+  put(seed.home, 7, 'brief.refused.md', WIDE)
+  put(seed.home, 7, 'refusal.md', 'step 1 ruling refused by brief_writer\n\nbrief_writer: the brief touches 7 files besides tests\n\nspans:\n  - brief.wide\n')
+  return seed
+}
+
+const waiveFor = (why: string) => `---\nmove: waive\nwhy: ${why}\n${CARRIES}\n---\n`
+
+async function briefed(db: Db, home: string, prompts: string[] = []) {
+  const reply = stub(WIDE)
+  return fireBrief(db, home, row(db), mapOf('pr_path').at(1), { ...reply, fire: (p) => { prompts.push(p.prompt); return reply.fire(p) } })
+}
+
+async function wideWaived() {
+  const { db, home } = wideStop()
+  await run(db, home, waiveFor(CYCLE))
+  expect(maybe(home, 7, 'rails.waived')).toMatch(new RegExp(`^[0-9a-f]{64} brief\\.wide director brief\\.refused\\.md ${CYCLE}\\n$`))
+  expect(ofKind(db, 'rail.waived').map((e) => e.message)).toEqual([`brief.wide: ${CYCLE}`])
+  const prompts: string[] = []
+  expect(await briefed(db, home, prompts)).toMatchObject({ outcome: 'pass' })
+  expect(maybe(home, 7, 'issue.md')).toContain(`## Files\n\n${SEVEN.join('\n')}\n`)
+  expect(prompts[0]).not.toContain('# More than one job')
+}
+
+async function wideRefused() {
+  for (const why of [null, '']) {
+    const { db, home } = wideStop()
+    if (why !== null) await run(db, home, waiveFor(why))
+    expect(maybe(home, 7, 'rails.waived')).toBeNull()
+    const prompts: string[] = []
+    expect(await briefed(db, home, prompts)).toMatchObject({ outcome: 'refuse', spans: ['brief.wide'] })
+    expect(maybe(home, 7, 'issue.md')).toBeNull()
+    expect(prompts[0]).toContain('# More than one job')
+  }
+  const { db, home } = seeded('1')
+  for (const why of ['', 'one\ntwo']) expect(() => { waiveWide(db, home, 7, 'director', why) }).toThrow('--why takes one non-empty line')
+  await run(db, home, waiveFor(CYCLE))
+  expect(maybe(home, 7, 'rails.waived')).toBeNull()
+}
+
 describe('waive', () => {
+  test('a director brief.wide waive lets a 7-file brief stand', LONG, wideWaived)
+  test('no waive, an empty reason or another stop leaves it wide', LONG, wideRefused)
   test('a waive writes its block into issue.md', written)
   test('a waive on a design stop writes one waiver line', designed)
   test('a waive on a rails stop or a queued plan writes nothing', unwaived)

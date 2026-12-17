@@ -52,6 +52,20 @@ export function waiveRail(db: Db, root: string, plan: number, rail: string, by: 
   return head
 }
 
+const BRIEF_WIDE = 'brief.wide'
+
+/** A step 1 plan has no diff yet, so the waiver keys on the refused brief. */
+export function waiveWide(db: Db, root: string, plan: number, by: string, why: string): void {
+  if (why.trim() === '' || why.includes('\n')) throw new Error('--why takes one non-empty line')
+  const head = digestOf(maybe(root, plan, 'brief.refused.md') ?? '')
+  put(root, plan, RAILS, `${maybe(root, plan, RAILS) ?? ''}${head} ${BRIEF_WIDE} ${by} brief.refused.md ${why}\n`)
+  logged(db, { plan, kind: 'rail.waived', actor: by, outcome: 'pass', message: `${BRIEF_WIDE}: ${why}`, pointer: 'brief.refused.md', run: null })
+}
+
+export function wideWaived(root: string, plan: number): boolean {
+  return (maybe(root, plan, RAILS) ?? '').split('\n').some((l) => l.split(' ')[1] === BRIEF_WIDE)
+}
+
 export function waivers(root: string, plan: number, head: string): Map<string, string> {
   const found = new Map<string, string>()
   for (const line of (maybe(root, plan, RAILS) ?? '').split('\n')) {

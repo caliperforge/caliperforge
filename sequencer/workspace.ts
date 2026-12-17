@@ -282,12 +282,18 @@ export function checkout(root: string, plan: number, repo: string, branch: strin
   return filled({ dir, branch, base: at, recut })
 }
 
-/** A clone cut from another branch than the one the plan is now cut from is cut again, its diff carried: the base the old clone was cut from, or null. */
+/** A clone cut from another branch than the one the plan is now cut from, or whose HEAD lacks the sha the ask pins, is cut again, its diff carried: the base the old clone was cut from, or null. */
 function rebased(root: string, plan: number, from: string): string | null {
   const src = join(planDir(root, plan), 'src')
-  if (maybe(root, plan, 'base.sha') === null || !cloned(src)) return null
+  const base = maybe(root, plan, 'base.sha')
+  if (base === null || !cloned(src)) return null
   const was = assembled(src) ?? 'main'
-  if (was === from) return null
+  if (was === from) {
+    const pin = pinned(root, plan, src)
+    if (pin === null || tried(src, ['merge-base', '--is-ancestor', pin, 'HEAD']) !== null) return null
+    recut(root, plan)
+    return `${was} at ${base.trim().slice(0, 12)}`
+  }
   recut(root, plan)
   return was
 }

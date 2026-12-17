@@ -31,7 +31,7 @@ export async function repaired(db: Db, root: string, plan: PlanRow, to: string, 
   const { manifest, prompt, hash } = seat(root, to)
   const fired = await provider.fire({
     ...packet(manifest, prompt, tight(root), issue, srcDir(root, plan.id), pending(planDir(root, plan.id), `fix-${to}`),
-      kernelPlan(plan), fenceFor(db, plan.id, manifest.write_paths)),
+      kernelPlan(plan), fenceFor(db, plan.id, manifest.write_paths, maybe(root, plan.id, 'issue.md') ?? '')),
     wall,
   })
   recorded(db, plan.id, plan.step, to, hash, provider.name, manifest, fired, 'fix')

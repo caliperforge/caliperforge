@@ -263,7 +263,7 @@ export async function ran(db: Db, root: string, plan: PlanRow, step: Step, provi
   const spec = languageOfSeat(step.runs) === null ? tight(root) : `${tight(root)}\n\n${discipline(root)}`
   const tmp = checkout && languageOfSeat(step.runs) !== null ? real(join(planDir(root, plan.id), 'scratch')) : null
   if (tmp !== null) mkdirSync(tmp, { recursive: true })
-  const fence = [...fenceFor(db, plan.id, manifest.write_paths), ...(tmp === null ? [] : [tmp])]
+  const fence = [...fenceFor(db, plan.id, manifest.write_paths, maybe(root, plan.id, 'issue.md') ?? ''), ...(tmp === null ? [] : [tmp])]
   const rules = prompt + noteSection(db, root, plan, step) + (step.step === 2 ? told(homeOf(plan)) : '') + (tmp === null ? ''
     : `\n\nWrite throwaway scripts and timers under $TMPDIR, never in the checkout or /tmp. $TMPDIR is ${tmp}: name it by that path, since a command holding $ is refused.`)
   const built = packet(manifest, rules, spec, issue, src,

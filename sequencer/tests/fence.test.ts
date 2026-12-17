@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { refuse } from '../../runner/index.ts'
 import { runRows } from '../../store/events.ts'
 import { filesOf, record } from '../../store/files.ts'
 import { amend } from '../../store/lanes.ts'
@@ -192,6 +193,7 @@ test('with no list and no issue.md row, the stray is refused', async () => {
   const { w, rails } = await targeted(CARRIED, '', true)
   expect(rails).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
   expect(filesOf(w.db, ID).map((f) => f.path)).not.toContain('cli/extra.ts')
+  expect((await targeted(CARRIED, OWNED.replace('cli/extra.ts', 'cli/other.ts'), true)).rails).toMatchObject({ outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
 })
 
 test('an issue.md folder row lists the strays under it', async () => {
@@ -204,6 +206,18 @@ test('a handback row alone leaves a target plan refused', async () => {
   const { w, rails } = await targeted(OWNS, '')
   expect(rails).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
   expect(filesOf(w.db, ID).map((f) => f.path)).not.toContain('cli/extra.ts')
+})
+
+test('issue.md rows widen a brief-files fence', () => {
+  const w = mine()
+  record(w.db, ID, [])
+  expect(fenceFor(w.db, ID, [BRIEF_FILES])).toEqual([])
+  expect(fenceFor(w.db, ID, [BRIEF_FILES], OWNED)).toEqual(['cli/extra.ts'])
+  const folder = fenceFor(w.db, ID, [BRIEF_FILES], '## Outside the files\n\n- `cli/` — the commands live there\n')
+  expect(folder).toEqual(['cli'])
+  expect(refuse(srcDir(w.root, ID), folder, 'cli/a/b.ts')).toBeNull()
+  expect(fenceFor(w.db, ID, [BRIEF_FILES], '## Outside the files\n\n- `cli/extra.ts`\n')).toEqual([])
+  expect(fenceFor(w.db, ID, [BRIEF_FILES], OWNED.replace('## Outside the files', '## Notes'))).toEqual([])
 })
 
 test('D3 only an unlisted failing test on a changed path returns', () => {

@@ -69,6 +69,7 @@ interface Only { moves: Move['move'][]; why: string; choose: string }
 
 const CAPPED: Only = { moves: ['rule', 'waive', 'split', 'park'], why: 'the plan stopped at its build cap', choose: '. Choose rule, waive, split or park.' }
 const FULL: Only = { moves: ['widen', 'park', 'file'], why: 'the job waits on a full pipe', choose: ', it is not stopped. Choose widen, park or file.' }
+const SWEPT: Only = { moves: ['return', 'park', 'file'], why: 'the plan has not moved', choose: '. Choose return, park or file.' }
 
 interface Told { outcome: 'pass' | 'needs_coo'; message: string; note?: string; pointer?: string | null }
 
@@ -84,8 +85,8 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   if (applying(db)) { const repeat = thrice(db, plan, now) ?? repeating(db, root, plan, wire, now); if (repeat !== null) return told(db, root, plan, now, repeat, repeat.outcome === 'pass' ? undefined : post) }
   let { m, said } = await ask(db, root, plan, provider, tried)
   const n = failures(db, root, plan)
-  const only = plan.state !== 'blocked_on_ceo' && plan.state !== 'halted' ? FULL : capStop(db, plan.id) ? CAPPED : null
-  const bar = barred(db, root, plan.id)
+  const only = maybe(root, plan.id, 'sweep.md') !== null ? SWEPT : plan.state !== 'blocked_on_ceo' && plan.state !== 'halted' ? FULL : capStop(db, plan.id) ? CAPPED : null
+  const bar = only === SWEPT ? null : barred(db, root, plan.id)
   const first = refused(m, said, n, root, plan.id, only, bar)
   if (first !== null) {
     ({ m, said } = await ask(db, root, plan, provider, tried, first.fence))
@@ -229,6 +230,7 @@ function text(db: Db, root: string, plan: PlanRow, tried?: string, fence?: strin
     `# Job\n\nplan ${String(plan.id)}, state ${plan.state}, step ${String(plan.step)}, lane ${plan.lane ?? '-'}, ${plan.origin ?? 'no ticket'}${plan.wait_reason === null ? '' : `, waiting on ${plan.wait_reason}`}`,
     `# Moves\n\n${plan.wait_reason === 'lane_over_cap' ? `${MOVES.filter((m) => m !== 'widen').join(', ')}\n\nwaits on lane_over_cap: only lanes.dial or the band frees it` : MOVES.join(', ')}`,
     `# Stop\n\n${maybe(root, plan.id, 'refusal.md') ?? at('question.md')}`,
+    ...(maybe(root, plan.id, 'sweep.md') === null ? [] : [`# Sweep\n\n${at('sweep.md')}`]),
     ...(capStop(db, plan.id) ? [at('director.md')] : []),
     `# Findings\n\n${found(db, root, plan.id)}`,
     `# Orchestrator\n\n${at('orchestrator.md')}`,
@@ -346,7 +348,8 @@ function apply(db: Db, root: string, plan: PlanRow, m: Move, wire: Wire, now: Da
       return true
     case 'file':
       return ticketed(db, root, plan, m.ticket ?? m.why, `Filed by director on plan ${String(plan.id)}.\n\n${m.why}`, m.why, wire, now, resumeAt(plan, m))
-    case 'return': returned(root, plan.id)
+    case 'return': if (isHeld(root, plan.id)) { unhold(db, root, plan.id, 'director'); return true }
+      returned(root, plan.id)
       opened(db, root, plan.id)
       restart(root, plan.id, fenced(root, plan) ? retry(db, plan) : returnToLane(db, plan.id, 'director'))
       return true
@@ -410,9 +413,10 @@ function headOf(root: string, plan: PlanRow): string {
   return `step ${String(plan.step)} ${reason === 'blocked_on_ceo' ? `blocked ${stop(root, plan.id)}` : reason}`
 }
 
+export const heldAt = (root: string, plan: number): string | undefined => /^# Held (\S+)/.exec(maybe(root, plan, 'parked.md') ?? '')?.[1]
 function ownPark(db: Db, root: string, plan: number): boolean {
   const last = eventsOf(db, plan, 'director').at(-1)
-  const held = /^# Held (\S+)/.exec(maybe(root, plan, 'parked.md') ?? '')?.[1]
+  const held = heldAt(root, plan)
   // events.at is CURRENT_TIMESTAMP in whole seconds, so a look in the note's own second is after it.
   return last?.outcome === 'pass' && last.message.startsWith('park: ') && held !== undefined
     && lookedSince(db, plan, new Date(Date.parse(held) - 1000).toISOString())

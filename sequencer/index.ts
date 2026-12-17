@@ -34,6 +34,7 @@ import { evict, noting } from './evict.ts'
 import { landless } from './landless.ts'
 import { unrelayed } from './relayed.ts'
 import { offline } from './offline.ts'
+import { sweep } from './sweep.ts'
 
 /**
  * `read`, `wire` and `labels` are the network a tick touches on its own account; each is injected so a test can drive a lap
@@ -74,6 +75,7 @@ export async function tick(db: Db, root: string, provider: Provider, now: Date =
     }
   }
   await woke(db, root, provider, now)
+  if (registry?.some((e) => e.name === 'director_still_sweep') === true) await sweep(db, root, provider, now)
   await answer(db, root, provider, now, wire)
   if (labels !== undefined) (lines ?? []).push(...await closing(db, root, provider, labels, now))
   return out

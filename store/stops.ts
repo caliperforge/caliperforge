@@ -42,6 +42,19 @@ export function openJobs(db: Db, plan: number): { id: number; state: string; ste
     { id: number; state: string; step: number; lane: string | null; origin: string | null }[]
 }
 
+export function unmoved(db: Db, now: Date): { id: number; waits_on: number | null; moved: string }[] {
+  return db.prepare(`SELECT id, waits_on, strftime('%Y-%m-%dT%H:%M:%fZ', moved) AS moved
+    FROM (SELECT *, coalesce((SELECT max(at) FROM events WHERE plan = plans.id), queued_at) AS moved FROM plans)
+    WHERE state = 'blocked_on_ceo' AND held_by IS NOT 'ceo' AND (waits_on IS NOT NULL
+      OR (held_by = 'coo' AND (julianday(held_until) <= julianday(@at) OR (held_until IS NULL AND julianday(moved) < julianday(@at, '-1 day')))))
+    ORDER BY id`).all({ at: now.toISOString() }) as { id: number; waits_on: number | null; moved: string }[]
+}
+
+export function offered(db: Db, plan: number, pointer: string, now: Date): boolean {
+  return db.prepare("SELECT 1 FROM events WHERE plan = ? AND kind = 'sweep' AND pointer = ? AND julianday(at) >= julianday(?, '-1 day')")
+    .get(plan, pointer, now.toISOString()) !== undefined
+}
+
 export function waking(db: Db, wake: readonly string[], now: Date): PlanRow[] {
   return db.prepare(`SELECT * FROM plans WHERE ((wait_reason IN (${wake.map(() => '?').join(', ')})
     AND state IN ('queued', 'running', 'blocked_on_ceo')) OR state = 'blocked_on_ceo') AND held_by IS NOT 'ceo'

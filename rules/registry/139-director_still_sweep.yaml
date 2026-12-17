@@ -1,0 +1,6 @@
+- name: director_still_sweep
+  evidence: one plan-null sweep event an hour, naming the plans parked over 6h and the stale coo holds
+  table: events
+  column: at
+  where: kind = 'sweep' AND plan IS NULL
+  gap: 1d

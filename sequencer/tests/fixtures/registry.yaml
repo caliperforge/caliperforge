@@ -289,6 +289,12 @@
   where: "kind = 'rails' AND outcome = 'refuse' AND message LIKE '%marked (deleted) in the brief and still in the tree%'"
   gap: 7d
   expected: 0
+- name: director_still_sweep
+  evidence: one plan-null sweep event an hour, naming the plans parked over 6h and the stale coo holds
+  table: events
+  column: at
+  where: kind = 'sweep' AND plan IS NULL
+  gap: 1d
 - name: web_specialist
   table: runs
   column: at

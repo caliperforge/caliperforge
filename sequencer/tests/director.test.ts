@@ -33,6 +33,7 @@ import { FIXES } from '../fixer.ts'
 import { hold, unhold } from '../hold.ts'
 import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
+import { sweep } from '../sweep.ts'
 import { capped } from '../refusal.ts'
 import { outOfReach } from '../reach.ts'
 import { fireBrief } from '../seat.ts'
@@ -1617,6 +1618,100 @@ describe('park', () => {
   test('a park on an over_cap job holds it until its time', overCap)
   test('a job waiting on a full pipe takes only widen, park or file', fullPipe)
   test('a park naming plan 8 waits on it only while it is open', waitsOn8)
+})
+
+const hoursOn = (h: number) => new Date(now.getTime() + h * 3_600_000)
+const HOLD_7 = 'plan 7 (blocked_on_ceo, step 4) held by coo until 2026-09-26T09:00:00.000Z: the coo should pick'
+const RING = (a: number, b: number) => `plan ${String(a)} (blocked_on_ceo, step 2) → plan ${String(b)} (blocked_on_ceo, step 2) → plan ${String(a)}: a ring`
+
+function ringed(apply: string | null) {
+  const seed = seeded(apply)
+  const { db, home } = seed
+  for (const id of [8, 9, 10, 11]) {
+    putPlan(db, { id, pipe_id: 99, target_id: null, template: 'pr_path', state: 'queued', queued_at: '2026-09-24', step: 2, retries: 0,
+      lane: 'machine', seat: 'typescript_specialist', origin: `https://github.com/caliperforge/caliperforge/issues/${String(140 + id)}` })
+  }
+  hold(db, home, 8, 'waits on plan 9', hoursOn(-7), 9)
+  hold(db, home, 9, 'waits on plan 8', hoursOn(-7), 8)
+  hold(db, home, 10, 'waits on plan 11', hoursOn(-1), 11)
+  held(db, 7, 'coo', 'the coo should pick')
+  db.exec("UPDATE plans SET held_until = '2026-09-26T09:00:00.000Z' WHERE id = 7")
+  return seed
+}
+
+function sweptBy(reply: string, fired: number[], prompts: string[] = []): Provider {
+  return { ...stub(reply), fire: (p) => {
+    prompts.push(p.prompt)
+    fired.push(Number(/# Job\n\nplan (\d+),/.exec(p.prompt)?.[1]))
+    return stub(reply).fire(p)
+  } }
+}
+
+const sweeps = (db: Db) => ofKind(db, 'sweep').map(({ plan, message }) => ({ plan, message }))
+
+async function ringAndHold() {
+  const { db, home } = ringed(null)
+  const fired: number[] = []
+  await sweep(db, home, sweptBy(REPLY.rule ?? '', fired), now, () => undefined, wire())
+  expect([...new Set(fired)]).toEqual([7, 8, 9])
+  expect(sweeps(db)).toEqual([{ plan: null, message: [HOLD_7, RING(8, 9), RING(9, 8)].join('\n') },
+    { plan: 7, message: HOLD_7 }, { plan: 8, message: RING(8, 9) }, { plan: 9, message: RING(9, 8) }])
+}
+
+async function fenced() {
+  for (const reply of [REPLY.rule ?? '', ASK_COO]) {
+    const { db, home } = ringed(null)
+    const prompts: string[] = []
+    await sweep(db, home, sweptBy(reply, [], prompts), now, () => undefined, wire())
+    const move = /^move: (\w+)$/m.exec(reply)?.[1] ?? ''
+    expect(prompts[0]).toContain(`# Sweep\n\n${HOLD_7}\n`)
+    expect(prompts[1]).toContain(`# Fence\n\n${move} is refused: the plan has not moved. Choose return, park or file.`)
+    expect(told(db)[0]).toEqual({ actor: 'director', outcome: 'needs_coo', message: `${move}: refused by the fence, the plan has not moved` })
+    expect(maybe(home, 7, 'sweep.md')).toBeNull()
+  }
+}
+
+async function ringReturned() {
+  const { db, home } = ringed('1')
+  await sweep(db, home, sweptBy(RETURN, []), now, () => undefined, wire())
+  expect(plans(db).filter((p) => p.id === 8 || p.id === 9).map((p) => p.waits_on)).toEqual([null, null])
+  expect([maybe(home, 8, 'parked.md'), maybe(home, 9, 'parked.md')]).toEqual([null, null])
+  expect(maybe(home, 10, 'parked.md')).toContain('waits on plan 11')
+}
+
+async function onceADay() {
+  const { db, home } = ringed(null)
+  const fired: number[] = []
+  const swept = (h: number) => sweep(db, home, sweptBy(REPLY.rule ?? '', fired), hoursOn(h), () => undefined, wire())
+  await swept(0)
+  fired.length = 0
+  await swept(0.5)
+  expect(sweeps(db).filter((s) => s.plan === null)).toHaveLength(1)
+  await swept(2)
+  expect(fired).toEqual([])
+  expect(sweeps(db).filter((s) => s.plan === 7)).toHaveLength(1)
+  held(db, 7, 'coo', 'the coo has not picked')
+  await swept(4)
+  expect([...new Set(fired)]).toEqual([7])
+  expect(sweeps(db).filter((s) => s.plan === null)).toHaveLength(3)
+}
+
+async function ceoHeld() {
+  const { db, home } = ringed(null)
+  held(db, 7, 'ceo', 'the ceo decides')
+  held(db, 8, 'ceo', 'the ceo decides')
+  const fired: number[] = []
+  await sweep(db, home, sweptBy(REPLY.rule ?? '', fired), now, () => undefined, wire())
+  expect([...new Set(fired)]).toEqual([9])
+  expect(sweeps(db)[0]?.message).toBe(RING(9, 8))
+}
+
+describe('sweep', () => {
+  test('a parked ring and a stale coo hold land in one sweep', ringAndHold)
+  test('under a sweep only return, park or file pass the fence', fenced)
+  test('return on a parked ring member unparks it', ringReturned)
+  test('an unchanged item is offered once a day, hourly at most', onceADay)
+  test('a plan held by the ceo is never swept', ceoHeld)
 })
 
 test('a research move is unknown and changes no plan', async () => {

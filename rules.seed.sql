@@ -25,7 +25,7 @@ VALUES
   ('rules/registry/107-intake_swallow_once.yaml', 'card', 'rules/registry/107-intake_swallow_once.yaml', '9ae2112bba669381c15ad30319d5a220e43abcf0da0e51e0d6904cf809b89adc', '2026-11-28'),
   ('rules/registry/108-fetcher_search.yaml', 'card', 'rules/registry/108-fetcher_search.yaml', '46f183b90fedee9c4a81fddcae73f19413e2c47002959ae336cc554c01464063', '2026-11-28'),
   ('rules/registry/11-brief_writer.yaml', 'card', 'rules/registry/11-brief_writer.yaml', '35990c92b827768465b12194a7bda4a5b7a8e14d73c383840c8c8a71556c3d15', '2026-10-04'),
-  ('rules/registry/110-seed_no_overlap.yaml', 'card', 'rules/registry/110-seed_no_overlap.yaml', '408302013042c4ee87ae9597d975c7e7d6dd7988b08f8664f0dbeeca514cf6f2', '2026-11-28'),
+  ('rules/registry/110-seed_no_overlap.yaml', 'card', 'rules/registry/110-seed_no_overlap.yaml', '39a7976fbbf51d5ca469751a856868936ce2e76ff5c94d95e667cda923c13250', '2026-11-28'),
   ('rules/registry/111-brief_submodule_row.yaml', 'card', 'rules/registry/111-brief_submodule_row.yaml', 'c61ef3760dd95aa2a234793a724eedeb949b52f9971098a3943e69ba91af0a33', '2026-11-30'),
   ('rules/registry/112-seat_tools_names_row.yaml', 'card', 'rules/registry/112-seat_tools_names_row.yaml', 'de4eecf36bc995a094ed6a64755abc5df1e56a4c26fcd66e354670e991c57342', '2026-11-29'),
   ('rules/registry/113-director_no_refile.yaml', 'card', 'rules/registry/113-director_no_refile.yaml', '635586fbd511b1d8244cca6fc1a3920d11bddc370c747e272720f023f7a44ea8', '2026-11-29'),

@@ -1,6 +1,6 @@
 - name: seed_no_overlap
   table: events
   column: at
-  where: "kind = 'park' AND message GLOB 'waits on plan *''s files' AND NOT EXISTS (SELECT 1 FROM plan_files mine JOIN plan_files f ON f.path = mine.path WHERE mine.plan = events.plan AND f.plan = CAST(substr(events.message, 15) AS INTEGER) AND mine.path <> 'rules.seed.sql' AND mine.path NOT LIKE '.cf/%')"
+  where: "kind = 'park' AND message GLOB 'waits on plan *''s files' AND NOT EXISTS (SELECT 1 FROM plan_files mine JOIN plan_files f ON f.path = mine.path WHERE mine.plan = events.plan AND f.plan = CAST(substr(events.message, 15) AS INTEGER) AND mine.path <> 'rules.seed.sql' AND mine.path NOT LIKE '.cf/%') AND NOT EXISTS (SELECT 1 FROM events d WHERE d.kind = 'files' AND d.id > events.id AND d.plan IN (events.plan, CAST(substr(events.message, 15) AS INTEGER)) AND d.message GLOB 'drop *' AND (d.message || ':') NOT GLOB 'drop rules.seed.sql:*' AND d.message NOT GLOB 'drop .cf/*')"
   gap: 7d
   expected: 0

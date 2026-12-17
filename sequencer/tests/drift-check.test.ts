@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { addFinding } from '../../store/drift.ts'
 import { type Event, logged, runAt } from '../../store/events.ts'
+import { edit, listed } from '../../store/files.ts'
 import { addRule, type Db } from '../../store/index.ts'
 import { ratchetRules } from '../../store/lanes.ts'
 import { planById, putPlan } from '../../store/plans.ts'
@@ -308,4 +309,28 @@ test("handback_tree_moved skips a filed ticket's resume_at wake", () => {
   expect(states(null)).toEqual(['seen'])
   expect(states(null, true)).toEqual(['seen'])
   expect(states(2)).toEqual(['seen'])
+})
+
+test('seed_no_overlap discounts a shared file dropped after a park', () => {
+  const seed = REGISTRY.filter((e) => e.name === 'seed_no_overlap')
+  const states = (shared: string, after: [number, string][] = [], before: string | null = null): string[] => {
+    const d = db()
+    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+    for (const plan of [1, 2]) listed(d, plan, shared)
+    if (before !== null) {
+      listed(d, 1, before)
+      edit(d, 1, 'drop', before, 'coo', 'w')
+    }
+    logged(d, { plan: 1, kind: 'park', actor: 'tick', outcome: 'pass', message: "waits on plan 2's files", pointer: null, run: null }, '2026-10-02 10:00:00')
+    for (const [plan, path] of after) edit(d, plan, 'drop', path, 'coo', 'w')
+    return drift(d, seed, NOW).map((r) => r.state)
+  }
+  expect(states('a.go', [[1, 'a.go']])).toEqual([])
+  expect(states('a.go', [[2, 'a.go']])).toEqual([])
+  expect(states('rules.seed.sql')).toEqual(['seen'])
+  expect(states('.cf/x')).toEqual(['seen'])
+  expect(states('rules.seed.sql', [[1, 'rules.seed.sql']])).toEqual(['seen'])
+  expect(states('.cf/x', [[1, '.cf/x']])).toEqual(['seen'])
+  expect(states('a.go')).toEqual([])
+  expect(states('rules.seed.sql', [], 'b.go')).toEqual(['seen'])
 })

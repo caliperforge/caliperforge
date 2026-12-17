@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { undeleted } from '../undeleted.ts'
+import { undeleted } from '../rails.ts'
 
 const BRIEF = ['# t', '', '## Files', '', '- `a/kept.ts`', '- `a/gone.ts` (deleted)', '', '## Out of scope', ''].join('\n')
 

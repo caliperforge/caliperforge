@@ -52,6 +52,7 @@ VALUES
   ('rules/registry/132-ci_private_actions.yaml', 'card', 'rules/registry/132-ci_private_actions.yaml', 'a7bb16ac7ebb7fb99f2321ae1503338e23cf6d94b44f18585426e1f2e75d8aea', '2026-12-08'),
   ('rules/registry/136-unstaged_deletion.yaml', 'card', 'rules/registry/136-unstaged_deletion.yaml', 'f06294dbb427f68b9ec4d747270e4f4405eb2681c3e566b91b1321142e540e3e', '2026-12-13'),
   ('rules/registry/138-deleted_rows.yaml', 'card', 'rules/registry/138-deleted_rows.yaml', 'a032f9c1dc409c701413b830e0c4ddd13c4d66b02d5d515c297acb2a48291d51', '2026-12-17'),
+  ('rules/registry/139-director_still_sweep.yaml', 'card', 'rules/registry/139-director_still_sweep.yaml', '2aa2dc644b605ae93c404758c133d6508ee41918873734777568d172e0f6a9db', '2026-12-17'),
   ('rules/registry/14-web_specialist.yaml', 'card', 'rules/registry/14-web_specialist.yaml', '01d3bd111786bd34680cee256a90965a461f897db7dc8ec99a7041ea63aab779', '2026-10-04'),
   ('rules/registry/16-go_specialist.yaml', 'card', 'rules/registry/16-go_specialist.yaml', '32fc8ef01b468557067bf1257f3891070111dac4e54ccb421cb40ac68a8c47e0', '2026-10-04'),
   ('rules/registry/17-php_specialist.yaml', 'card', 'rules/registry/17-php_specialist.yaml', '210a675d79bf824f5297286fcd926021b2c6e9686bb00532c8c6fc9aa238f49e', '2026-10-04'),

@@ -50,7 +50,7 @@ import { byHand } from './reroute.ts'
 import { fenceFor, languageFor } from './route.ts'
 import { staffedOn } from './reviewer.ts'
 import { languages } from './split.ts'
-import { wideAsk, wideWaived } from './waived.ts'
+import { wideWaived } from './waived.ts'
 import { granted, harness, told } from './standing.ts'
 import { gates, outsideLanguage } from './gates.ts'
 import { contained, subprojects } from './loose.ts'
@@ -176,7 +176,7 @@ function instead(runs: string, reply: string): Outcome | null {
 async function written(db: Db, root: string, plan: PlanRow, step: Step, provider: Provider, ask: string, src: string): Promise<{ fired: Fired; cut: string | null }> {
   const last = maybe(root, plan.id, 'brief.refused.md')
   const lines = last === null || maybe(root, plan.id, 'refusal.md') === null || oversized(db, plan, last) !== null ? null : overlong(last, ask, src, !internal(plan))
-  return { fired: await ran(db, root, plan, step, provider, last === null || lines === null ? again(db, root, plan.id, ask) + store(root, plan) + seams(root, plan.seat) + precedented(db, root, plan) + formats(ask) + long(src) + wideAsk(root, plan.id, ask) : trim(last, lines), false, lines === null), cut: lines === null ? null : last }
+  return { fired: await ran(db, root, plan, step, provider, last === null || lines === null ? again(db, root, plan.id, ask) + store(root, plan) + seams(root, plan.seat) + precedented(db, root, plan) + formats(ask) + long(src) + (wideWaived(root, plan.id) ? '' : wideAsk(ask)) : trim(last, lines), false, lines === null), cut: lines === null ? null : last }
 }
 
 function oversized(db: Db, plan: PlanRow, brief: string): string | null {
@@ -188,6 +188,14 @@ function oversized(db: Db, plan: PlanRow, brief: string): string | null {
   if (repo === null || lines === null) return null
   const limit = limitOf(db, repo)
   return lines > limit ? `the brief estimates ${String(lines)} lines besides tests and generated files; past ${repo}'s ${String(limit)} it is more than one job` : null
+}
+
+/** Only the ask's own text counts: a part carrying a wide parent's ticket told to split again would loop. */
+function wideAsk(ask: string): string {
+  const lines = ask.split('\n')
+  const parent = lines.findIndex((l) => l === '## Parent ticket' || l === '## Parent comments')
+  const width = wide((parent === -1 ? lines : lines.slice(0, parent)).join('\n'))
+  return width === null ? '' : `\n\n# More than one job\n\nThe ask names ${String(width)} files besides tests under \`## Files\`; past ${String(WIDE)} it is more than one job: answer with the split fence and write no brief.\n`
 }
 
 /** The answer is kept until it is filed, so a `gh` that fails half way does not buy a second brief. */

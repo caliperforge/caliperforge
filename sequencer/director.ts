@@ -61,7 +61,7 @@ const Said = z.object({
 
 const DESIGN = /^step 4 review refused by \S+\n\ndesign[: ]/
 const WIDE = /^ {2}- brief\.wide$/m
-const QUOTA =/^Greptile was asked .* is the COO's call$/
+const QUOTA = /^Greptile was asked .* is the COO's call$/
 
 type Move = z.infer<typeof Said> | { move: 'split'; why: string; parts: Part[] }
 

@@ -3,7 +3,6 @@ import { logged, pointers } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { advance, planById, type Holder } from '../store/plans.ts'
 import { addRail, verdictRows } from '../store/verdict.ts'
-import { wide, WIDE } from './brief.ts'
 import { diffOf, headSha, maybe, put, srcDir } from './workspace.ts'
 
 export const WAIVED = 'greptile.waived'
@@ -65,16 +64,6 @@ export function waiveWide(db: Db, root: string, plan: number, by: string, why: s
 
 export function wideWaived(root: string, plan: number): boolean {
   return (maybe(root, plan, RAILS) ?? '').split('\n').some((l) => l.split(' ')[1] === BRIEF_WIDE)
-}
-
-/** Only the ask's own text counts: a part carrying a wide parent's ticket told to split again would loop. */
-export function wideAsk(root: string, plan: number, ask: string): string {
-  if (wideWaived(root, plan)) return ''
-  const lines = ask.split('\n')
-  const parent = lines.findIndex((l) => l === '## Parent ticket' || l === '## Parent comments')
-  const width = wide((parent === -1 ? lines : lines.slice(0, parent)).join('\n'))
-  if (width === null) return ''
-  return `\n\n# More than one job\n\nThe ask names ${String(width)} files besides tests under \`## Files\`; past ${String(WIDE)} it is more than one job: answer with the split fence and write no brief.\n`
 }
 
 export function waivers(root: string, plan: number, head: string): Map<string, string> {

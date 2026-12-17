@@ -232,6 +232,7 @@ test('D1 D2: the audit moves the format only in its blocks', () => {
 
 test('D1-D3: a Files row on a file over 300 lines names its range', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ranged-'))
+  git(dir, ['init', '-q'])
   mkdirSync(join(dir, 'a'))
   writeFileSync(join(dir, 'a/long.ts'), Array.from({ length: 301 }, () => 'x').join('\n'))
   writeFileSync(join(dir, 'a/short.ts'), Array.from({ length: 299 }, () => 'x').join('\n'))

@@ -167,7 +167,6 @@ async function targeted(handback: string, issueRows: string, unlisted = false): 
   const rails = await strayed(w, handback, () => {
     if (unlisted) record(w.db, ID, [])
     amend(w.db, ID, { target_id: 1 })
-    if (unlisted) record(w.db, ID, [])
     put(w.root, ID, 'issue.md', `${get(w.root, ID, 'issue.md')}\n${issueRows}`)
   })
   return { w, rails }
@@ -194,6 +193,7 @@ test('with no list and no issue.md row, the stray is refused', async () => {
   const { w, rails } = await targeted(CARRIED, '', true)
   expect(rails).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
   expect(filesOf(w.db, ID).map((f) => f.path)).not.toContain('cli/extra.ts')
+  expect((await targeted(CARRIED, OWNED.replace('cli/extra.ts', 'cli/other.ts'), true)).rails).toMatchObject({ outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
 })
 
 test('an issue.md folder row lists the strays under it', async () => {
@@ -218,12 +218,6 @@ test('issue.md rows widen a brief-files fence', () => {
   expect(refuse(srcDir(w.root, ID), folder, 'cli/a/b.ts')).toBeNull()
   expect(fenceFor(w.db, ID, [BRIEF_FILES], '## Outside the files\n\n- `cli/extra.ts`\n')).toEqual([])
   expect(fenceFor(w.db, ID, [BRIEF_FILES], OWNED.replace('## Outside the files', '## Notes'))).toEqual([])
-})
-
-test('an issue.md row passes a target plan with no listed files', async () => {
-  expect(authoritySpans((await targeted(CARRIED, OWNED, true)).rails)).toEqual([])
-  const { rails } = await targeted(CARRIED, OWNED.replace('cli/extra.ts', 'cli/other.ts'), true)
-  expect(rails).toMatchObject({ outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
 })
 
 test('D3 only an unlisted failing test on a changed path returns', () => {

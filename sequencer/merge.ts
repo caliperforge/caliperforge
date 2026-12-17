@@ -13,14 +13,14 @@ import type { Outcome } from './kind.ts'
 import { headOf } from './push.ts'
 import { mapOf } from './steps.ts'
 import { firstLine } from './unpolled.ts'
-import { abortMerge, cloned, commitMerge, conflicted, diffOf, diffSince, fetchMain, get, holds, MAIN, maybe, mergeBase, merging, mergeMain, narrowing,
+import { abortMerge, assembled, cloned, commitMerge, conflicted, diffOf, diffSince, fetchMain, get, holds, MAIN, maybe, mergeBase, merging, mergeMain, narrowing,
   overtaken, put, recut, reground, restand, srcDir, theirs, unmerged } from './workspace.ts'
 
 const ratchet = (path: string): boolean => path === 'ratchet.json' || path.endsWith('/ratchet.json')
 
 /**
  * Step 3's base, one tick before the ready and batch gates. It merges main only when a gate already
- * took it, main changed one of the job's files, or the branch no longer merges clean; otherwise the
+ * took it, the clone was cut from a `Base:` branch, main changed one of the job's files, or the branch no longer merges clean; otherwise the
  * head and its `ci` run stay as they are, and the landing step merges. A merge returns no outcome,
  * so the rails judge the merged tree in this same tick, and it spends none of the `base.merged`
  * budget those two count their one miss against. A conflict outside the ratchet files and the seed is the builder's to settle, so the
@@ -48,6 +48,8 @@ export function freshBase(db: Db, root: string, plan: PlanRow): Outcome | null {
 
 function needed(root: string, plan: number, src: string, main: string): boolean {
   if (maybe(root, plan, 'base.merged') !== null) return true
+  const from = assembled(src)
+  if (from !== null && !from.startsWith('asm/')) return true
   headOf(root, plan)
   const { incoming, mine } = merging(src, get(root, plan, 'base.sha').trim(), main)
   return incoming.some((path) => mine.includes(path))

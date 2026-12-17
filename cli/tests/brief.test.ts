@@ -35,6 +35,7 @@ import { holdOf } from '../../store/holds.ts'
 import { addRule, type Db, spied } from '../../store/index.ts'
 import { keep } from '../../store/merges.ts'
 import { held, holdOn, needsCeo, parked, planById, type PlanRow, putPlan, waiting } from '../../store/plans.ts'
+import { rings } from '../../store/rings.ts'
 import { addReading, addSpell, hourly, keepSpell, lastSpell } from '../../store/readings.ts'
 import { putRecord, tally } from '../../store/record.ts'
 import { record } from '../../store/signals.ts'
@@ -880,13 +881,33 @@ test('D3 a finding open past 24 h needs a decision', () => {
   found(db, 'hq', 25)
   found(db, 'desk', 23)
   found(db, 'site', 30, 'fixed')
-  expect(decisionSection(heldBy(db, 'coo'), overdue(db, NOW), NOW))
+  expect(decisionSection(heldBy(db, 'coo'), overdue(db, NOW), NOW, rings(db)))
     .toBe('needs a decision (2)\n  plan 1\tstep 0\tblocked_on_ceo\t-\tstop\n  finding 1\thq\toff\t25 h\thq is off\n')
 })
 
 test('D4 no held plan and no overdue finding prints none', () => {
   const db = world()
-  expect(decisionSection(heldBy(db, 'coo'), overdue(db, NOW), NOW)).toBe('needs a decision (0)\n  none\n')
+  expect(decisionSection(heldBy(db, 'coo'), overdue(db, NOW), NOW, rings(db))).toBe('needs a decision (0)\n  none\n')
+})
+
+test('three plans parked in a ring need one decision naming each', () => {
+  const db = world()
+  const root = mkdtempSync(join(tmpdir(), 'cf-ring-'))
+  for (const [id, issue] of [[1, 25], [2, 30], [3, 31], [4, 32]] as const) plan(db, id, 'queued', issue)
+  for (const [id, on] of [[1, 2], [2, 3], [3, 1], [4, 1]] as const) hold(db, root, id, 'after', new Date(), on)
+  expect(decisionSection(heldBy(db, 'coo'), overdue(db, NOW), NOW, rings(db))).toBe('needs a decision (1)\n  loop\tplan 1 caliperforge/caliperforge#25'
+    + ' → plan 2 caliperforge/caliperforge#30 → plan 3 caliperforge/caliperforge#31\n')
+})
+
+test('a chain of parked plans is no loop', () => {
+  const db = world()
+  const root = mkdtempSync(join(tmpdir(), 'cf-chain-'))
+  for (const [id, issue] of [[1, 25], [2, 30], [3, 31]] as const) plan(db, id, 'queued', issue)
+  hold(db, root, 1, 'after #30', new Date(), 2)
+  hold(db, root, 2, 'after #31', new Date(), 3)
+  waiting(db, [{ plan: 3, why: 'file_overlap', on: 1 }])
+  expect(rings(db)).toEqual([])
+  expect(decisionSection(heldBy(db, 'coo'), overdue(db, NOW), NOW, rings(db))).toBe('needs a decision (0)\n  none\n')
 })
 
 test('with no waiting live plan the waits line reads none', () => {

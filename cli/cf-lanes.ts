@@ -17,6 +17,7 @@ import { fixes, handUps, logged, repriced } from '../store/events.ts'
 import { briefWeeks } from '../store/brief.ts'
 import { escapesWeek } from '../store/escapes.ts'
 import { holderOf, HOLDERS, overlapWaits, parked, pipeNamed } from '../store/plans.ts'
+import { rings } from '../store/rings.ts'
 import { biggest, hourly, lastSpell } from '../store/readings.ts'
 import { tally } from '../store/record.ts'
 import { backfillTickets } from '../store/tickets.ts'
@@ -239,7 +240,7 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     out(section('open plans', openPlans(handle)))
     out(section('halted', halted(handle)))
     out(section('waiting on the CEO', heldBy(handle, 'ceo')) + unkeptLines(handle, root, desk(SIGNOFF)))
-    out(decisionSection(heldBy(handle, 'coo'), overdue(handle, new Date()), new Date()) + section('parked on another job', parked(handle)))
+    out(decisionSection(heldBy(handle, 'coo'), overdue(handle, new Date()), new Date(), rings(handle)) + section('parked on another job', parked(handle)))
     const d = day(handle)
     out(`last 24 h\n  ${String(d.runs)} run(s)\t${String(d.tokens)} tokens\t${d.seconds.toFixed(1)}s\n`)
     out(costSection(costs(handle), unpriced(handle)))

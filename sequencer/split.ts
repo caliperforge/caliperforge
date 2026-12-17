@@ -47,7 +47,7 @@ export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire:
   const source = parent === null ? `plan ${String(plan.id)}` : `#${String(parent)}`
   const section = ask === null ? '' : carried(ask, '## Parent ticket', source)
   try {
-    if (!internal(plan)) wire.send(srcDir(root, plan.id), `${get(root, plan.id, 'base.sha').trim()}:refs/heads/asm/${String(plan.id)}`)
+    if (!internal(plan)) seeded(db, root, plan, wire)
     const said = comments(parent === null ? [] : wire.thread?.(homeOf(plan), parent) ?? [], source)
     const carry = [section, said].filter((s) => s !== '').join('\n\n').replace(/^(?:Base:|\*\*Base:\*\*) .*$\n?/gm, (line) => internal(plan) ? line : '')
     const gated = parts.filter((p): p is Part & { measure: string } => p.measure !== undefined)
@@ -70,6 +70,16 @@ export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire:
     const note = error instanceof Error ? error.message : String(error)
     return { outcome: 'refuse', spans: ['gh'], blip: true, note: `split: ${note}` }
   }
+}
+
+/** Seeds our fork's `asm/<id>` at `base.sha`, over a stale seed when no part has landed on it; one already there is not sent again. */
+function seeded(db: Db, root: string, plan: PlanRow, wire: Wire): void {
+  const base = get(root, plan.id, 'base.sha').trim()
+  const branch = `refs/heads/asm/${String(plan.id)}`
+  const tip = wire.at?.(srcDir(root, plan.id), branch)
+  if (tip === base) return
+  const stale = tip !== undefined && tip !== '' && !partsOf(db, plan.id).some((p) => landed(db, p.plan))
+  wire.send(srcDir(root, plan.id), `${stale ? '+' : ''}${base}:${branch}`)
 }
 
 export function comments(thread: IssueComment[], source: string): string {

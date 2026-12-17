@@ -688,6 +688,50 @@ test('an outside split whose asm branch send throws files no part', () => {
   expect(allParts(out.db).filter((p) => p.parent === 1)).toEqual([])
 })
 
+const BASE = 'b'.repeat(40)
+
+function seeding(): World {
+  const out = world()
+  approve(out.db, out.target)
+  put(out.root, 1, 'base.sha', `${BASE}\n`)
+  return out
+}
+
+test('a stale seed with no landed part is sent with +', () => {
+  const out = seeding()
+  const log: string[] = []
+  const wire = { ...watched(log, out.root, 1), at: () => 'a'.repeat(40) }
+  expect(parted(out.db, out.root, plan(out.db, 1), split(PARTS) ?? [], wire)).toMatchObject({ outcome: 'pass' })
+  expect(log.filter((l) => l.startsWith('send '))).toEqual([`send src +${BASE}:refs/heads/asm/1`])
+  expect(allParts(out.db).filter((p) => p.parent === 1)).toHaveLength(2)
+})
+
+test('a fork already at the base sends nothing', () => {
+  const out = seeding()
+  const log: string[] = []
+  const wire = { ...watched(log, out.root, 1), at: () => BASE }
+  expect(parted(out.db, out.root, plan(out.db, 1), split(PARTS) ?? [], wire)).toMatchObject({ outcome: 'pass' })
+  expect(log.filter((l) => l.startsWith('send '))).toEqual([])
+  expect(allParts(out.db).filter((p) => p.parent === 1)).toHaveLength(2)
+})
+
+test('a landed part keeps a plain send; its refusal files no part', () => {
+  const out = seeding()
+  const url = 'https://github.com/caliperforge/caliperforge/issues/9'
+  addPart(out.db, { parent: 1, n: 0, url, title: 't', body: 'b' })
+  const a = queuePart(out.db, plan(out.db, 1), 0, url, 'machine', 'typescript_specialist')
+  upsertRule(out.db, { id: 'typescript_specialist', kind: 'roster', path: 'seats/typescript_specialist', content_hash: 'a'.repeat(64), loaded_at: '2026-11-23' })
+  pushed(out, a)
+  finish(out.db, plan(out.db, a))
+  const log: string[] = []
+  const seen = watched(log, out.root, 1)
+  const wire = { ...seen, at: () => 'a'.repeat(40),
+    send: (dir: string, branch: string) => { seen.send(dir, branch); throw new Error('non-fast-forward') } }
+  expect(parted(out.db, out.root, plan(out.db, 1), split(PARTS) ?? [], wire)).toMatchObject({ outcome: 'refuse', spans: ['gh'], blip: true })
+  expect(log).toEqual([`send src ${BASE}:refs/heads/asm/1`])
+  expect(allParts(out.db).filter((p) => p.parent === 1)).toHaveLength(1)
+})
+
 test('D2: an unapproved outside split files nothing and waits', () => {
   const out = world()
   const log: string[] = []

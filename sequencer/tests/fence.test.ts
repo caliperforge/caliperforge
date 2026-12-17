@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { refuse } from '../../runner/index.ts'
 import { runRows } from '../../store/events.ts'
-import { filesOf } from '../../store/files.ts'
+import { filesOf, record } from '../../store/files.ts'
 import { amend } from '../../store/lanes.ts'
 import { dropPlan } from '../../store/plans.ts'
 import { refusalsOf } from '../../store/refusals.ts'
@@ -161,10 +162,11 @@ test('D6 a plan with a target reads its repo\'s profile, not ours', async () => 
   expect(rails).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
 })
 
-async function targeted(handback: string, issueRows: string): Promise<{ w: World; rails: unknown }> {
+async function targeted(handback: string, issueRows: string, unlisted = false): Promise<{ w: World; rails: unknown }> {
   const w = mine()
   const rails = await strayed(w, handback, () => {
     amend(w.db, ID, { target_id: 1 })
+    if (unlisted) record(w.db, ID, [])
     put(w.root, ID, 'issue.md', `${get(w.root, ID, 'issue.md')}\n${issueRows}`)
   })
   return { w, rails }
@@ -190,6 +192,24 @@ test('a handback row alone leaves a target plan refused', async () => {
   const { w, rails } = await targeted(OWNS, '')
   expect(rails).toMatchObject({ plan: ID, step: 3, name: 'rails', outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
   expect(filesOf(w.db, ID).map((f) => f.path)).not.toContain('cli/extra.ts')
+})
+
+test('issue.md rows widen a brief-files fence', () => {
+  const w = mine()
+  record(w.db, ID, [])
+  expect(fenceFor(w.db, ID, [BRIEF_FILES])).toEqual([])
+  expect(fenceFor(w.db, ID, [BRIEF_FILES], OWNED)).toEqual(['cli/extra.ts'])
+  const folder = fenceFor(w.db, ID, [BRIEF_FILES], '## Outside the files\n\n- `cli/` — the commands live there\n')
+  expect(folder).toEqual(['cli'])
+  expect(refuse(srcDir(w.root, ID), folder, 'cli/a/b.ts')).toBeNull()
+  expect(fenceFor(w.db, ID, [BRIEF_FILES], '## Outside the files\n\n- `cli/extra.ts`\n')).toEqual([])
+  expect(fenceFor(w.db, ID, [BRIEF_FILES], OWNED.replace('## Outside the files', '## Notes'))).toEqual([])
+})
+
+test('an issue.md row passes a target plan with no listed files', async () => {
+  expect(authoritySpans((await targeted(CARRIED, OWNED, true)).rails)).toEqual([])
+  const { rails } = await targeted(CARRIED, OWNED.replace('cli/extra.ts', 'cli/other.ts'), true)
+  expect(rails).toMatchObject({ outcome: 'refuse', spans: ['cli/extra.ts:1 authority.write_paths'] })
 })
 
 test('D3 only an unlisted failing test on a changed path returns', () => {

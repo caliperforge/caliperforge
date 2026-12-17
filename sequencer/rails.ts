@@ -38,6 +38,7 @@ import { broken, renumbered, strays } from './fence.ts'
 import { fenceFor, languageFor } from './route.ts'
 import { stamped } from './stamped.ts'
 import { unassembled } from './unassembled.ts'
+import { undeleted } from './undeleted.ts'
 import { diffOf, doneIds, drop, get, handedBack as handbackOf, maybe, planDir, PR_BRANCH, put, srcDir } from './workspace.ts'
 import type { Wire } from './push.ts'
 import { repoOf } from './ready.ts'
@@ -61,7 +62,7 @@ export function preReview(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   const finishes = { entries: read?.finish ?? {}, minutes: read?.finish_minutes }
   const refusal = on?.digests === true && forkOf(root, plan) === null ? unfilled(db, plan.id, srcDir(root, plan.id)) : null
   if (refusal !== null) return refusal
-  const lost = unassembled(db, root, plan)
+  const lost = unassembled(db, root, plan) ?? undeleted(srcDir(root, plan.id), maybe(root, plan.id, 'issue.md') ?? '')
   if (lost !== null) return lost
   const bare = unbuilt(root, plan.id)
   const handback = bare ? '' : handbackOf(root, plan.id)

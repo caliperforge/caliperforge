@@ -3,16 +3,14 @@ import { basename, join } from 'node:path'
 import { scan } from '../rails/tight/braces.ts'
 import type { Outcome } from '../sequencer/kind.ts'
 import { compiled } from './extract.ts'
-import { filled, handoff, type Refused } from './handoff.ts'
+import { filled, type Refused } from './handoff.ts'
 import { callee, listed, NONE, type Row, rows, shown } from './slices.ts'
 
 export interface Sum { tokens: number; seconds: number; usd: number; machine: number; runs: number[]; transcripts: string[]; wall: string | null }
 
 export type Fire = (prompt: string, issue: string, sum: Sum, phase?: string) => Promise<Sum | Outcome>
 
-const TEMPLATES = 'phases/handoff/templates.md'
-
-interface Phase { phase: string; skill: string; root: string; path: string; prompt: string; issue: string; map?: string }
+interface Phase { phase: string; root: string; prompt: string; issue: string; map?: string }
 
 export const BATCHES = 'batches.json'
 
@@ -83,10 +81,6 @@ export function batches(plan: string, map: string, cut: string, skeleton: string
 }
 
 const read = (path: string): string => existsSync(path) ? readFileSync(path, 'utf8') : ''
-
-export function phasesOf(skill: string): string[] {
-  return [...readFileSync(join(skill, TEMPLATES), 'utf8').matchAll(/^# Handoff: (.+)$/gm)].map((m) => m[1] ?? '').filter((phase) => phase !== 'campaigns')
-}
 
 export const STOPPED = 'stopped.json'
 
@@ -161,7 +155,7 @@ async function batch(leg: Leg, packets: string[], n: number, sum: Sum, again = f
   const ran = await fire(at.prompt, issue, sum, phase)
   const crashed = 'outcome' in ran ? !ran.spans.includes('bench.ceiling') : ran.wall?.startsWith('ruling:run.repeat_read') === true
   if ('outcome' in ran || ran.wall !== null) return crashed && !again ? batch(leg, packets, n, spentBy(ran), true) : ran
-  const handed = [...unbatched(n, read(join(at.root, batchOf(n)))), ...(last ? handoff(at.skill, 'invariants', read(at.path)) : [])]
+  const handed = unbatched(n, read(join(at.root, batchOf(n))))
   if (handed.length === 0) return ran
   if (!again) return batch(leg, packets, n, ran, true, handed)
   return { outcome: 'refuse', spans: [...new Set(handed.map((r) => r.rule))], note: `${phase} refused twice: ${handed.map((r) => r.note).join('; ')}` }

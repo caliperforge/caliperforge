@@ -2,12 +2,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { handoff } from '../../../templates/handoff.ts'
 import { excerpts, LAYERS } from '../../../templates/map.ts'
-import { batches, collided, duplicated, inherits, packets, phasesOf, planned, unbatched } from '../../../templates/plan.ts'
+import { batches, collided, duplicated, inherits, packets, planned, unbatched } from '../../../templates/plan.ts'
 import { slices } from '../../../templates/slices.ts'
 
-const skill = join(import.meta.dirname, '../skill')
 const V = readFileSync(join(import.meta.dirname, 'fixtures/V.sol'), 'utf8')
 const CONTEXT = Object.entries({
   Roles: '- none',
@@ -163,11 +161,4 @@ test('FuzzTester imports and inherits each batch contract', () => {
   expect(inherits('pragma solidity ^0.8.0;\ncontract FuzzTester {}\n', ['PropertiesBatch1']))
     .toBe('pragma solidity ^0.8.0;\nimport "./PropertiesBatch1.sol";\ncontract FuzzTester is PropertiesBatch1 {}\n')
   expect(inherits('contract Other {}\n', batched)).toBeNull()
-})
-
-test('D9: the new blocks add no handoff phase', () => {
-  const blocks = [...readFileSync(join(skill, 'phases/handoff/templates.md'), 'utf8').matchAll(/^# Handoff: (.+)$/gm)].map((m) => m[1] ?? '')
-  expect(blocks).toEqual(['context', 'scaffold', 'coverage', 'invariants', 'campaigns'])
-  expect(phasesOf(skill)).toEqual(blocks.slice(0, 4))
-  for (const phase of blocks) expect(handoff(skill, phase, '').map((r) => r.note).join('\n')).not.toMatch(/Candidates|Rows|Skipped/)
 })

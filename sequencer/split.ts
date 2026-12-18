@@ -14,10 +14,11 @@ import { languageOfPath, TEST } from './route.ts'
 import { said as stated, WIRE, type Wire } from './push.ts'
 import { doneIds, drop, get, maybe, put, srcDir } from './workspace.ts'
 import { bequeathed, inheritedBy } from './bequeathed.ts'
+import { laid } from './founded.ts'
 import { homeOf } from './home.ts'
 import { approved } from './approve.ts'
 import { words } from './signals.ts'
-import { landed, seeded } from './landed.ts'
+import { landed } from './landed.ts'
 import { firstLine } from './unpolled.ts'
 import { preread, relayed } from './relayed.ts'
 import { MEASURE } from './reroute.ts'
@@ -47,7 +48,7 @@ export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire:
   const source = parent === null ? `plan ${String(plan.id)}` : `#${String(parent)}`
   const section = ask === null ? '' : carried(ask, '## Parent ticket', source)
   try {
-    if (!internal(plan)) seeded(db, root, plan, wire)
+    if (!internal(plan)) laid(db, root, plan, wire)
     const said = comments(parent === null ? [] : wire.thread?.(homeOf(plan), parent) ?? [], source)
     const carry = [section, said].filter((s) => s !== '').join('\n\n').replace(/^(?:Base:|\*\*Base:\*\*) .*$\n?/gm, (line) => internal(plan) ? line : '')
     const gated = parts.filter((p): p is Part & { measure: string } => p.measure !== undefined)
@@ -216,9 +217,7 @@ export function fixed(db: Db, root: string, parent: PlanRow, signal: SignalRow, 
 export function released(db: Db, root: string, repo: string, open: Set<number>): void {
   for (const row of releasable(db, repo).filter((r) => !open.has(r.after) && (r.on === null || landed(db, r.on)))) {
     const id = queue(db, root, planById(db, row.parent), row.n)
-    if (id !== null) {
-      logged(db, { plan: id, kind: 'unblocked', actor: 'split', outcome: 'pass', message: `#${String(row.after)} closed`, pointer: null, run: null })
-    }
+    if (id !== null) logged(db, { plan: id, kind: 'unblocked', actor: 'split', outcome: 'pass', message: `#${String(row.after)} closed`, pointer: null, run: null })
   }
 }
 

@@ -24,7 +24,7 @@ import { land, type Wire } from '../push.ts'
 import { repoOf } from '../ready.ts'
 import { started } from '../signals.ts'
 import { following } from '../split.ts'
-import { checkout, diffOf, doneIds, fetchMain, FORK, get, maybe, put, SELF, srcDir } from '../workspace.ts'
+import { CARRY, checkout, diffOf, doneIds, fetchMain, FORK, get, maybe, put, SELF, srcDir } from '../workspace.ts'
 import { built, CARRIED, plan, PR, REFUSE, stub, tip, watched, world, type World } from './world.ts'
 
 const ID = 2
@@ -257,6 +257,66 @@ test('a Base: branch at a sha no remote holds fails the checkout', () => {
   pinning(a, () => 'widget-12-a1 at deadbeef1')
   expect(() => checkout(a.w.root, 3, 'acme/widget', 'p3-x', onto(a.w.db, a.w.root, plan(a.w.db, 3)))).toThrow()
   expect(maybe(a.w.root, 3, 'base.sha')).toBeNull()
+})
+
+/** Upstream feat-x one commit past main, without asm/1's commit, and parent 1's ask naming it as its base; its head. */
+function founding(a: Assembly): string {
+  git(a.upstream, ['checkout', '-q', '-b', 'feat-x', 'main'])
+  writeFileSync(join(a.upstream, 'src/feat.ts'), 'export const feat = 1\n')
+  git(a.upstream, ['add', '-A'])
+  git(a.upstream, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'feat'])
+  git(a.upstream, ['checkout', '-q', 'main'])
+  put(a.w.root, 1, 'ask.md', `${get(a.w.root, 1, 'ask.md')}\nBase: feat-x\n`)
+  return git(a.upstream, ['rev-parse', 'feat-x'])
+}
+
+test('a part is cut at its parent\'s Base: branch, moving asm/1', async () => {
+  const a = assembling()
+  const sha = founding(a)
+  const log: string[] = []
+  await laps(a, 2, pushing(log, a))
+  expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(sha)
+  expect(git(srcDir(a.w.root, ID), ['rev-parse', 'HEAD'])).toBe(sha)
+  expect(get(a.w.root, ID, 'base.sha').trim()).toBe(sha)
+  expect(get(a.w.root, 1, 'base.sha').trim()).toBe(sha)
+  expect(log).toEqual([`send src +${sha}:refs/heads/asm/1`])
+})
+
+test('a part cloned at the old asm/1 is cut again, diff carried', async () => {
+  const a = assembling()
+  const wire = pushing([], a)
+  await laps(a, 3, wire)
+  built(a.w.root, ID, 'export const landed = true')
+  const sha = founding(a)
+  rewind(a.w.db, ID, 4)
+  await laps(a, 1, wire)
+  expect(plan(a.w.db, ID)).toMatchObject({ step: 2, state: 'running' })
+  expect(get(a.w.root, ID, CARRY)).toContain('+export const landed = true')
+  expect(git(srcDir(a.w.root, ID), ['rev-parse', 'HEAD'])).toBe(sha)
+  expect(eventsOf(a.w.db, ID, 'base_recut').at(-1)?.message).toBe(`cut again from asm/1: moved to its parent's base ${sha}`)
+})
+
+test('asm/1 stays once a part landed or while it holds the base', async () => {
+  for (const held of [false, true]) {
+    const a = assembling()
+    const sha = founding(a)
+    if (held) {
+      git(a.fork, ['fetch', '-q', a.upstream, 'feat-x'])
+      git(a.fork, ['branch', '-f', 'asm/1', sha])
+    } else {
+      part(a.w, 3, 1)
+      load(a.w.db, a.w.root)
+      pushedRow(a.w.db, { plan: 3, step: 6, seat: 'typescript_specialist', diff_digest: '0'.repeat(64),
+        evidence: `https://github.com/${FORK}/widget/commit/${git(a.fork, ['rev-parse', 'asm/1'])}` }, gates(a.w.db, 3, '0'.repeat(64)))
+      end(a.w.db, 3, 'done')
+    }
+    const tip = git(a.fork, ['rev-parse', 'asm/1'])
+    const log: string[] = []
+    await laps(a, 2, pushing(log, a))
+    expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(tip)
+    expect(git(srcDir(a.w.root, ID), ['rev-parse', 'HEAD'])).toBe(tip)
+    expect(log.filter((l) => l.includes('+'))).toEqual([])
+  }
 })
 
 test('D2 a refused part rebuilds; sibling and asm/1 untouched', async () => {

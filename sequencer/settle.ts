@@ -17,6 +17,7 @@ import type { Step } from '../templates/pr-path.ts'
 import type { Fired, Outcome } from './kind.ts'
 import { breaker } from './breaker.ts'
 import { parted } from './split.ts'
+import { founded } from './founded.ts'
 import { executed } from './command.ts'
 import { subject } from './daily.ts'
 import { refilled } from './refill.ts'
@@ -47,7 +48,7 @@ export async function stepped(db: Db, root: string, pipe: PipeRow, plan: PlanRow
   provider: Provider, wire?: Wire, read?: Read): Promise<{ fired: Fired; wait: boolean }> {
   const cap = overBuilt(db, root, pipe, plan, lease) ?? overBriefed(db, root, pipe, plan, lease)
   if (cap !== null) return { fired: cap, wait: false }
-  const tree = workspace(db, root, plan)
+  const tree = workspace(db, root, plan, wire ?? WIRE)
   const step = mapOf(plan.template).at(plan.step, tree.language, plan.seat)
   const mark = newestRun(db)
   const verdicts = newestVerdict(db)
@@ -130,7 +131,7 @@ function ruledPast(db: Db, plan: number): boolean {
  * needs a tree — step 1, where the brief is written against the code — and not at queue
  * time; the language it turns out to be written in is what picks the builder.
  */
-function workspace(db: Db, root: string, plan: PlanRow): { language: string | null; failed: Outcome | null } {
+function workspace(db: Db, root: string, plan: PlanRow, wire: Wire): { language: string | null; failed: Outcome | null } {
   const { fires, name } = mapOf(plan.template).at(plan.step)
   const bare = name === 'rails' && unbuilt(root, plan.id)
   const lost = name === 'ready' && internal(plan) && !cloned(srcDir(root, plan.id))
@@ -140,10 +141,15 @@ function workspace(db: Db, root: string, plan: PlanRow): { language: string | nu
     if (bare) rebranched(root, plan.id)
     rehomed(root, plan.id, tree.repo)
     if (empty(root, plan.id, tree.repo)) return { language: null, failed: { outcome: 'needs_coo', spans: ['empty_repo'], note: `${tree.repo}: repo has no commits; held for the COO` } }
-    const { recut } = checkout(root, plan.id, tree.repo, tree.branch, tree.from, undefined, filesOf(db, plan.id).map((f) => f.path), tree.source)
+    const listed = filesOf(db, plan.id).map((f) => f.path)
+    const { recut } = checkout(root, plan.id, tree.repo, tree.branch, tree.from, undefined, listed, tree.source)
     const from = tree.from ?? 'main'
     if (recut !== null) logged(db, { plan: plan.id, kind: 'base_recut', actor: 'workspace', outcome: 'pass', message: `cut again from ${from}: the clone was cut from ${recut}`, pointer: from, run: null })
     if (recut !== null && plan.step > BUILD) return { language: null, failed: { outcome: 'pass', spans: ['base:recut'], note: `cut again from ${from}; back to the build to re-apply its diff`, rewind: BUILD } }
+    const moved = founded(db, root, plan, wire)
+    if (moved !== null) checkout(root, plan.id, tree.repo, tree.branch, tree.from, undefined, listed, tree.source)
+    if (moved !== null) logged(db, { plan: plan.id, kind: 'base_recut', actor: 'workspace', outcome: 'pass', message: `cut again from ${from}: moved to its parent's base ${moved}`, pointer: from, run: null })
+    if (moved !== null && plan.step > BUILD) return { language: null, failed: { outcome: 'pass', spans: ['base:recut'], note: `cut again from ${from} at ${moved}; back to the build to re-apply its diff`, rewind: BUILD } }
     const gone = stranded(db, root, plan)
     if (gone !== null) return { language: null, failed: gone }
   } catch (error) {

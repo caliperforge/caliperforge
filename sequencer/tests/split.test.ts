@@ -696,6 +696,24 @@ test('an outside split whose asm branch send throws files no part', () => {
   expect(allParts(out.db).filter((p) => p.parent === 1)).toEqual([])
 })
 
+test('an outside split sends asm/<plan> at its Base: branch\'s head', () => {
+  const out = world()
+  approve(out.db, out.target)
+  checkout(out.root, 1, 'acme/widget', 'widget-12-a1')
+  const upstream = join(out.root, 'remotes/acme/widget')
+  git(upstream, ['checkout', '-q', '-b', 'widget-12-a1'])
+  writeFileSync(join(upstream, 'src/moved.ts'), 'export const moved = 1\n')
+  git(upstream, ['add', '-A'])
+  git(upstream, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'moved'])
+  const head = git(upstream, ['rev-parse', 'HEAD']).trim()
+  git(upstream, ['checkout', '-q', 'main'])
+  put(out.root, 1, 'ask.md', `${maybe(out.root, 1, 'ask.md') ?? ''}\nBase: widget-12-a1\n`)
+  const log: string[] = []
+  parted(out.db, out.root, plan(out.db, 1), split(PARTS) ?? [], watched(log, out.root, 1))
+  expect(log[0]).toBe(`send src ${head}:refs/heads/asm/1`)
+  expect(maybe(out.root, 1, 'base.sha')).toBe(`${head}\n`)
+})
+
 const BASE = 'b'.repeat(40)
 
 function seeding(): World {

@@ -120,7 +120,7 @@ test('D1 a master fork compares and moves master', () => {
 test('D1 openPr opens against the repo default branch', () => {
   const asked: string[][] = []
   const calls: string[][] = []
-  const url = openPr(FORK, BRANCH, 'title', 'pr.md', reads(asked, read('ahead', [], 'master')), recorder(calls, false, 'https://x/pull/3\n'))
+  const url = openPr(FORK, BRANCH, 'title', 'pr.md', null, reads(asked, read('ahead', [], 'master')), recorder(calls, false, 'https://x/pull/3\n'))
   expect(url).toBe('https://x/pull/3')
   expect(asked).toEqual([['api', `repos/${FORK}`]])
   expect(calls).toEqual([['pr', 'create', '--repo', FORK, '--base', 'master', '--head', BRANCH, '--title', 'title', '--body-file', 'pr.md']])
@@ -128,8 +128,16 @@ test('D1 openPr opens against the repo default branch', () => {
 
 test('D3 openPr with no default branch opens nothing', () => {
   const calls: string[][] = []
-  expect(() => openPr(FORK, BRANCH, 'title', 'pr.md', () => ({}), recorder(calls))).toThrow()
+  expect(() => openPr(FORK, BRANCH, 'title', 'pr.md', null, () => ({}), recorder(calls))).toThrow()
   expect(calls).toEqual([])
+})
+
+test('openPr with a base opens on it, reading no default branch', () => {
+  const asked: string[][] = []
+  const calls: string[][] = []
+  openPr(FORK, BRANCH, 'title', 'pr.md', 'feat/pqc-signers', reads(asked, read('ahead', [])), recorder(calls))
+  expect(asked).toEqual([])
+  expect(calls).toEqual([['pr', 'create', '--repo', FORK, '--base', 'feat/pqc-signers', '--head', BRANCH, '--title', 'title', '--body-file', 'pr.md']])
 })
 
 test('D2 a master fork rehearses against master', () => {

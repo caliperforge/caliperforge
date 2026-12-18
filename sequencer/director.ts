@@ -91,7 +91,7 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   if (first !== null) {
     ({ m, said } = await ask(db, root, plan, provider, tried, first.fence))
     const again = refused(m, said, n, root, plan.id, only, bar)
-    if (again !== null) return only !== FULL && m?.move === 'fix' && builderRan(db, plan.id) && builderWork(root, plan.id, m.why) && applying(db) && attempted(db, plan.id, apply, db, root, plan, { move: 'rule', why: m.why, answer: m.why }, wire, now) === true
+    if (again !== null) return (only?.moves.includes('rule') ?? true) && m?.move === 'fix' && builderRan(db, plan.id) && builderWork(root, plan.id, m.why) && applying(db) && attempted(db, plan.id, apply, db, root, plan, { move: 'rule', why: m.why, answer: m.why }, wire, now) === true
       ? told(db, root, plan, now, { outcome: 'pass', message: `rule: ${m.why}${planById(db, plan.id).step <= 2 ? " (out of the fixer's reach, so the builder takes it)" : ''}` })
       : only !== null ? told(db, root, plan, now, { outcome: 'needs_coo', message: again.message }, post)
         : handUp(db, root, plan, { outcome: 'needs_coo', message: again.message }, said, provider, now, post, wire)

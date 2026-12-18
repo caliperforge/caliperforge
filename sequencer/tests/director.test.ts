@@ -1659,8 +1659,9 @@ async function ringAndHold() {
 }
 
 async function fenced() {
-  for (const reply of [REPLY.rule ?? '', ASK_COO]) {
-    const { db, home } = ringed(null)
+  for (const reply of [REPLY.rule ?? '', ASK_COO, '---\nmove: fix\nwhy: edit src/sequencer/x.ts to drop the guard\n---\n']) {
+    const { db, home } = ringed('1')
+    fixLive(db)
     const prompts: string[] = []
     await sweep(db, home, sweptBy(reply, [], prompts), now, () => undefined, wire())
     const move = /^move: (\w+)$/m.exec(reply)?.[1] ?? ''

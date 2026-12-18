@@ -17,7 +17,7 @@ import { bequeathed, inheritedBy } from './bequeathed.ts'
 import { homeOf } from './home.ts'
 import { approved } from './approve.ts'
 import { words } from './signals.ts'
-import { landed } from './landed.ts'
+import { landed, seeded } from './landed.ts'
 import { firstLine } from './unpolled.ts'
 import { preread, relayed } from './relayed.ts'
 import { MEASURE } from './reroute.ts'
@@ -47,7 +47,7 @@ export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire:
   const source = parent === null ? `plan ${String(plan.id)}` : `#${String(parent)}`
   const section = ask === null ? '' : carried(ask, '## Parent ticket', source)
   try {
-    if (!internal(plan)) wire.send(srcDir(root, plan.id), `${get(root, plan.id, 'base.sha').trim()}:refs/heads/asm/${String(plan.id)}`)
+    if (!internal(plan)) seeded(db, root, plan, wire)
     const said = comments(parent === null ? [] : wire.thread?.(homeOf(plan), parent) ?? [], source)
     const carry = [section, said].filter((s) => s !== '').join('\n\n').replace(/^(?:Base:|\*\*Base:\*\*) .*$\n?/gm, (line) => internal(plan) ? line : '')
     const gated = parts.filter((p): p is Part & { measure: string } => p.measure !== undefined)

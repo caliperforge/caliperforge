@@ -523,18 +523,18 @@ test('D1 a hand-check citation outside the root applies', async () => {
   expect(seen.map((db) => filesOf(db, 7))).toEqual([[]])
 })
 
-const FIZZ = 'context in `~/.claude/skills/fizz`; edit `seats/fizz_generator/prompt.md`'
+const FIZZ = 'context in `~/.claude/skills/fizz`; edit `seats/house_generator/prompt.md`'
 
 test('D1 a ruling citing an outside folder edits in the root', async () => {
   const seen: Db[] = []
   const got = await aliased(() => FIZZ, ({ db, home }) => {
     seen.push(db)
-    mkdirSync(join(srcDir(home, 7), 'seats/fizz_generator'), { recursive: true })
-    writeFileSync(join(srcDir(home, 7), 'seats/fizz_generator/prompt.md'), '\n')
+    mkdirSync(join(srcDir(home, 7), 'seats/house_generator'), { recursive: true })
+    writeFileSync(join(srcDir(home, 7), 'seats/house_generator/prompt.md'), '\n')
   })
   expect(got.events).toEqual(PASS)
   expect(got.issue).toContain(`\n\n${FIZZ}\n\n${CARRIES}\n\n## Standing\n`)
-  const prompt = { path: 'seats/fizz_generator/prompt.md', is_new: false }
+  const prompt = { path: 'seats/house_generator/prompt.md', is_new: false }
   expect(seen.map((db) => [filesOf(db, 7), fenceFor(db, 7, ['brief:files'])])).toEqual([[[prompt], [prompt.path]]])
 })
 

@@ -1,7 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { z } from 'zod'
-import type { Generated } from '../store/runs.ts'
 
 const Usage = z.object({ input_tokens: z.number(), cache_creation_input_tokens: z.number().optional(), cache_read_input_tokens: z.number().optional(), output_tokens: z.number() })
 
@@ -12,8 +11,6 @@ const Line = z.object({ type: z.literal('assistant'), parent_tool_use_id: z.stri
 const Meta = z.object({ description: z.string() })
 
 interface Row { file: string; description: string; input: number; write: number; read: number; output: number; turns: number }
-
-const KEYS = ['input', 'write', 'read', 'output'] as const
 
 function json(text: string): unknown {
   try {
@@ -64,15 +61,4 @@ export function split(main: string, session: string | null): Row[] {
 export function sessionDir(projects: string, session: string | null): string | null {
   if (session === null) return null
   return readdirSync(projects).map((slug) => join(projects, slug, session)).find((dir) => existsSync(dir)) ?? null
-}
-
-export function render(run: Generated, rows: Row[]): string {
-  const id = `run ${String(run.id)}${run.phase === null ? '' : ` ${run.phase}`}`
-  const total = (key: typeof KEYS[number]): number => rows.reduce((n, row) => n + row[key], 0)
-  const logged = { input: run.input_tokens - run.cache_write_tokens, write: run.cache_write_tokens, read: run.cache_read_tokens, output: run.output_tokens }
-  const gap = KEYS.reduce((n, key) => n + logged[key] - total(key), 0)
-  return [
-    ...rows.map((row) => [id, row.file, ...KEYS.map((key) => `${key} ${String(row[key])}`), `turns ${String(row.turns)}`, row.description]),
-    [id, 'sum', ...KEYS.map((key) => `${key} ${String(total(key))}/${String(logged[key])}`), `gap ${String(gap)}`],
-  ].map((cells) => `${cells.join('\t')}\n`).join('')
 }

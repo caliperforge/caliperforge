@@ -21,7 +21,7 @@ test('D2 a house scorecard row with no run is silent', () => {
 test('D3 no house scorecard row reports nothing', () => {
   const d = db()
   expect(drift(d, HOUSE, NOW)).toEqual([])
-  scored(d, 'fizz_generator')
+  scored(d, 'other_generator')
   expect(drift(d, HOUSE, NOW)).toEqual([])
 })
 

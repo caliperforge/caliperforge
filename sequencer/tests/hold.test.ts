@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Command } from 'commander'
@@ -444,13 +444,10 @@ test('return --at 2 on a research plan is refused, writes nothing', () => {
 })
 
 const HANDOFF = 'src/test/fizz/fizz_data/handoff'
-const TEMPLATES = 'seats/fizz_lean_generator/skill/phases/handoff/templates.md'
 const STOPPED = join('.cf/work/7', HANDOFF, 'stopped.json')
 
 function graded(phase: string | null) {
   const seed = heldAt('bench', 2)
-  mkdirSync(dirname(join(seed.home, TEMPLATES)), { recursive: true })
-  cpSync(join(repo, TEMPLATES), join(seed.home, TEMPLATES))
   inputs(seed.home, ['src/test/fizz/Properties.sol', `${HANDOFF}/scaffold.md`])
   if (phase !== null) writeFileSync(join(seed.home, STOPPED), JSON.stringify({ phase, sum: { tokens: 5 }, smoked: 'smoked' }))
   return seed

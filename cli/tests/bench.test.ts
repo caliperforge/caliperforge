@@ -64,7 +64,7 @@ test('rescore D3 --by takes ceo or coo only', () => {
   expect(() => holderOf('director')).toThrow('--by takes ceo or coo, not director')
 })
 
-const RUN = { step: 1, seat: 'fizz_generator', rule_hash: 'a'.repeat(64), provider: 'claude-agent-sdk', model: 'opus', effort: 'high',
+const RUN = { step: 1, seat: 'house_generator', rule_hash: 'a'.repeat(64), provider: 'claude-agent-sdk', model: 'opus', effort: 'high',
   input_tokens: 1, cache_write_tokens: null, cache_write_1h_tokens: null, cache_read_tokens: 0, output_tokens: 1, seconds: 1, exit: 0,
   at: AT, transcript_path: 'x.transcript.jsonl', cost_usd: null }
 

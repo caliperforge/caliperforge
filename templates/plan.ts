@@ -4,8 +4,15 @@ import { scan } from '../rails/tight/braces.ts'
 import type { Outcome } from '../sequencer/kind.ts'
 import { compiled } from './extract.ts'
 import { filled, handoff, type Refused } from './handoff.ts'
-import type { Fire, Phase, Sum } from './phases.ts'
 import { callee, listed, NONE, type Row, rows, shown } from './slices.ts'
+
+export interface Sum { tokens: number; seconds: number; usd: number; machine: number; runs: number[]; transcripts: string[]; wall: string | null }
+
+export type Fire = (prompt: string, issue: string, sum: Sum, phase?: string) => Promise<Sum | Outcome>
+
+const TEMPLATES = 'phases/handoff/templates.md'
+
+interface Phase { phase: string; skill: string; root: string; path: string; prompt: string; issue: string; map?: string }
 
 export const BATCHES = 'batches.json'
 
@@ -76,6 +83,15 @@ export function batches(plan: string, map: string, cut: string, skeleton: string
 }
 
 const read = (path: string): string => existsSync(path) ? readFileSync(path, 'utf8') : ''
+
+export function phasesOf(skill: string): string[] {
+  return [...readFileSync(join(skill, TEMPLATES), 'utf8').matchAll(/^# Handoff: (.+)$/gm)].map((m) => m[1] ?? '').filter((phase) => phase !== 'campaigns')
+}
+
+export const STOPPED = 'stopped.json'
+
+export const stoppedAt = (handoffs: string): { phase: string; sum: Sum; smoked: string } | null =>
+  existsSync(join(handoffs, STOPPED)) ? JSON.parse(read(join(handoffs, STOPPED))) as { phase: string; sum: Sum; smoked: string } : null
 
 export const skeleton = (root: string, suite: string[]): string =>
   `## Harness skeleton\n\n\`\`\`solidity\n${read(join(root, FUZZ_TESTER)).trimEnd()}\n\`\`\`\n\n${roster(suite)}`

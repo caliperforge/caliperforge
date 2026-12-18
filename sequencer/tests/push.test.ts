@@ -175,11 +175,11 @@ async function round(handback: string): Promise<{ w: ReturnType<typeof world>; g
   return { w, git, fork, wire }
 }
 
-test('a round commit is titled from its fixed Greptile finding', { timeout: 90_000 }, async () => {
-  const { w, git, fork, wire } = await round(CARRIED.replace('done:\n', 'done:\n  - id: G11\n    status: done\n    pointer: rust/src/ledger/mod.rs:1063\n'))
+test("a round commit is titled from the hand-back's summary", { timeout: 90_000 }, async () => {
+  const line = 'ledger busy-race test releases the binding'
+  const { w, git, fork, wire } = await round(CARRIED.replace('done:\n', `summary: ${line}\ndone:\n  - id: G11\n    status: done\n    pointer: rust/src/ledger/mod.rs:1063\n`))
   sent(w.db, w.root, plan(w.db, 1), 'acme/widget', wire)
-  const line = 'ledger busy-race test asserts the binding is released'
-  expect([git(['rev-parse', 'HEAD^']), git(['log', '-1', '--format=%B'])]).toEqual([fork, `test(rust): ${line}\n\nGreptile G11: ${line}`])
+  expect([git(['rev-parse', 'HEAD^']), git(['log', '-1', '--format=%B'])]).toEqual([fork, `test(rust): ${line}\n\nGreptile: G11`])
   expect(git(['log', '-1', '--format=%B', fork])).toBe('opened')
   const head = git(['rev-parse', 'HEAD'])
   expect(resent(w.db, w.root, plan(w.db, 1), 'acme/widget', wire).folded).toBeNull()

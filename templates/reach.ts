@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { filled, type Refused } from './handoff.ts'
 import { laid, RANGE } from './map.ts'
-import type { Reach } from './report.ts'
 import { callee, NONE, type Row, rows } from './slices.ts'
+
+interface Reach { met: boolean; reasons: string[] }
 
 export interface ProbeReadings { limits: Record<string, { max: bigint }>; conversions: Record<string, { min: bigint; max: bigint; saw1Wei: boolean }>; held?: Record<string, string> }
 

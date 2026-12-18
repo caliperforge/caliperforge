@@ -1,17 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { fresh, rejects } from '../../checks/sqlite.ts'
 import { homeOf } from '../../sequencer/home.ts'
-import { planDir, put } from '../../sequencer/workspace.ts'
 import { addRun } from '../../store/brief.ts'
-import { logged, ofKind } from '../../store/events.ts'
+import { logged } from '../../store/events.ts'
 import { type Db, upsertRule } from '../../store/index.ts'
 import { dial, lanes } from '../../store/lanes.ts'
-import { holderOf, openPipes, pipeNamed, planById, putPlan, type PlanRow } from '../../store/plans.ts'
+import { holderOf, openPipes, pipeNamed, planById, putPlan } from '../../store/plans.ts'
 import { runTokens, spend } from '../../store/runs.ts'
-import { dried, scoredSuite } from '../../templates/dry.ts'
 import { laneLine } from '../brief.ts'
 import type { Read } from '../gh.ts'
 import { add } from '../plan.ts'
@@ -61,55 +59,6 @@ test('D7 brief counts the bench pipe at 03:00', () => {
 })
 
 const AT = '2026-09-18T13:00:00.000Z'
-const YML = 'repo: euler-xyz/euler-earn\nfix: abc123\n'
-
-const SCORED = 'fuzz-bench/suites/fizz/euler-earn-m01'
-
-/** A plan with its generate.json, target.yml and scored suite. */
-function rescorable(state: PlanRow['state'] = 'done', template: PlanRow['template'] = 'bench'): { dir: string; d: Db } {
-  const dir = root()
-  const d = fresh(schema)
-  putPlan(d, { id: 1, pipe_id: Number(pipeNamed(d, 'bench')?.id), target_id: null, template, state, queued_at: AT, step: 4, retries: 0 })
-  put(dir, 1, 'target.yml', `${YML}target: euler-earn-m01\ngenerator: fizz\n`)
-  put(dir, 1, 'generate.json', JSON.stringify({ suite: 'test/fizz', tokens: 1, seconds: 1 }))
-  mkdirSync(join(planDir(dir, 1), SCORED), { recursive: true })
-  return { dir, d }
-}
-
-function refused(dir: string, d: Db, why: string): void {
-  const before = planById(d, 1)
-  expect(() => scoredSuite(d, dir, 1)).toThrow(why)
-  expect(planById(d, 1)).toEqual(before)
-}
-
-test('scoredSuite D2 a non-bench plan is refused untouched', () => {
-  const { dir, d } = rescorable('done', 'fire')
-  refused(dir, d, 'plan 1 is not a done bench plan')
-})
-
-test('scoredSuite D2 a bench plan not done is refused untouched', () => {
-  const { dir, d } = rescorable('running')
-  refused(dir, d, 'plan 1 is not a done bench plan')
-})
-
-test('scoredSuite D2 no generate.json is refused untouched', () => {
-  const { dir, d } = rescorable()
-  rmSync(join(planDir(dir, 1), 'generate.json'))
-  refused(dir, d, 'plan 1 has no generate.json')
-})
-
-test('scoredSuite D2 no scored suite is refused untouched', () => {
-  const { dir, d } = rescorable()
-  rmSync(join(planDir(dir, 1), SCORED), { recursive: true })
-  refused(dir, d, 'plan 1 has no fuzz-bench/suites/fizz/euler-earn-m01')
-})
-
-test('dry refuses a queued --suite or no checkout, logs nothing', () => {
-  const { dir, d } = rescorable('queued')
-  expect(() => dried(d, dir, 1, dir, 1)).toThrow('plan 1 is not a done bench plan')
-  expect(() => dried(d, dir, 1, dir)).toThrow('plan 1 has no checkout')
-  expect(ofKind(d, 'bench.dry')).toEqual([])
-})
 
 test('rescore D3 --by takes ceo or coo only', () => {
   expect(() => holderOf('director')).toThrow('--by takes ceo or coo, not director')

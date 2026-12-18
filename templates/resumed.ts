@@ -1,8 +1,7 @@
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { planDir } from '../sequencer/workspace.ts'
-import { phasesOf, STOPPED, stoppedAt } from './phases.ts'
-import { BATCHES } from './plan.ts'
+import { BATCHES, phasesOf, STOPPED, stoppedAt } from './plan.ts'
 
 function resuming(root: string, plan: number): { phases: string[]; handoffs: string; next: number; phase: string } | null {
   const handoffs = join(planDir(root, plan), 'src/test/fizz/fizz_data/handoff')

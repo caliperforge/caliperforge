@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { handoff } from '../../../templates/handoff.ts'
 import { excerpts, LAYERS } from '../../../templates/map.ts'
-import { phasesOf } from '../../../templates/phases.ts'
-import { batches, collided, duplicated, inherits, packets, planned, unbatched } from '../../../templates/plan.ts'
+import { batches, collided, duplicated, inherits, packets, phasesOf, planned, unbatched } from '../../../templates/plan.ts'
 import { slices } from '../../../templates/slices.ts'
 
 const skill = join(import.meta.dirname, '../skill')

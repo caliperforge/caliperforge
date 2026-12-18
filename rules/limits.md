@@ -22,10 +22,7 @@ For the COO to keep, change or remove.
 | file:line | name | value | commit | ticket | reason |
 | --- | --- | --- | --- | --- | --- |
 | `sequencer/checks.ts:26` | `SUITE_CAP` | 45 min | 8d7275e7 | #1407 | "the cap covers the full suite's runtime": `npm run test` was killed at the 10-min cap with no red on three checkouts in a row |
-| `templates/probes.ts:22` | `WALL` | 10 min | 1f5f90b2 | #1879 | asked for a 10-min wall on the forge call after solc hung 3 h 21 min on a 12.8 MB readings file |
-| `templates/probes.ts:23` | `CAP` | 50 sequences | 29e285c1 | #1882 | 460 sequences (13 MB) still passed the 10-min wall on Euler |
 | `templates/extract.ts:44` | `CAP` | 1 h | b87c59b4 | #1842 | the forge build waits on "the bench's own time limit, not an agent's 30-minute command limit": a via-IR rebuild of 190 files missed 30 min three times |
 | `templates/smoke.ts:28` | `SLITHER_MAX_BUILD_INFO_BYTES` | 2,000,000 bytes | f61ccb1a | #1940 | COO ruling 2026-11-07: about 25× the 77,876-byte fixture, 12× under Euler's 24 MB |
-| `templates/fixturn.ts:25` | `TURNS` | 5 | c5a473eb | #1755 | COO ruling 2026-10-31: one stop rule, 2 turns with no progress or 5 at most; a fix turn should cost 1–2M tokens, not the 38.5M of a phase rerun |
-| `templates/bench.ts:39` | `CEILING` | 6,000,000 tokens | 7d52a555 (no ticket; "Bench generate wall 2M -> 6M tokens: a backstop, not a budget"), introduced at 2M by b39f132b | #1196 | "stop at the same ceiling every time" |
+| `templates/fixturn.ts:26` | `TURNS` | 5 | c5a473eb | #1755 | COO ruling 2026-10-31: one stop rule, 2 turns with no progress or 5 at most; a fix turn should cost 1–2M tokens, not the 38.5M of a phase rerun |
 | `providers/claude-agent-sdk/index.ts:16` | `IDLE_TURNS` | 20 | a67e2cd2 | #189 | "stops (`run.idle`) before the 5M wall would" |

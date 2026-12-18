@@ -558,12 +558,6 @@
   where: "outcome = 'escalate' AND message LIKE '%gpg waited on a key database lock%'"
   gap: 7d
   expected: 0
-- name: bench_no_properties
-  table: events
-  column: at
-  where: "kind = 'generate' AND outcome = 'pass' AND message LIKE '%, 0 properties'"
-  gap: 7d
-  expected: 0
 - name: fork_actions_off
   table: events
   column: at
@@ -642,19 +636,6 @@
   where: "kind = 'draft' AND outcome = 'refuse' AND message LIKE 'not a post plan:%'"
   gap: 7d
   expected: 0
-# bench.cost_wall_usd is checked before each generate sub-run against the plan's gross spend; at or past it the plan is held for the CEO and nothing fires.
-- name: bench_cost_wall
-  table: events
-  column: at
-  where: "kind = 'generate' AND message LIKE '%run.cost_wall%'"
-  gap: 7d
-  expected: 0
-- name: bench_degraded
-  table: events
-  column: at
-  where: "kind = 'score' AND outcome = 'pass' AND plan IN (SELECT plan FROM bench_scorecard WHERE superseded = 0 AND not_powered IN ('reduced_generate', 'few_properties'))"
-  gap: 7d
-  expected: 0
 - name: fork_ready_ci
   table: events
   column: at
@@ -697,10 +678,6 @@
   where: "kind = 'park' AND plan IN (SELECT id FROM plans WHERE state = 'blocked_on_ceo' AND held_why LIKE 'waits on plan %''s files' AND waits_on IS NULL)"
   gap: 7d
   expected: 0
-- name: bench_dry
-  table: events
-  column: at
-  where: "kind = 'bench.dry'"
 - name: phase_refused_twice
   table: events
   column: at
@@ -711,12 +688,6 @@
   table: events
   column: at
   where: "kind = 'review' AND outcome = 'refuse' AND message GLOB '* reviewers.verdict_fence*'"
-  gap: 7d
-  expected: 0
-- name: bench_grade_cannot_run
-  table: events
-  column: at
-  where: "kind = 'bench.grade' AND message GLOB '*cannot run: the fix touches no*'"
   gap: 7d
   expected: 0
 - name: lane_fix_runs

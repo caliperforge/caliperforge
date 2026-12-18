@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import { type Read, turned } from '../cli/gh.ts'
 import { alerter, type Post } from '../cli/watch.ts'
 import type { Provider } from '../providers/kind.ts'
 import { logged, loggedSince } from '../store/events.ts'
@@ -7,11 +8,14 @@ import type { Db } from '../store/index.ts'
 import { clear as unlease, take } from '../store/leases.ts'
 import { planById, PlanRow, planRows } from '../store/plans.ts'
 import { offered, unmoved } from '../store/stops.ts'
-import { cooLite, free, heldAt } from './director.ts'
+import { refusedSince, setTargetState } from '../store/targets.ts'
+import { applying, cooLite, free, heldAt } from './director.ts'
 import { WIRE, type Wire } from './push.ts'
-import { drop, put } from './workspace.ts'
+import { drop, put, tried } from './workspace.ts'
 
 const PARKED_FOR = 6 * 3_600_000
+const REFUSED_FOR = 14 * 86_400_000
+const RULES: Record<string, string> = { 'their.work': 'sequencer/theirs.ts' }
 
 const Row = PlanRow.pick({ id: true, state: true, step: true })
   .extend({ waits_on: z.int().nullable(), held_until: z.string().nullable(), held_why: z.string().nullable() })
@@ -19,6 +23,8 @@ const Row = PlanRow.pick({ id: true, state: true, step: true })
 type Row = z.infer<typeof Row>
 
 interface Item { plan: number; line: string; digest: string }
+
+interface Lift { target: number; line: string; digest: string }
 
 function still(db: Db, root: string, now: Date): Item[] {
   const rows = planRows(db).map((r) => ({ ...Row.parse(r), digest: createHash('sha256').update(JSON.stringify(r)).digest('hex') }))
@@ -42,11 +48,27 @@ function chain(rows: Row[], id: number, seen: number[] = []): string {
   return row.waits_on === null ? named(row) : `${named(row)} → ${chain(rows, row.waits_on, [...seen, id])}`
 }
 
+function lifts(db: Db, root: string, now: Date, read: Read): Lift[] {
+  return refusedSince(db, new Date(now.getTime() - REFUSED_FOR).toISOString()).flatMap((r) => {
+    const why = changed(root, RULES[r.reason], r.at) ?? turned(r.repo, r.issue_no, r.at, read)
+    return why === null ? [] : [{ target: r.id, line: `target ${String(r.id)} (${r.repo}#${String(r.issue_no)}, refused ${r.reason} at ${r.at}): ${why}`,
+      digest: createHash('sha256').update(JSON.stringify(r) + why).digest('hex') }]
+  })
+}
+
+function changed(root: string, file: string | undefined, at: string): string | null {
+  if (file === undefined) return null
+  const on = tried(root, ['log', '-1', '--format=%cI', 'refs/remotes/origin/main', '--', file])?.trim() ?? ''
+  return Date.parse(on) > Date.parse(at) ? `${file} changed on main at ${on}` : null
+}
+
 export async function sweep(db: Db, root: string, provider: Provider, now: Date, post: Post = alerter(), wire: Wire = WIRE): Promise<void> {
   if (loggedSince(db, 'sweep', new Date(now.getTime() - 3_600_000).toISOString())) return
   const items = still(db, root, now)
+  const lifted = lifts(db, root, now, wire.merged)
+  const lines = [...items, ...lifted].map((i) => i.line)
   const at = now.toISOString()
-  logged(db, { plan: null, kind: 'sweep', actor: 'director', outcome: 'pass', message: items.length === 0 ? '0 plans have not moved' : items.map((i) => i.line).join('\n'), pointer: null, run: null }, at)
+  logged(db, { plan: null, kind: 'sweep', actor: 'director', outcome: 'pass', message: lines.length === 0 ? '0 plans have not moved' : lines.join('\n'), pointer: null, run: null }, at)
   for (const item of items.filter((i) => !offered(db, i.plan, i.digest, now))) {
     if (free(db, now) !== null) return
     if (take(db, item.plan, now) === null) continue
@@ -58,5 +80,13 @@ export async function sweep(db: Db, root: string, provider: Provider, now: Date,
       drop(root, item.plan, 'sweep.md')
       unlease(db, item.plan)
     }
+  }
+  for (const lift of lifted.filter((l) => !offered(db, null, l.digest, now))) {
+    if (free(db, now) !== null) return
+    logged(db, { plan: null, kind: 'sweep', actor: 'director', outcome: 'pass', message: lift.line, pointer: lift.digest, run: null }, at)
+    const apply = applying(db)
+    if (apply) setTargetState(db, lift.target, 'ready')
+    logged(db, { plan: null, kind: 'director', actor: 'director', outcome: apply ? 'pass' : 'needs_coo',
+      message: `${apply ? 'lift' : 'proposes lift'}: ${lift.line}`, pointer: null, run: null }, at)
   }
 }

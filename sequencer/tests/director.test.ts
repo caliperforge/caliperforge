@@ -9,7 +9,8 @@ import { looked } from '../../cli/look.ts'
 import { file, LANE } from '../../cli/plan.ts'
 import type { Packet, Provider } from '../../providers/kind.ts'
 import { load, Seat } from '../../runner/rules.ts'
-import { gates } from '../../store/approvals.ts'
+import { refuseTarget } from '../../cli/queue.ts'
+import { approvalsOf, gates } from '../../store/approvals.ts'
 import { decision } from '../../store/ask.ts'
 import { appliedOf, decided, decisions, touches, type Decision, type Verb } from '../../store/decisions.ts'
 import { pushedRow } from '../../store/deliverables.ts'
@@ -24,6 +25,7 @@ import { addPart } from '../../store/parts.ts'
 import { allPlans, held, needsCeo, pipeNamed, pipeOf, planById, planRows, putPlan, requeue, retry } from '../../store/plans.ts'
 import { alike, clear, clearedOf, fingerprint, overBudget, refusalAt, refused } from '../../store/refusals.ts'
 import { runTokens } from '../../store/runs.ts'
+import { addAccount, addTarget, targetRow } from '../../store/targets.ts'
 import { split, STANDING } from '../brief.ts'
 import { byHand, cooLite, read, woke } from '../director.ts'
 import { mechanisms } from '../drift.ts'
@@ -43,7 +45,7 @@ import { ticketed } from '../ticket.ts'
 import { unruled } from '../unruled.ts'
 import { waiveWide } from '../waived.ts'
 import { issues } from './world.ts'
-import { afresh, drop, git, headSha, maybe, planDir, put, snapshot, srcDir } from '../workspace.ts'
+import { afresh, drop, git, headSha, maybe, OPERATOR, planDir, put, snapshot, srcDir } from '../workspace.ts'
 
 const repo = join(import.meta.dirname, '../..')
 const now = new Date('2026-09-27T09:00:00.000Z')
@@ -1707,12 +1709,64 @@ async function ceoHeld() {
   expect(sweeps(db)[0]?.message).toBe(RING(9, 8))
 }
 
+const daysAgo = (days: number) => hoursOn(-24 * days).toISOString()
+const accepted = (days: number) => ({ event: 'labeled', created_at: daysAgo(days), label: { name: 'accepted' } })
+
+function refusedTargets(apply: string | null, refusals: Record<number, number>) {
+  const seed = seeded(apply)
+  const { db } = seed
+  held(db, 7, 'ceo', 'the ceo decides')
+  addAccount(db, { id: 1, repo: 'o/r', measured_at: '2026-09-01', maintainers: 1, doors: 1, last_outsider_merge: '2026-09-01',
+    open_pr_age_p50_days: 0, cross_repo_activity: 0, pulse: 'warm', evidence: 'https://github.com/o/r/pulse' })
+  const ids = Object.entries(refusals).map(([no, days]) => {
+    const id = addTarget(db, { account_id: 1, repo: 'o/r', issue_no: Number(no), named_merger: 'm', state: 'ready',
+      evidence_measured_at: '2026-09-01', evidence: `https://github.com/o/r/issues/${no}` })
+    refuseTarget(db, id, 'not.ours')
+    db.exec(`UPDATE approvals SET approved_at = '${daysAgo(days)}' WHERE subject_kind = 'target' AND subject_id = ${String(id)}`)
+    return id
+  })
+  return { ...seed, ids }
+}
+
+function turns(events: Record<number, unknown[]>, reads: string[] = []): Wire {
+  return { ...wire(), merged: (args) => {
+    reads.push(args[1] ?? '')
+    return events[Number(/issues\/(\d+)\/events/.exec(args[1] ?? '')?.[1])] ?? []
+  } }
+}
+
+const lifted = (id: number) => `target ${String(id)} (o/r#404, refused not.ours at ${daysAgo(3)}): labelled accepted at ${daysAgo(1)}`
+
+async function liftedNotApproved() {
+  const { db, home, ids: [a = 0, b = 0, c = 0] } = refusedTargets('1', { 404: 3, 405: 20, 406: 3 })
+  const reads: string[] = []
+  const before = { event: 'assigned', created_at: daysAgo(4), assignee: { login: OPERATOR } }
+  await sweep(db, home, stub(''), now, () => undefined, turns({ 404: [accepted(1)], 405: [accepted(1)], 406: [accepted(5), before] }, reads))
+  expect(sweeps(db)).toEqual([{ plan: null, message: lifted(a) }, { plan: null, message: lifted(a) }])
+  expect(reads).toEqual(['repos/o/r/issues/404/events?per_page=100', 'repos/o/r/issues/406/events?per_page=100'])
+  expect([a, b, c].map((id) => targetRow(db, id).state)).toEqual(['ready', 'refused', 'refused'])
+  expect(approvalsOf(db, 'target').map((r) => r.decision)).toEqual(['refused', 'refused', 'refused'])
+  expect(told(db)).toEqual([{ actor: 'director', outcome: 'pass', message: `lift: ${lifted(a)}` }])
+}
+
+async function liftProposed() {
+  const { db, home, ids: [a = 0] } = refusedTargets(null, { 404: 3 })
+  const swept = (h: number) => sweep(db, home, stub(''), hoursOn(h), () => undefined, turns({ 404: [accepted(1)] }))
+  await swept(0)
+  await swept(2)
+  expect(targetRow(db, a).state).toBe('refused')
+  expect(sweeps(db)).toEqual(Array(3).fill({ plan: null, message: lifted(a) }))
+  expect(told(db)).toEqual([{ actor: 'director', outcome: 'needs_coo', message: `proposes lift: ${lifted(a)}` }])
+}
+
 describe('sweep', () => {
   test('a parked ring and a stale coo hold land in one sweep', ringAndHold)
   test('under a sweep only return, park or file pass the fence', fenced)
   test('return on a parked ring member unparks it', ringReturned)
   test('an unchanged item is offered once a day, hourly at most', onceADay)
   test('a plan held by the ceo is never swept', ceoHeld)
+  test('a target accepted after its refusal is lifted, not approved', liftedNotApproved)
+  test('an unapplied lift is proposed once a day', liftProposed)
 })
 
 test('a research move is unknown and changes no plan', async () => {

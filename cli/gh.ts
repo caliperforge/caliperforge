@@ -62,6 +62,17 @@ export function claimed(row: Issue, maintainers: string[]): string | null {
   return row.comments.some((c) => c.author?.login !== OPERATOR && CLAIM.test(c.body)) ? 'a comment claims the issue' : null
 }
 
+const Turns = z.array(z.object({ event: z.string(), created_at: z.string(),
+  label: z.object({ name: z.string() }).nullish(), assignee: z.object({ login: z.string() }).nullish() }))
+
+export function turned(repo: string, no: number, at: string, read: Read = gh): string | null {
+  const hit = Turns.parse(read(['api', `repos/${repo}/issues/${String(no)}/events?per_page=100`]))
+    .find((e) => Date.parse(e.created_at) > Date.parse(at)
+      && ((e.event === 'labeled' && e.label?.name === 'accepted') || (e.event === 'assigned' && e.assignee?.login === OPERATOR)))
+  if (hit === undefined) return null
+  return hit.event === 'labeled' ? `labelled accepted at ${hit.created_at}` : `assigned to ${OPERATOR} at ${hit.created_at}`
+}
+
 export function ours(login: string | null | undefined): boolean {
   return login === FORK
 }

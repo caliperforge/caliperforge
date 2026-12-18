@@ -11,6 +11,7 @@ import { flag } from '../../store/precedent-findings.ts'
 import { profile } from '../../store/profile.ts'
 import { lastCi } from '../../store/ready.ts'
 import { setEvidence } from '../../store/targets.ts'
+import { approve as approvePublish } from '../card.ts'
 import { tick } from '../index.ts'
 import type { Fired } from '../kind.ts'
 import { owed } from '../owed.ts'
@@ -18,7 +19,7 @@ import { forkCi, messageOf, push, sent, type Wire } from '../push.ts'
 import { resent } from '../resent.ts'
 import { get, headSha, put, SELF, srcDir } from '../workspace.ts'
 import { GREPTILED, RULED, THEIR_RULE } from './bases.ts'
-import { approve, built, CARRIED, internalPlan, ours, plan, runsOn, stub, tip, watched, world, type World } from './world.ts'
+import { approve, built, CARRIED, internalPlan, ours, plan, PR, runsOn, stub, tip, watched, world, type World } from './world.ts'
 
 const SOURCE = 'https://github.com/acme/widget/pull/3#discussion_r1'
 const OURS = { rule: `f (${SOURCE})`, scope: ['src/hello.ts'] }
@@ -267,6 +268,27 @@ test('a Why line clean() breaks is refused before the squash', { timeout: 90_000
   expect(get(w.root, 1, 'brief.refused.md')).toBe(brief)
   expect(headSha(srcDir(w.root, 1))).toBe(head)
   expect(sends.slice(before).filter((l) => l.startsWith('send '))).toEqual([])
+})
+
+/** The base step 8 opens the pull request on, the ask carrying `line`. */
+async function openedOn(line: string | null): Promise<(string | null)[]> {
+  const w = world()
+  approve(w.db, w.target)
+  execFileSync('git', ['branch', 'feat/pqc-signers'], { cwd: join(w.root, 'remotes/acme/widget') })
+  if (line !== null) put(w.root, 1, 'ask.md', `${get(w.root, 1, 'ask.md')}\n${line}\n`)
+  const bases: (string | null)[] = []
+  const wire: Wire = { ...watched([], w.root, 1), open: (...[, , , , onto]) => { bases.push(onto); return PR } }
+  for (let at = 0; at < 20 && plan(w.db, 1).step !== 7; at += 1) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, wire)
+  approveCard(w.db, w.root, 'plan', 1, 'ceo')
+  push(w.db, w.root, plan(w.db, 1), wire)
+  approvePublish(w.db, w.root, 1, 'ceo')
+  expect(push(w.db, w.root, plan(w.db, 1), wire)).toMatchObject({ outcome: 'pass', note: `pushed widget-12-a1 as ${PR}` })
+  return bases
+}
+
+test('a Base: branch in the ask opens the pull request on it', { timeout: 90_000 }, async () => {
+  expect(await openedOn('Base: feat/pqc-signers')).toEqual(['feat/pqc-signers'])
+  expect(await openedOn(null)).toEqual([null])
 })
 
 async function hiddenAt(value: string, handback = CARRIED): Promise<{ fired: unknown; log: string[]; asked: string[]; verdict: string | undefined }> {

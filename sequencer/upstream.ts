@@ -50,10 +50,11 @@ export function vendored(db: Db, root: string, plan: number, read: Read = gh): O
   const files: [string, string, Buffer][] = []
   for (const row of section(get(root, plan, 'issue.md'), '## Vendored').split('\n').map((l) => l.trim()).filter(Boolean)) {
     try {
-      const got = rowOf(srcDir(root, plan), row, files.map(([p]) => p))
-      files.push([got.path, join(srcDir(root, plan), got.path),
-        'source' in got ? copied(got.source)
-        : fetched(db, plan, { repo: got.repo, sha: got.sha, path: got.from, lines: got.lines }, read, 'machine', false)])
+      for (const got of rowOf(srcDir(root, plan), row, files.map(([p]) => p))) {
+        files.push([got.path, join(srcDir(root, plan), got.path),
+          'source' in got ? copied(got.source)
+          : fetched(db, plan, { repo: got.repo, sha: got.sha, path: got.from, lines: got.lines }, read, 'machine', false)])
+      }
     } catch (e) {
       const note = `vendor: ${row}: ${(e as Error).message}`
       logged(db, { plan, kind: 'vendor', actor: 'machine', outcome: 'needs_ceo', message: note, pointer: null, run: null })

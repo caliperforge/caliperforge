@@ -1518,8 +1518,27 @@ async function refusedTwice() {
   }
 }
 
+async function handStep() {
+  const why = 'a maintainer outside our org sees this'
+  for (const [file, text, cls, by, said] of [
+    ['ask.md', 'the install is a COO hand step\n', 4, 'coo', `ask_ceo held for coo: ${why}`],
+    ['issue.md', `${ISSUE}\nthe rerun is one of the COO hand steps\n`, 4, 'coo', `ask_ceo held for coo: ${why}`],
+    ['ask.md', 'the ask\n', 4, 'ceo', `ask_ceo: ${why}`],
+    ['ask.md', 'the install is a COO hand step\n', 1, 'ceo', `ask_ceo: ${why}`],
+    ['ask.md', 'the install is a COO hand step\n', 2, 'ceo', `ask_ceo: ${why}`],
+    ['ask.md', 'the install is a COO hand step\n', 3, 'ceo', `ask_ceo: ${why}`],
+  ] as const) {
+    const { db, home } = seeded('1')
+    put(home, 7, file, text)
+    await run(db, home, askCeo(BLOCK).replace('class: 2', `class: ${String(cls)}`))
+    expect(plan7(db)).toMatchObject({ held_by: by, held_why: why })
+    expect(told(db)).toEqual([{ actor: 'director', outcome: 'needs_coo', message: `${said}\n\n${BLOCK}` }])
+  }
+}
+
 describe('ask_ceo', () => {
   test('an ask_ceo needs a class and a whole decision block', classed)
+  test('a class 4 ask_ceo on a COO hand step holds for the coo', LONG, handStep)
   test('an ask_ceo with a faulty block is asked again', LONG, reasked)
   test('a move refused twice leaves the plans as they were', LONG, refusedTwice)
 })

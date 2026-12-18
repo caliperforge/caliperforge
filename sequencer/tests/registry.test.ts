@@ -228,6 +228,19 @@ test('directorToFixerSeen D7', () => {
   expect(drift(handed, entry, NOW)).toEqual([])
 })
 
+test('a coo hand step hold is not a director_to_fixer', () => {
+  const entry = REGISTRY.filter((e) => e.name === 'director_to_fixer')
+  const at = '2026-10-02 10:00:00'
+  const told = (d: Db, message: string): void => {
+    logged(d, { plan: 1, kind: 'director', actor: 'director', outcome: 'needs_coo', message, pointer: null, run: null }, at)
+  }
+  const d = db()
+  told(d, 'ask_ceo held for coo: x')
+  expect(drift(d, entry, NOW)).toEqual([])
+  told(d, 'ask_ceo: no readable answer')
+  expect(drift(d, entry, NOW)).toMatchObject([{ name: 'director_to_fixer', state: 'seen', newest: at }])
+})
+
 test('directorCloseUnbuiltSeen D4', () => {
   const entry = REGISTRY.filter((e) => e.name === 'director_close_unbuilt')
   const d = db()

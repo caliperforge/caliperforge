@@ -106,9 +106,9 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
   if (m.move === 'fix' && tried === undefined) return cooLite(db, root, planById(db, plan.id), provider, now, post, wire, m.why)
   if (m.move === 'ask_coo') return handUp(db, root, plan, { outcome: 'needs_coo', message }, said, provider, now, post, wire, () => { held(db, plan.id, 'coo', m.why) })
   if (m.move === 'ask_ceo') {
-    held(db, plan.id, 'ceo', m.why)
-    const ceo = decision(said)
-    return told(db, root, plan, now, { outcome: 'needs_coo', message: 'block' in ceo ? `${message}\n\n${ceo.block}` : message }, post)
+    const coo = m.class === 4 && ['ask.md', 'issue.md'].some((f) => /\bCOO hand steps?\b/i.test(maybe(root, plan.id, f) ?? '')), ceo = decision(said)
+    held(db, plan.id, coo ? 'coo' : 'ceo', m.why)
+    return told(db, root, plan, now, { outcome: 'needs_coo', message: `${coo ? `ask_ceo held for coo: ${m.why}` : message}${'block' in ceo ? `\n\n${ceo.block}` : ''}` }, post)
   }
   const failed = `${m.move} did not apply, ${done instanceof Error ? done.message : UNAPPLIED[m.move]}${m.move === 'rule' ? ` (${stray(root, plan, written(m)) ?? ''})` : ''}: ${m.why}`
   const stuck = (): void => { needsCeo(db, plan); held(db, plan.id, 'coo', failed.split('\n')[0] ?? failed) }

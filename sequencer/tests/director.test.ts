@@ -9,7 +9,8 @@ import { looked } from '../../cli/look.ts'
 import { file, LANE } from '../../cli/plan.ts'
 import type { Packet, Provider } from '../../providers/kind.ts'
 import { load, Seat } from '../../runner/rules.ts'
-import { gates } from '../../store/approvals.ts'
+import { refuseTarget } from '../../cli/queue.ts'
+import { approvalsOf, gates } from '../../store/approvals.ts'
 import { decision } from '../../store/ask.ts'
 import { appliedOf, decided, decisions, touches, type Decision, type Verb } from '../../store/decisions.ts'
 import { pushedRow } from '../../store/deliverables.ts'
@@ -24,6 +25,7 @@ import { addPart } from '../../store/parts.ts'
 import { allPlans, held, needsCeo, pipeNamed, pipeOf, planById, planRows, putPlan, requeue, retry } from '../../store/plans.ts'
 import { alike, clear, clearedOf, fingerprint, overBudget, refusalAt, refused } from '../../store/refusals.ts'
 import { runTokens } from '../../store/runs.ts'
+import { addAccount, addTarget, targetRow } from '../../store/targets.ts'
 import { split, STANDING } from '../brief.ts'
 import { byHand, cooLite, read, woke } from '../director.ts'
 import { mechanisms } from '../drift.ts'
@@ -33,6 +35,7 @@ import { FIXES } from '../fixer.ts'
 import { hold, unhold } from '../hold.ts'
 import type { Wire } from '../push.ts'
 import { rule } from '../rule.ts'
+import { sweep } from '../sweep.ts'
 import { capped } from '../refusal.ts'
 import { outOfReach } from '../reach.ts'
 import { fireBrief } from '../seat.ts'
@@ -42,7 +45,7 @@ import { ticketed } from '../ticket.ts'
 import { unruled } from '../unruled.ts'
 import { waiveWide } from '../waived.ts'
 import { issues } from './world.ts'
-import { afresh, drop, git, headSha, maybe, planDir, put, snapshot, srcDir } from '../workspace.ts'
+import { afresh, drop, git, headSha, maybe, OPERATOR, planDir, put, snapshot, srcDir } from '../workspace.ts'
 
 const repo = join(import.meta.dirname, '../..')
 const now = new Date('2026-09-27T09:00:00.000Z')
@@ -1617,6 +1620,157 @@ describe('park', () => {
   test('a park on an over_cap job holds it until its time', overCap)
   test('a job waiting on a full pipe takes only widen, park or file', fullPipe)
   test('a park naming plan 8 waits on it only while it is open', waitsOn8)
+})
+
+const hoursOn = (h: number) => new Date(now.getTime() + h * 3_600_000)
+const HOLD_7 = 'plan 7 (blocked_on_ceo, step 4) held by coo until 2026-09-26T09:00:00.000Z: the coo should pick'
+const RING = (a: number, b: number) => `plan ${String(a)} (blocked_on_ceo, step 2) → plan ${String(b)} (blocked_on_ceo, step 2) → plan ${String(a)}: a ring`
+
+function ringed(apply: string | null) {
+  const seed = seeded(apply)
+  const { db, home } = seed
+  for (const id of [8, 9, 10, 11]) {
+    putPlan(db, { id, pipe_id: 99, target_id: null, template: 'pr_path', state: 'queued', queued_at: '2026-09-24', step: 2, retries: 0,
+      lane: 'machine', seat: 'typescript_specialist', origin: `https://github.com/caliperforge/caliperforge/issues/${String(140 + id)}` })
+  }
+  hold(db, home, 8, 'waits on plan 9', hoursOn(-7), 9)
+  hold(db, home, 9, 'waits on plan 8', hoursOn(-7), 8)
+  hold(db, home, 10, 'waits on plan 11', hoursOn(-1), 11)
+  held(db, 7, 'coo', 'the coo should pick')
+  db.exec("UPDATE plans SET held_until = '2026-09-26T09:00:00.000Z' WHERE id = 7")
+  return seed
+}
+
+function sweptBy(reply: string, fired: number[], prompts: string[] = []): Provider {
+  return { ...stub(reply), fire: (p) => {
+    prompts.push(p.prompt)
+    fired.push(Number(/# Job\n\nplan (\d+),/.exec(p.prompt)?.[1]))
+    return stub(reply).fire(p)
+  } }
+}
+
+const sweeps = (db: Db) => ofKind(db, 'sweep').map(({ plan, message }) => ({ plan, message }))
+
+async function ringAndHold() {
+  const { db, home } = ringed(null)
+  const fired: number[] = []
+  await sweep(db, home, sweptBy(REPLY.rule ?? '', fired), now, () => undefined, wire())
+  expect([...new Set(fired)]).toEqual([7, 8, 9])
+  expect(sweeps(db)).toEqual([{ plan: null, message: [HOLD_7, RING(8, 9), RING(9, 8)].join('\n') },
+    { plan: 7, message: HOLD_7 }, { plan: 8, message: RING(8, 9) }, { plan: 9, message: RING(9, 8) }])
+}
+
+async function fenced() {
+  for (const reply of [REPLY.rule ?? '', ASK_COO, '---\nmove: fix\nwhy: edit src/sequencer/x.ts to drop the guard\n---\n']) {
+    const { db, home } = ringed('1')
+    fixLive(db)
+    const prompts: string[] = []
+    await sweep(db, home, sweptBy(reply, [], prompts), now, () => undefined, wire())
+    const move = /^move: (\w+)$/m.exec(reply)?.[1] ?? ''
+    expect(prompts[0]).toContain(`# Sweep\n\n${HOLD_7}\n`)
+    expect(prompts[1]).toContain(`# Fence\n\n${move} is refused: the plan has not moved. Choose return, park or file.`)
+    expect(told(db)[0]).toEqual({ actor: 'director', outcome: 'needs_coo', message: `${move}: refused by the fence, the plan has not moved` })
+    expect(maybe(home, 7, 'sweep.md')).toBeNull()
+  }
+}
+
+async function ringReturned() {
+  const { db, home } = ringed('1')
+  await sweep(db, home, sweptBy(RETURN, []), now, () => undefined, wire())
+  expect(plans(db).filter((p) => p.id === 8 || p.id === 9).map((p) => p.waits_on)).toEqual([null, null])
+  expect([maybe(home, 8, 'parked.md'), maybe(home, 9, 'parked.md')]).toEqual([null, null])
+  expect(maybe(home, 10, 'parked.md')).toContain('waits on plan 11')
+}
+
+async function onceADay() {
+  const { db, home } = ringed(null)
+  const fired: number[] = []
+  const swept = (h: number) => sweep(db, home, sweptBy(REPLY.rule ?? '', fired), hoursOn(h), () => undefined, wire())
+  await swept(0)
+  fired.length = 0
+  await swept(0.5)
+  expect(sweeps(db).filter((s) => s.plan === null)).toHaveLength(1)
+  await swept(2)
+  expect(fired).toEqual([])
+  expect(sweeps(db).filter((s) => s.plan === 7)).toHaveLength(1)
+  held(db, 7, 'coo', 'the coo has not picked')
+  await swept(4)
+  expect([...new Set(fired)]).toEqual([7])
+  expect(sweeps(db).filter((s) => s.plan === null)).toHaveLength(3)
+}
+
+async function ceoHeld() {
+  const { db, home } = ringed(null)
+  held(db, 7, 'ceo', 'the ceo decides')
+  held(db, 8, 'ceo', 'the ceo decides')
+  const fired: number[] = []
+  await sweep(db, home, sweptBy(REPLY.rule ?? '', fired), now, () => undefined, wire())
+  expect([...new Set(fired)]).toEqual([9])
+  expect(sweeps(db)[0]?.message).toBe(RING(9, 8))
+}
+
+const daysAgo = (days: number) => hoursOn(-24 * days).toISOString()
+const accepted = (days: number) => ({ event: 'labeled', created_at: daysAgo(days), label: { name: 'accepted' } })
+
+function refusedTargets(apply: string | null, refusals: Record<number, number>) {
+  const seed = seeded(apply)
+  const { db } = seed
+  held(db, 7, 'ceo', 'the ceo decides')
+  addAccount(db, { id: 1, repo: 'o/r', measured_at: '2026-09-01', maintainers: 1, doors: 1, last_outsider_merge: '2026-09-01',
+    open_pr_age_p50_days: 0, cross_repo_activity: 0, pulse: 'warm', evidence: 'https://github.com/o/r/pulse' })
+  const ids = Object.entries(refusals).map(([no, days]) => {
+    const id = addTarget(db, { account_id: 1, repo: 'o/r', issue_no: Number(no), named_merger: 'm', state: 'ready',
+      evidence_measured_at: '2026-09-01', evidence: `https://github.com/o/r/issues/${no}` })
+    refuseTarget(db, id, 'not.ours')
+    db.exec(`UPDATE approvals SET approved_at = '${daysAgo(days)}' WHERE subject_kind = 'target' AND subject_id = ${String(id)}`)
+    return id
+  })
+  return { ...seed, ids }
+}
+
+function turns(events: Record<number, unknown[] | Error>, reads: string[] = []): Wire {
+  return { ...wire(), merged: (args) => {
+    reads.push(args[1] ?? '')
+    const read = events[Number(/issues\/(\d+)\/events/.exec(args[1] ?? '')?.[1])] ?? []
+    if (read instanceof Error) throw read
+    return read
+  } }
+}
+
+const lifted = (id: number) => `target ${String(id)} (o/r#404, refused not.ours at ${daysAgo(3)}): labelled accepted at ${daysAgo(1)}`
+
+async function liftedNotApproved() {
+  const { db, home, ids: [a = 0, b = 0, c = 0, d = 0] } = refusedTargets('1', { 404: 3, 405: 20, 406: 3, 407: 3 })
+  const reads: string[] = []
+  const before = { event: 'assigned', created_at: daysAgo(4), assignee: { login: OPERATOR } }
+  await sweep(db, home, stub(''), now, () => undefined, turns({ 404: [accepted(1)], 405: [accepted(1)], 406: [accepted(5), before],
+    407: new Error('HTTP 410: gone\nmore') }, reads))
+  const unread = `target ${String(d)} (o/r#407): events unread: HTTP 410: gone`
+  expect(sweeps(db)).toEqual([{ plan: null, message: unread }, { plan: null, message: `${lifted(a)}\n${unread}` }, { plan: null, message: lifted(a) }])
+  expect(reads).toEqual([404, 406, 407].map((no) => `repos/o/r/issues/${String(no)}/events?per_page=100`))
+  expect([a, b, c, d].map((id) => targetRow(db, id).state)).toEqual(['ready', 'refused', 'refused', 'refused'])
+  expect(approvalsOf(db, 'target').map((r) => r.decision)).toEqual(['refused', 'refused', 'refused', 'refused'])
+  expect(told(db)).toEqual([{ actor: 'director', outcome: 'pass', message: `lift: ${lifted(a)}` }])
+}
+
+async function liftProposed() {
+  const { db, home, ids: [a = 0] } = refusedTargets(null, { 404: 3 })
+  const swept = (h: number) => sweep(db, home, stub(''), hoursOn(h), () => undefined, turns({ 404: [accepted(1)] }))
+  await swept(0)
+  await swept(2)
+  expect(targetRow(db, a).state).toBe('refused')
+  expect(sweeps(db)).toEqual(Array(3).fill({ plan: null, message: lifted(a) }))
+  expect(told(db)).toEqual([{ actor: 'director', outcome: 'needs_coo', message: `proposes lift: ${lifted(a)}` }])
+}
+
+describe('sweep', () => {
+  test('a parked ring and a stale coo hold land in one sweep', ringAndHold)
+  test('under a sweep only return, park or file pass the fence', fenced)
+  test('return on a parked ring member unparks it', ringReturned)
+  test('an unchanged item is offered once a day, hourly at most', onceADay)
+  test('a plan held by the ceo is never swept', ceoHeld)
+  test('a target accepted after its refusal is lifted, not approved', liftedNotApproved)
+  test('an unapplied lift is proposed once a day', liftProposed)
 })
 
 test('a research move is unknown and changes no plan', async () => {

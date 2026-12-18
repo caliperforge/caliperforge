@@ -173,6 +173,15 @@ export function readyRepo(db: Db, id: number): string | null {
   return t?.state === 'ready' ? t.repo : null
 }
 
+export interface Refused { id: number; repo: string; issue_no: number; reason: string; at: string }
+
+export function refusedSince(db: Db, since: string): Refused[] {
+  return db.prepare(`SELECT t.id, t.repo, t.issue_no, a.reason, a.approved_at AS at FROM targets t
+    JOIN approvals a ON a.id = (SELECT id FROM approvals WHERE subject_kind = 'target' AND subject_id = t.id AND decision = 'refused'
+      ORDER BY approved_at DESC, id DESC LIMIT 1)
+    WHERE t.state = 'refused' AND julianday(a.approved_at) >= julianday(?) ORDER BY t.id`).all(since) as Refused[]
+}
+
 export function setTargetState(db: Db, id: number | null, state: Target['state']): void {
   db.prepare('UPDATE targets SET state = ? WHERE id = ?').run(state, id)
 }

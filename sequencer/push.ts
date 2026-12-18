@@ -52,7 +52,7 @@ interface Head { dir: string; branch: string; sha: string }
 /** The transport, named so a test can watch it: R4 says the send itself is never the seat's to make. */
 export interface Wire {
   send: (dir: string, branch: string) => void
-  open: (repo: string, head: string, title: string, bodyFile: string) => string
+  open: (repo: string, head: string, title: string, bodyFile: string, onto: string | null) => string
   describe?: (repo: string, no: number, body: string) => void
   close: (repo: string, no: number, sha: string, comment?: string) => void
   runs: Gh
@@ -522,7 +522,7 @@ export function push(db: Db, root: string, plan: PlanRow, wire: Wire = WIRE): Ou
     return { outcome: 'pass', spans: [], note: `pushed ${name} onto ${open}` }
   }
   const body = maybe(root, plan.id, 'pr.md') === null ? put(root, plan.id, 'pr.md', text) : join(planDir(root, plan.id), 'pr.md')
-  const url = wire.open(target.repo, `caliperforge:${name}`, named, body)
+  const base = onto(db, root, plan), url = wire.open(target.repo, `caliperforge:${name}`, named, body, base === 'main' ? null : base)
   markPushed(db, plan.id, approval, url)
   return { outcome: 'pass', spans: [], note: `pushed ${name} as ${url}` }
 }

@@ -279,8 +279,8 @@ export function rehearsal(fork: string, branch: string, read: Read = gh): number
 }
 
 /** Opened under this host's `gh` credential; the machine holds no account of its own. */
-export function openPr(repo: string, head: string, title: string, bodyFile: string, read: Read = gh, exec: Run = run): string {
-  return exec(['pr', 'create', '--repo', repo, '--base', trunk(repo, read), '--head', head,
+export function openPr(repo: string, head: string, title: string, bodyFile: string, onto: string | null = null, read: Read = gh, exec: Run = run): string {
+  return exec(['pr', 'create', '--repo', repo, '--base', onto ?? trunk(repo, read), '--head', head,
     '--title', title, '--body-file', bodyFile]).trim()
 }
 

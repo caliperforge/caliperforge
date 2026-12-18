@@ -20,13 +20,11 @@ test('every comms step is staffed by its seat with no mode', () => {
   for (const s of comms) expect(staffed(root, 'comms', s.step, null)).toEqual({ seat: s.seat })
 })
 
-test('D8 the fizz bench generator is fizz_generator', () => {
-  expect(staffed(root, 'bench', 1, 'fizz')).toEqual({ seat: 'fizz_generator' })
-})
-
-test('D2 the house_generator bench generator is its own seat', () => {
-  expect(staffed(root, 'bench', 1, 'house_generator')).toEqual({ seat: 'house_generator' })
-  expect(staffed(root, 'bench', 1, 'fizz')).toEqual({ seat: 'fizz_generator' })
+test('a bench template row is refused', () => {
+  const tree = mkdtempSync(join(tmpdir(), 'cf-staffing-'))
+  for (const dir of ['rules', 'seats']) cpSync(join(root, dir), join(tree, dir), { recursive: true })
+  appendFileSync(join(tree, 'rules/staffing.yaml'), '- { template: bench, step: 1, key: fizz, seat: house_generator }\n')
+  expect(() => staffing(tree)).toThrow(/template/)
 })
 
 test('an unknown key is staffed by nobody', () => {

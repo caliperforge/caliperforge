@@ -138,7 +138,7 @@ VALUES
   ('rules/hardware.yaml', 'card', 'rules/hardware.yaml', 'bee455a7b793606cb8f6bcff18d38296d34079eb73d666d44572f10dde561b21', '2026-11-09'),
   ('rules/emulators.yaml', 'card', 'rules/emulators.yaml', 'd3c6eb7140b65261b1053f9d9da02042fb495e901853e7ca14d09f53e3b3a94e', '2026-11-10'),
   ('rules/limits.md', 'card', 'rules/limits.md', '005ed500093520796c1046ebf54d6edeb4b13626c1c36854b760f121ce5dae4b', '2026-11-30'),
-  ('rules/staffing.yaml', 'card', 'rules/staffing.yaml', '6ae4963d524448a154c5cb2d33a2d1e3b722585c6e623d947f8afe87e2db6e85', '2026-10-05'),
+  ('rules/staffing.yaml', 'card', 'rules/staffing.yaml', 'b15fa1d2dc017293a1ea1512bb3bab55a8be8f8ab8d557fa84b2cc75157a78bf', '2026-10-05'),
   ('completion-audit', 'rail', 'rules/rails.yaml', 'b46b445806d399b61887a5259eb0a6893444efcbe5acf2e6dd534507bc0882f3', '2026-09-17'),
   ('secret-scan', 'rail', 'rules/rails.yaml', 'b46b445806d399b61887a5259eb0a6893444efcbe5acf2e6dd534507bc0882f3', '2026-09-17'),
   ('authority', 'rail', 'rules/rails.yaml', 'b46b445806d399b61887a5259eb0a6893444efcbe5acf2e6dd534507bc0882f3', '2026-09-17'),

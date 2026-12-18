@@ -244,8 +244,19 @@ function worked(): string {
   mkdirSync(join(home, 'cf_work/2519/dir'), { recursive: true })
   writeFileSync(join(home, 'cf_work/2519/medusa.log'), LOG)
   symlinkSync(join(home, 'cf_work/2519/medusa.log'), join(home, 'cf_work/2519/link.log'))
+  for (const [rel, bytes] of TREE) {
+    mkdirSync(join(home, 'cf_work/2519/tree', rel, '..'), { recursive: true })
+    writeFileSync(join(home, 'cf_work/2519/tree', rel), bytes)
+  }
+  mkdirSync(join(home, 'cf_work/2519/linked'))
+  symlinkSync(join(home, 'cf_work/2519/medusa.log'), join(home, 'cf_work/2519/linked/medusa.log'))
+  mkdirSync(join(home, 'cf_work/2519/cloned/.git'), { recursive: true })
+  writeFileSync(join(home, 'cf_work/2519/cloned/.git/HEAD'), 'ref: refs/heads/main\n')
   return home
 }
+
+const TREE: [string, Buffer][] = [['.github/x.yml', Buffer.from('on: push\n')], ['LICENSE', Buffer.from('MIT\n')],
+  ['src/a.so', Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0xff, 0xfe, 0x00])]]
 
 const local = (source: string, path = 'test/fixture/mini/medusa.log'): string => `- \`${path}\` — ${source}`
 
@@ -256,6 +267,19 @@ test.each(['~', 'HOME'])('a cf_work row spelled from %s lands its exact bytes', 
   const { asked, read } = upstream()
   expect(vendored(db, root, 7, read)).toBeNull()
   expect(readFileSync(join(srcDir(root, 7), 'test/fixture/mini/medusa.log'))).toEqual(LOG)
+  expect(asked).toEqual([])
+})
+
+test('a cf_work folder lands every file byte for byte, twice', () => {
+  const db = seeded()
+  worked()
+  const root = briefed(`## Vendored\n\n${local('~/cf_work/2519/tree', 'v')}\n\n`)
+  const { asked, read } = upstream()
+  for (let run = 0; run < 2; run++) {
+    expect(vendored(db, root, 7, read)).toBeNull()
+    expect(readdirSync(join(srcDir(root, 7), 'v'), { recursive: true }).sort()).toEqual(['.github', '.github/x.yml', 'LICENSE', 'src', 'src/a.so'])
+    for (const [rel, bytes] of TREE) expect(readFileSync(join(srcDir(root, 7), 'v', rel))).toEqual(bytes)
+  }
   expect(asked).toEqual([])
 })
 
@@ -293,6 +317,11 @@ test.each([
   local('~/cf_work/2519/medusa.log', '/etc/x'),
   local('~/cf_work/2519/medusa.log', '.git/config'),
   local('~/cf_work/2519/medusa.log', 'test/fixture'),
+  local('~/cf_work/2519/linked', 'v'),
+  local('~/cf_work/2519/cloned', 'v'),
+  local('~/cf_work/2519/dir', 'v'),
+  local('~/cf_work/2519/tree', 'a.ts'),
+  local('~/cf_work/2519/tree', 'test/fixture'),
 ])('%s is held for the CEO with no file written', (row) => {
   const db = seeded()
   worked()

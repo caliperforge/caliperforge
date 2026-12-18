@@ -300,6 +300,12 @@
   column: at
   where: staffed = 'web_specialist'
   while: EXISTS (SELECT 1 FROM plans WHERE origin GLOB 'https://github.com/caliperforge/atelier-web/*' AND state IN ('queued', 'running', 'blocked_on_ceo') AND queued_at >= $since)
+- name: director_coo_hand_step
+  switch: { key: director.apply, value: '1' }
+  evidence: a class 4 ask_ceo on a ticket that names a COO hand step, held for the COO
+  table: events
+  column: at
+  where: "kind = 'director' AND outcome = 'needs_coo' AND message LIKE 'ask_ceo held for coo: %'"
 - name: pr_base
   evidence: "each upstream pull request step 8 opened for a plan whose ask.md names `Base: <branch>` reads that branch as its baseRefName (gh pr view <url> --json baseRefName); expected none on the default branch"
 - name: go_specialist
@@ -606,7 +612,7 @@
   switch: { key: director.apply, value: '1' }
   table: events
   column: at
-  where: "kind = 'director' AND outcome = 'needs_coo' AND (message NOT LIKE 'ask_ceo: %' OR message = 'ask_ceo: no readable answer') AND message NOT LIKE '%: refused by the fence, the plan stopped at its build cap' AND message <> 'ask_coo: director answered this plan twice today' AND plan NOT IN (SELECT plan FROM decisions WHERE verb = 'ask_coo' AND at >= datetime(events.at, '-1 hour'))"
+  where: "kind = 'director' AND outcome = 'needs_coo' AND (message NOT LIKE 'ask_ceo: %' AND message NOT LIKE 'ask_ceo held for coo: %' OR message = 'ask_ceo: no readable answer') AND message NOT LIKE '%: refused by the fence, the plan stopped at its build cap' AND message <> 'ask_coo: director answered this plan twice today' AND plan NOT IN (SELECT plan FROM decisions WHERE verb = 'ask_coo' AND at >= datetime(events.at, '-1 hour'))"
   gap: 7d
   expected: 0
 - name: return_at

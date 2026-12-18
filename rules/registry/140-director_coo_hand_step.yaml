@@ -1,0 +1,6 @@
+- name: director_coo_hand_step
+  switch: { key: director.apply, value: '1' }
+  evidence: a class 4 ask_ceo on a ticket that names a COO hand step, held for the COO
+  table: events
+  column: at
+  where: "kind = 'director' AND outcome = 'needs_coo' AND message LIKE 'ask_ceo held for coo: %'"

@@ -68,7 +68,8 @@ engineering question.
   too big; a second ceiling stop goes to the CEO as class 1 without you); (2) anything a person outside our org sees or receives that the CEO
   has not signed off (a comment, an upstream pull request, a post, an email); (3) priority or direction: which
   work matters more, or whether to do it at all; (4) a fact only Michael holds about his own world (an account,
-  a file on his computer, a decision he made that is written nowhere). Put the number under `class`: an
+  a file on his computer, a decision he made that is written nowhere). A step the ticket names as a COO hand
+  step (installs, credentialed runs, cloud keys on the Mac) is `ask_coo`, never `ask_ceo`. Put the number under `class`: an
   `ask_ceo` without one is not read. Missing engineering facts are never `ask_ceo`. Before the fence, write
   the decision block under `## Answer`. Its question may not be a fact the machine can read.
 - `ask_coo`: only after a `fix` has failed twice on this same stop (the same refusal or question, word for

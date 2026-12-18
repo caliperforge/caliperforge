@@ -11,6 +11,7 @@ import { offered, unmoved } from '../store/stops.ts'
 import { refusedSince, setTargetState } from '../store/targets.ts'
 import { applying, cooLite, free, heldAt } from './director.ts'
 import { WIRE, type Wire } from './push.ts'
+import { cause } from './unpolled.ts'
 import { drop, put, tried } from './workspace.ts'
 
 const PARKED_FOR = 6 * 3_600_000
@@ -24,7 +25,7 @@ type Row = z.infer<typeof Row>
 
 interface Item { plan: number; line: string; digest: string }
 
-interface Lift { target: number; line: string; digest: string }
+interface Lift { target: number | null; line: string; digest: string }
 
 function still(db: Db, root: string, now: Date): Item[] {
   const rows = planRows(db).map((r) => ({ ...Row.parse(r), digest: createHash('sha256').update(JSON.stringify(r)).digest('hex') }))
@@ -49,10 +50,17 @@ function chain(rows: Row[], id: number, seen: number[] = []): string {
 }
 
 function lifts(db: Db, root: string, now: Date, read: Read): Lift[] {
-  return refusedSince(db, new Date(now.getTime() - REFUSED_FOR).toISOString()).flatMap((r) => {
-    const why = changed(root, RULES[r.reason], r.at) ?? turned(r.repo, r.issue_no, r.at, read)
-    return why === null ? [] : [{ target: r.id, line: `target ${String(r.id)} (${r.repo}#${String(r.issue_no)}, refused ${r.reason} at ${r.at}): ${why}`,
-      digest: createHash('sha256').update(JSON.stringify(r) + why).digest('hex') }]
+  return refusedSince(db, new Date(now.getTime() - REFUSED_FOR).toISOString()).flatMap((r): Lift[] => {
+    const named = `target ${String(r.id)} (${r.repo}#${String(r.issue_no)}`
+    try {
+      const why = changed(root, RULES[r.reason], r.at) ?? turned(r.repo, r.issue_no, r.at, read)
+      return why === null ? [] : [{ target: r.id, line: `${named}, refused ${r.reason} at ${r.at}): ${why}`,
+        digest: createHash('sha256').update(JSON.stringify(r) + why).digest('hex') }]
+    } catch (error) {
+      const line = `${named}): events unread: ${cause(error)}`
+      logged(db, { plan: null, kind: 'sweep', actor: 'gh', outcome: 'refuse', message: line, pointer: null, run: null }, now.toISOString())
+      return [{ target: null, line, digest: '' }]
+    }
   })
 }
 
@@ -81,7 +89,7 @@ export async function sweep(db: Db, root: string, provider: Provider, now: Date,
       unlease(db, item.plan)
     }
   }
-  for (const lift of lifted.filter((l) => !offered(db, null, l.digest, now))) {
+  for (const lift of lifted.filter((l) => l.target !== null && !offered(db, null, l.digest, now))) {
     if (free(db, now) !== null) return
     logged(db, { plan: null, kind: 'sweep', actor: 'director', outcome: 'pass', message: lift.line, pointer: lift.digest, run: null }, at)
     const apply = applying(db)

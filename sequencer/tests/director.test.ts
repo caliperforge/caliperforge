@@ -1728,24 +1728,28 @@ function refusedTargets(apply: string | null, refusals: Record<number, number>) 
   return { ...seed, ids }
 }
 
-function turns(events: Record<number, unknown[]>, reads: string[] = []): Wire {
+function turns(events: Record<number, unknown[] | Error>, reads: string[] = []): Wire {
   return { ...wire(), merged: (args) => {
     reads.push(args[1] ?? '')
-    return events[Number(/issues\/(\d+)\/events/.exec(args[1] ?? '')?.[1])] ?? []
+    const read = events[Number(/issues\/(\d+)\/events/.exec(args[1] ?? '')?.[1])] ?? []
+    if (read instanceof Error) throw read
+    return read
   } }
 }
 
 const lifted = (id: number) => `target ${String(id)} (o/r#404, refused not.ours at ${daysAgo(3)}): labelled accepted at ${daysAgo(1)}`
 
 async function liftedNotApproved() {
-  const { db, home, ids: [a = 0, b = 0, c = 0] } = refusedTargets('1', { 404: 3, 405: 20, 406: 3 })
+  const { db, home, ids: [a = 0, b = 0, c = 0, d = 0] } = refusedTargets('1', { 404: 3, 405: 20, 406: 3, 407: 3 })
   const reads: string[] = []
   const before = { event: 'assigned', created_at: daysAgo(4), assignee: { login: OPERATOR } }
-  await sweep(db, home, stub(''), now, () => undefined, turns({ 404: [accepted(1)], 405: [accepted(1)], 406: [accepted(5), before] }, reads))
-  expect(sweeps(db)).toEqual([{ plan: null, message: lifted(a) }, { plan: null, message: lifted(a) }])
-  expect(reads).toEqual(['repos/o/r/issues/404/events?per_page=100', 'repos/o/r/issues/406/events?per_page=100'])
-  expect([a, b, c].map((id) => targetRow(db, id).state)).toEqual(['ready', 'refused', 'refused'])
-  expect(approvalsOf(db, 'target').map((r) => r.decision)).toEqual(['refused', 'refused', 'refused'])
+  await sweep(db, home, stub(''), now, () => undefined, turns({ 404: [accepted(1)], 405: [accepted(1)], 406: [accepted(5), before],
+    407: new Error('HTTP 410: gone\nmore') }, reads))
+  const unread = `target ${String(d)} (o/r#407): events unread: HTTP 410: gone`
+  expect(sweeps(db)).toEqual([{ plan: null, message: unread }, { plan: null, message: `${lifted(a)}\n${unread}` }, { plan: null, message: lifted(a) }])
+  expect(reads).toEqual([404, 406, 407].map((no) => `repos/o/r/issues/${String(no)}/events?per_page=100`))
+  expect([a, b, c, d].map((id) => targetRow(db, id).state)).toEqual(['ready', 'refused', 'refused', 'refused'])
+  expect(approvalsOf(db, 'target').map((r) => r.decision)).toEqual(['refused', 'refused', 'refused', 'refused'])
   expect(told(db)).toEqual([{ actor: 'director', outcome: 'pass', message: `lift: ${lifted(a)}` }])
 }
 

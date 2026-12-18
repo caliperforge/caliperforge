@@ -155,7 +155,6 @@ VALUES
   ('director', 'card', 'rules/roster/director.yaml', '263d818ba56b34c7237e3de0e635f1dab8010e747fda1b48a37979a5a5d1b963', '2026-10-04'),
   ('fetcher', 'card', 'rules/roster/fetcher.yaml', 'f5198e6882362d03cf445fbea067c11bde9d4a4fbe23353952cc5d86c1fa45a6', '2026-10-21'),
   ('fixer', 'card', 'rules/roster/fixer.yaml', 'a197eaa024e294db48bb47c44da925a5aff8b7fdd622036ebef68dc3b0efcdca', '2026-09-25'),
-  ('fizz_generator', 'card', 'rules/roster/fizz_generator.yaml', '9fb0e2082232a98d908381d55ab7e493b8fe708b6e1171961efcd9bd95d46d96', '2026-10-14'),
   ('fizz_lean_generator', 'card', 'rules/roster/fizz_lean_generator.yaml', 'abb7b6f04998984f6d7d07f6df19d3c101ce680134d5758548283ae46aedeee9', '2026-10-28'),
   ('go_specialist', 'card', 'rules/roster/go_specialist.yaml', '82e7a06c787e46c9e188ac044522059a2fdbf9ae154942a60e9cd52fe5924707', '2026-09-24'),
   ('house_generator', 'card', 'rules/roster/house_generator.yaml', '0aff8f549bffb21dd7e864789dbdeb8d4041b98a0893f9581fd7d99168380880', '2026-10-16'),

@@ -17,7 +17,7 @@ import { fire, packet, planRow, refuse } from '../index.ts'
 import { digest, expected, listed, load, registered, rules, Seat, seat } from '../rules.ts'
 
 const root = join(import.meta.dirname, '../..')
-const SEATS = ['account_lead', 'brief_writer', 'claims_checker','design_lead', 'director', 'fetcher', 'fixer', 'fizz_generator', 'fizz_lean_generator', 'go_specialist', 'house_generator', 'kotlin_specialist',
+const SEATS = ['account_lead', 'brief_writer', 'claims_checker','design_lead', 'director', 'fetcher', 'fixer', 'fizz_lean_generator', 'go_specialist', 'house_generator', 'kotlin_specialist',
   'lua_specialist', 'outside_specialist', 'php_specialist', 'precedent_writer', 'python_specialist', 'ruby_specialist', 'rust_specialist',
   'shape_compare', 'solana_specialist', 'solidity_specialist', 'swift_specialist', 'text_review', 'typescript_specialist', 'web_specialist', 'writer']
 const cwd = '/tmp/cf-seat'

@@ -128,6 +128,15 @@ test('past five files besides tests a brief is wide', () => {
   expect(wide(BRIEF_OF([...five, 'f.ts']))).toBe(6)
 })
 
+test('the digest files step 3 fills do not count toward the five', () => {
+  const five = ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts']
+  const digests = ['rules.seed.sql:105-143', 'rules/roster/brief_writer.yaml']
+  expect(wide(BRIEF_OF([...five, ...digests]))).toBeNull()
+  expect(wide(BRIEF_OF([...five, 'f.ts', ...digests]))).toBe(6)
+  expect(wide(BRIEF_OF([...five, 'rules/roster.yaml']))).toBe(6)
+  expect(wide(BRIEF_OF([...five, 'rules/registry/x.yaml']))).toBe(6)
+})
+
 test('a (deleted) row does not count toward the five', () => {
   const four = ['a.ts', 'b.ts', 'c.ts', 'd.ts']
   const gone = [...Array(11).keys()].map((i) => `g${String(i)}.ts (deleted)`)

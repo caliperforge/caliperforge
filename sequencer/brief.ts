@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseDocument } from 'yaml'
 import { z } from 'zod'
+import { ROSTER, SEED } from '../cli/digests.ts'
 import type { PlanFile } from '../store/files.ts'
 import { measured } from '../templates/asked.ts'
 import { CONVENTIONAL } from './conventions.ts'
@@ -177,10 +178,9 @@ export function fenceOf(reply: string): string | null {
   return /---\r?\n([\s\S]*?)\r?\n---$/.exec(bare.trimEnd())?.[1] ?? null
 }
 
-/** How many files other than tests the brief touches, when that is more than one job holds. */
+/** How many files other than tests and the digests step 3 fills the brief touches, when that is more than one job holds. */
 export function wide(brief: string): number | null {
-  const count = files(brief).filter((f) => !TEST.test(f.path) && f.deleted !== true).length
-  return count > WIDE ? count : null
+  return [files(brief).filter((f) => !TEST.test(f.path) && f.deleted !== true && f.path !== SEED && !f.path.startsWith(`${ROSTER}/`)).length].find((count) => count > WIDE) ?? null
 }
 
 /** {@link wide}, read off the bullet list under a ticket's `**Files:**` line. */

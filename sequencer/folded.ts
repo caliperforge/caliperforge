@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto'
-import { readdirSync } from 'node:fs'
 import { carried } from '../rails/completion-audit/index.ts'
 import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import type { Profile } from '../store/profile.ts'
+import { forkedAs } from './forked.ts'
 import { listed } from './listed.ts'
 import { messageOf, title } from './push.ts'
 import { clean, subjectOf } from './shape.ts'
-import { maybe, planDir, PR_HEAD, put } from './workspace.ts'
+import { git, maybe, PR_HEAD, put, srcDir, tried } from './workspace.ts'
 
 export function signedAt(root: string, plan: number, sha: string): string {
   const [folded, signed] = (maybe(root, plan, PR_HEAD) ?? '').trim().split(' ')
@@ -18,18 +18,23 @@ export function bind(root: string, plan: number, folded: string, signed: string)
   put(root, plan, PR_HEAD, `${folded} ${signed}\n`)
 }
 
-/** The PR title's type and scope over the first finding this hand-back's done G rows fixed, one body line per finding; else `messageOf`, logged once per hand-back. */
+/** The PR title's type and scope over the hand-back's `summary:`, then the done G rows listed at the fork branch's head; else `messageOf`, logged once per hand-back. */
 export function roundMessage(db: Db, root: string, plan: number, rules: Profile | null = null): string {
-  const rows = carried(maybe(root, plan, 'step-2.handback.md') ?? '')
+  const handback = maybe(root, plan, 'step-2.handback.md') ?? ''
+  const rows = carried(handback)
   const done = typeof rows === 'string' ? [] : [...rows].filter(([id, row]) => /^G\d+$/.test(id) && row.status === 'done' && (row.pointer?.trim() ?? '') !== '').map(([id]) => id)
-  const found = readdirSync(planDir(root, plan)).flatMap((name) => /^findings-([0-9a-f]{40})\.md$/.exec(name)?.[1] ?? []).flatMap((sha) => listed(root, plan, sha))
-  const lines = done.map((id) => ({ id, line: (found.find((f) => f.id === id)?.body ?? '').replace(/<[^>]*>/g, '').replace(/\*\*|__/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\s+/g, ' ').trim().split(/\.(?= |$)/)[0] ?? '' })).filter(({ line }) => line !== '')
-  const [first] = lines
-  if (first === undefined) return fellBack(db, root, plan, done.length === 0 ? 'no done G row in step-2.handback.md' : `no listed text for ${done.join(', ')}`, rules)
+  if (done.length === 0) return fellBack(db, root, plan, 'no done G row in step-2.handback.md', rules)
+  const dir = srcDir(root, plan)
+  const branch = forkedAs(root, plan, git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).trim())
+  const head = tried(dir, ['ls-remote', 'origin', `refs/heads/${branch}`])?.split('\t')[0] ?? ''
+  const ids = done.filter((id) => listed(root, plan, head).some((f) => f.id === id))
+  if (ids.length === 0) return fellBack(db, root, plan, `no done G row listed at ${head.slice(0, 12)}`, rules)
+  const summary = [...handback.matchAll(/^summary:(.*)$/gm)].at(-1)?.[1]?.trim() ?? ''
+  if (summary === '') return fellBack(db, root, plan, 'no summary: line in step-2.handback.md', rules)
+  const [first = '', ...rest] = summary.split(/\.(?= |$)/)
   const type = /^[a-z]+(?:\([^)]+\))?!?:/.exec(title(root, plan))?.[0]
-  const body = lines.map(({ id, line }) => clean(`Greptile ${id}: ${line}`, rules)).join('\n')
-  return [subjectOf(type === undefined ? first.line : `${type} ${first.line}`, rules), body, rules?.ai_trailer === true ? rules.trailer ?? '' : ''].filter((p) => p !== '').join('\n\n')
+  return [subjectOf(type === undefined ? first : `${type} ${first}`, rules), clean(rest.join('.'), rules), `Greptile: ${ids.join(', ')}`,
+    rules?.ai_trailer === true ? rules.trailer ?? '' : ''].filter((p) => p !== '').join('\n\n')
 }
 
 function fellBack(db: Db, root: string, plan: number, message: string, rules: Profile | null): string {

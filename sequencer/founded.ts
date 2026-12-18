@@ -24,7 +24,7 @@ export function laid(db: Db, root: string, plan: PlanRow, wire: Wire): void {
   seeded(db, root, plan, wire)
 }
 
-/** A part whose fork `asm/<parent>` lacks its parent's foundation, while no part has landed there, moves that branch to it and is cut again; the sha, or null. */
+/** A part whose HEAD lacks its parent's foundation, while no part has landed on `asm/<parent>`, moves that branch to it unless a sibling has, and is cut again; the sha, or null. */
 export function founded(db: Db, root: string, plan: PlanRow, wire: Wire): string | null {
   const home = assembly(db, plan)
   if (home === null) return null
@@ -32,8 +32,8 @@ export function founded(db: Db, root: string, plan: PlanRow, wire: Wire): string
   if (partsOf(db, parent.id).some((p) => landed(db, p.plan))) return null
   const src = srcDir(root, plan.id)
   const sha = foundation(db, root, parent, src)
-  if (sha === null || tried(src, ['merge-base', '--is-ancestor', sha, MAIN]) !== null) return null
-  wire.send(src, `+${sha}:refs/heads/${home.branch}`)
+  if (sha === null || tried(src, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== null) return null
+  if (tried(src, ['merge-base', '--is-ancestor', sha, MAIN]) === null) wire.send(src, `+${sha}:refs/heads/${home.branch}`)
   put(root, parent.id, 'base.sha', `${sha}\n`)
   recut(root, plan.id)
   return sha

@@ -10,6 +10,7 @@ import { load } from '../../runner/rules.ts'
 import { decide, digestOf, gates } from '../../store/approvals.ts'
 import { deliverablesOf, newest, pushedRow } from '../../store/deliverables.ts'
 import { filesOf, listed } from '../../store/files.ts'
+import { width } from '../../store/lanes.ts'
 import { addPart, partAt, partsOf } from '../../store/parts.ts'
 import { eventsOf } from '../../store/events.ts'
 import { end, planRows, type PlanRow, putPlan, requeue, resume, rewind, stampHead } from '../../store/plans.ts'
@@ -294,6 +295,22 @@ test('a part cloned at the old asm/1 is cut again, diff carried', async () => {
   expect(get(a.w.root, ID, CARRY)).toContain('+export const landed = true')
   expect(git(srcDir(a.w.root, ID), ['rev-parse', 'HEAD'])).toBe(sha)
   expect(eventsOf(a.w.db, ID, 'base_recut').at(-1)?.message).toBe(`cut again from asm/1: moved to its parent's base ${sha}`)
+})
+
+test('sibling parts at the old asm/1 are both cut again, one send', async () => {
+  const a = assembling()
+  part(a.w, 3, 1)
+  width(a.w.db, 1, 2)
+  const log: string[] = []
+  const wire = pushing(log, a)
+  await laps(a, 2, wire)
+  const old = git(a.fork, ['rev-parse', 'asm/1'])
+  for (const id of [ID, 3]) expect(git(srcDir(a.w.root, id), ['rev-parse', 'HEAD'])).toBe(old)
+  const sha = founding(a)
+  for (const id of [ID, 3]) rewind(a.w.db, id, 1)
+  await laps(a, 1, wire)
+  for (const id of [ID, 3]) expect(git(srcDir(a.w.root, id), ['rev-parse', 'HEAD'])).toBe(sha)
+  expect(log.filter((l) => l.includes('+'))).toEqual([`send src +${sha}:refs/heads/asm/1`])
 })
 
 test('asm/1 stays once a part landed or while it holds the base', async () => {

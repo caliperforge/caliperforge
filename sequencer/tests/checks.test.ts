@@ -1354,7 +1354,7 @@ function nested(files: Record<string, string>): string {
   return dir
 }
 
-const PHASES = 'seats/fizz_lean_generator/tests/phases.test.ts'
+const PHASES = 'seats/house_generator/tests/seat.test.ts'
 
 test('2058 D4 a test list runs only those files', () => {
   const src = nested({ ...THREE, [PHASES]: '', 'templates/phases.ts': '' })

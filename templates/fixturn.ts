@@ -3,14 +3,15 @@ import { join } from 'node:path'
 import type { Outcome } from '../sequencer/kind.ts'
 import { lineCount } from './extract.ts'
 import type { Refused } from './handoff.ts'
-import type { Fire, Sum } from './phases.ts'
-import type { Turn } from './report.ts'
+import type { Fire, Sum } from './plan.ts'
 
 export const FIX = { model: 'claude-sonnet-5', write_paths: ['test/fizz'], tools: ['Read', 'Glob', 'Grep', 'Write', 'Edit', 'Bash(forge build)'] }
 
 export interface Check { name: string; rules: string; facts: string; run: () => Refused[] }
 
 export interface Suite { fire: Fire; dir: string; handoffs: string }
+
+interface Turn { turn: number; tokens: number; usd: number }
 
 export interface Fixed { sum: Sum; turns: Turn[]; not_clean: string | null }
 

@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { expect, test } from 'vitest'
-import { type At, compiled, extract, type Node } from '../../../templates/extract.ts'
-import { layered, ranged } from '../../../templates/handoff.ts'
+import { type At, compiled, extract, type Node } from '../extract.ts'
+import { layered, ranged } from '../handoff.ts'
 
 const fixtures = join(import.meta.dirname, 'fixtures')
 const V = readFileSync(join(fixtures, 'V.sol'))

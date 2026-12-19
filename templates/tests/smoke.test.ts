@@ -2,9 +2,9 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
-import { alive } from '../../../store/leases.ts'
-import { selected } from '../../../templates/map.ts'
-import { packed, primed, type Ran, smoke, smoked, unrun } from '../../../templates/smoke.ts'
+import { alive } from '../../store/leases.ts'
+import { selected } from '../map.ts'
+import { packed, primed, type Ran, smoke, smoked, unrun } from '../smoke.ts'
 
 const fixtures = join(import.meta.dirname, 'fixtures')
 const REPORT = join(fixtures, 'revert_report.json')

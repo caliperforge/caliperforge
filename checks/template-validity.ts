@@ -18,7 +18,7 @@ export const templateValidity: Check = {
 }
 
 async function findings(root: string): Promise<Finding[]> {
-  const files = walk(join(root, 'templates'), (f) => f.endsWith('.ts'))
+  const files = walk(join(root, 'templates'), (f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
   const seats = new Set(written(root).seats)
   const out: Finding[] = []
   for (const file of files) out.push(...await inFile(root, file, seats))

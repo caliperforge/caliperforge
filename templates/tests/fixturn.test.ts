@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { critic, criticCheck, section } from '../../../templates/critic.ts'
-import { type Check, fixed } from '../../../templates/fixturn.ts'
-import type { Fire, Sum } from '../../../templates/plan.ts'
+import { critic, criticCheck, section } from '../critic.ts'
+import { type Check, fixed } from '../fixturn.ts'
+import type { Fire, Sum } from '../plan.ts'
 
 const START: Sum = { tokens: 0, seconds: 0, usd: 0, machine: 0, runs: [], transcripts: [], wall: null }
 

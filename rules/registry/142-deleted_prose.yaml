@@ -1,0 +1,6 @@
+- name: deleted_prose
+  table: events
+  column: at
+  where: "kind = 'build' AND outcome = 'refuse' AND message LIKE '%names no path%'"
+  gap: 7d
+  expected: 0

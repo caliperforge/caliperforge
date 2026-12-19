@@ -73,11 +73,11 @@ const GONE = /^\s*[-*]\s*`?([A-Za-z0-9_+./-]+(?:\.[A-Za-z0-9]+|\/[A-Za-z0-9_+-]+
 /**
  * The paths a build says to remove. A builder holds Read, Write, Edit, Glob and Grep and no
  * shell, so a build that should drop a file can only empty it; it names the paths here instead and
- * the kernel does the removing. Named twice is named once. A non-blank row before the closing fence
- * that names no path is unread; a ``` code-fence line, wrapping the list or the done block, is not a row.
+ * the kernel does the removing. Named twice is named once. A `-` or `*` row before the closing fence
+ * that names no path is unread; a prose line, or a ``` code-fence line wrapping the list or the done block, is not a row.
  */
 export function deletions(handback: string): { paths: string[]; unread: string[] } {
-  const rows = rowsUnder(handback, '## Deleted')
+  const rows = rowsUnder(handback, '## Deleted').filter((l) => /^[-*]/.test(l))
   return { paths: [...new Set(rows.flatMap((l) => GONE.exec(l)?.[1] ?? []))], unread: rows.filter((l) => !GONE.test(l)) }
 }
 

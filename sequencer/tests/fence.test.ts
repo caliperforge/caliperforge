@@ -237,6 +237,10 @@ test('a `+` path reads, a pathless row is unread, blanks skipped', () => {
     .toEqual({ paths: ['src/a.ts'], unread: ['- the old spend file'] })
   expect(deletions('## Deleted\n- src/a.ts\n\n```\n---\nsummary: x\n---\n```\n'))
     .toEqual({ paths: ['src/a.ts'], unread: [] })
+  expect(deletions('## Deleted\n\n- a/b.rs\n\nThe test now checks the edge.\nIt also covers the empty case.\n'))
+    .toEqual({ paths: ['a/b.rs'], unread: [] })
+  expect(deletions('## Deleted\n\n- not a path at all\n')).toEqual({ paths: [], unread: ['- not a path at all'] })
+  expect(deletions('## Deleted\n\n- src/a.ts\nThen the next one.\n- src/b.ts\n')).toEqual({ paths: ['src/a.ts', 'src/b.ts'], unread: [] })
 })
 
 test('a code-fence line is not a row; a prose row is still unread', () => {

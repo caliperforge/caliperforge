@@ -49,7 +49,7 @@ VALUES
   ('rules/registry/130-npm_ci_before_go.yaml', 'card', 'rules/registry/130-npm_ci_before_go.yaml', 'd4cf9f221d7bb565e9202b617fc995e07f7aecf2cfa981ab0203da5d3e7ee93b', '2026-12-07'),
   ('rules/registry/131-memory_wait.yaml', 'card', 'rules/registry/131-memory_wait.yaml', 'b05e29fa244e11a5f2cdcb1ff6238b6ef6cd73eaa695f276955667e8f784aeb7', '2026-12-07'),
   ('rules/registry/131-tick_overlap.yaml', 'card', 'rules/registry/131-tick_overlap.yaml', 'a3037aa7eddfdd31bf8dda1e348332307c060fc2520824971fe8396549e797be', '2026-12-07'),
-  ('rules/registry/132-ci_private_actions.yaml', 'card', 'rules/registry/132-ci_private_actions.yaml', 'a7bb16ac7ebb7fb99f2321ae1503338e23cf6d94b44f18585426e1f2e75d8aea', '2026-12-08'),
+  ('rules/registry/132-ci_private_actions.yaml', 'card', 'rules/registry/132-ci_private_actions.yaml', '9a78d5a2972a189c616d6ba690c04c6a456ad8ac4d755e5d2290f3e5a704a51f', '2026-12-08'),
   ('rules/registry/136-unstaged_deletion.yaml', 'card', 'rules/registry/136-unstaged_deletion.yaml', 'f06294dbb427f68b9ec4d747270e4f4405eb2681c3e566b91b1321142e540e3e', '2026-12-13'),
   ('rules/registry/138-deleted_rows.yaml', 'card', 'rules/registry/138-deleted_rows.yaml', 'a032f9c1dc409c701413b830e0c4ddd13c4d66b02d5d515c297acb2a48291d51', '2026-12-17'),
   ('rules/registry/139-director_still_sweep.yaml', 'card', 'rules/registry/139-director_still_sweep.yaml', '2aa2dc644b605ae93c404758c133d6508ee41918873734777568d172e0f6a9db', '2026-12-17'),

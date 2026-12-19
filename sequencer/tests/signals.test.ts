@@ -105,7 +105,6 @@ test('a 5/5 bot review writes nothing', () => {
 
 const RULED = 'G11 overruled: handled at cited.ts:1\n'
 
-/** A done plan whose checkout is pushed, `findings` filed at `filedAt` (the checkout's HEAD by default) and a 4/5 review at that sha. */
 function pushed(findings: string, filedAt?: string): { w: World; step: number | undefined } {
   const w = world()
   const src = srcDir(w.root, 1)

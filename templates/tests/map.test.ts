@@ -2,10 +2,10 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
-import { extract, type Node } from '../../../templates/extract.ts'
-import { drawn, excerpts } from '../../../templates/map.ts'
+import { extract, type Node } from '../extract.ts'
+import { drawn, excerpts } from '../map.ts'
 
-vi.mock('../../../templates/extract.ts', async (importOriginal) => ({ ...await importOriginal<object>(), compiled: () => [] }))
+vi.mock('../extract.ts', async (importOriginal) => ({ ...await importOriginal<object>(), compiled: () => [] }))
 
 const fixtures = join(import.meta.dirname, 'fixtures')
 const V = readFileSync(join(fixtures, 'V.sol'))

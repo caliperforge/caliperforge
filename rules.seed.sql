@@ -156,7 +156,6 @@ VALUES
   ('director', 'card', 'rules/roster/director.yaml', '780af3a5ae8db3fcac6d155a525dfd26749fd9641bc9be6c807254f330ea3d7a', '2026-10-04'),
   ('fetcher', 'card', 'rules/roster/fetcher.yaml', 'f5198e6882362d03cf445fbea067c11bde9d4a4fbe23353952cc5d86c1fa45a6', '2026-10-21'),
   ('fixer', 'card', 'rules/roster/fixer.yaml', 'a197eaa024e294db48bb47c44da925a5aff8b7fdd622036ebef68dc3b0efcdca', '2026-09-25'),
-  ('fizz_lean_generator', 'card', 'rules/roster/fizz_lean_generator.yaml', 'abb7b6f04998984f6d7d07f6df19d3c101ce680134d5758548283ae46aedeee9', '2026-10-28'),
   ('go_specialist', 'card', 'rules/roster/go_specialist.yaml', '82e7a06c787e46c9e188ac044522059a2fdbf9ae154942a60e9cd52fe5924707', '2026-09-24'),
   ('house_generator', 'card', 'rules/roster/house_generator.yaml', '0aff8f549bffb21dd7e864789dbdeb8d4041b98a0893f9581fd7d99168380880', '2026-10-16'),
   ('kotlin_specialist', 'card', 'rules/roster/kotlin_specialist.yaml', '87ce729aba64db19979d6246fcafa5f104cf258f6b65e9116106ef1ddd6cfd6d', '2026-09-17'),

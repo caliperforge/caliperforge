@@ -2,9 +2,9 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { layered } from '../../../templates/handoff.ts'
-import { sections } from '../../../templates/map.ts'
-import { type Item, met, misread, type ProbeReadings, reach, unlocated, unmet, written } from '../../../templates/reach.ts'
+import { layered } from '../handoff.ts'
+import { sections } from '../map.ts'
+import { type Item, met, misread, type ProbeReadings, reach, unlocated, unmet, written } from '../reach.ts'
 
 const fixtures = join(import.meta.dirname, 'fixtures')
 const REPORT = join(fixtures, 'reach_revert_report.json')

@@ -2,10 +2,10 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { below, compiled, type Node } from '../../../templates/extract.ts'
-import { layered } from '../../../templates/handoff.ts'
-import { selected, suited } from '../../../templates/map.ts'
-import { harnessed, misaimed, probed, type Suite, suite, unsourced } from '../../../templates/suite.ts'
+import { below, compiled, type Node } from '../extract.ts'
+import { layered } from '../handoff.ts'
+import { selected, suited } from '../map.ts'
+import { harnessed, misaimed, probed, type Suite, suite, unsourced } from '../suite.ts'
 
 const fixtures = join(import.meta.dirname, 'fixtures')
 const SELECTION = readFileSync(join(fixtures, 'entry-point-selection.json'), 'utf8')

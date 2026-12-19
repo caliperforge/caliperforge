@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { excerpts, LAYERS } from '../../../templates/map.ts'
-import { batches, collided, duplicated, inherits, packets, planned, unbatched } from '../../../templates/plan.ts'
-import { slices } from '../../../templates/slices.ts'
+import { excerpts, LAYERS } from '../map.ts'
+import { batches, collided, duplicated, inherits, packets, planned, unbatched } from '../plan.ts'
+import { slices } from '../slices.ts'
 
 const V = readFileSync(join(import.meta.dirname, 'fixtures/V.sol'), 'utf8')
 const CONTEXT = Object.entries({

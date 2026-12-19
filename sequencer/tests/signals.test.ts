@@ -1,9 +1,12 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { all } from '../../cli/inbox.ts'
 import { ofKind } from '../../store/events.ts'
+import { end, rewind } from '../../store/plans.ts'
 import { record, type SignalRow } from '../../store/signals.ts'
 import { started, words } from '../signals.ts'
-import { get, maybe, put } from '../workspace.ts'
+import { get, git, headSha, maybe, put, srcDir } from '../workspace.ts'
 import { plan, watched, world, type World } from './world.ts'
 
 const REVIEW = 'PRR_kwDOreview1'
@@ -98,6 +101,49 @@ test('a 5/5 bot review writes nothing', () => {
   expect(maybe(w.root, 1, 'refusal.md')).toBeNull()
   expect(asked(w)).toEqual([])
   expect(ofKind(w.db, 'reopened')).toEqual([])
+})
+
+const RULED = 'G11 overruled: handled at cited.ts:1\n'
+
+/** A done plan whose checkout is pushed, `findings` filed at `filedAt` (the checkout's HEAD by default) and a 4/5 review at that sha. */
+function pushed(findings: string, filedAt?: string): { w: World; step: number | undefined } {
+  const w = world()
+  const src = srcDir(w.root, 1)
+  writeFileSync(join(src, 'cited.ts'), 'export {}\n')
+  git(src, ['init', '-q'])
+  git(src, ['add', '-A'])
+  git(src, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'pushed'])
+  const head = filedAt ?? headSha(src)
+  put(w.root, 1, `findings-${head}.md`, findings)
+  put(w.root, 1, 'rulings.md', RULED)
+  rewind(w.db, 1, 7)
+  end(w.db, 1, 'done')
+  const row = record(w.db, { repo: 'acme/widget', pr: 7, kind: 'bot_review', author: 'greptile-apps[bot]', at: new Date().toISOString(),
+    external_id: `g@${head}`, score: 4, plan: 1, body: 'Confidence Score: 4/5', head })
+  if (row === null) throw new Error('signal not recorded')
+  return { w, step: started(w.db, row, w.root)?.step }
+}
+
+test('a review with every finding ruled at the pushed head holds', () => {
+  const { w, step } = pushed(`${FINDING}\n`)
+  expect(step).toBeUndefined()
+  expect(plan(w.db, 1)).toMatchObject({ step: 7, state: 'done' })
+  expect(maybe(w.root, 1, 'refusal.md')).toBeNull()
+  expect(asked(w)).toEqual([])
+  expect(ofKind(w.db, 'reopened')).toEqual([])
+  expect(ofKind(w.db, 'bot_review')).toEqual([{ plan: 1, kind: 'bot_review', actor: 'ruled', outcome: 'pass', message: 'acme/widget#7' }])
+})
+
+test('an unruled finding at the pushed head reopens at the build', () => {
+  const { w, step } = pushed(`${FINDING}\n- G12 cited.ts:1 Still open\n`)
+  expect(step).toBe(2)
+  expect(ofKind(w.db, 'reopened')).toEqual([{ plan: 1, kind: 'reopened', actor: 'bot_review', outcome: 'pass', message: 'acme/widget#7' }])
+})
+
+test('a ruled finding at another head reopens at the build', () => {
+  const { w, step } = pushed(`${FINDING}\n`, HEAD)
+  expect(step).toBe(2)
+  expect(ofKind(w.db, 'bot_review')).toEqual([])
 })
 
 test('D5 a comment, COMMENTED review or bot review reads nothing', () => {

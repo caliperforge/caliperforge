@@ -1,0 +1,6 @@
+- name: review_no_reopen
+  table: events
+  column: at
+  where: "kind = 'reopened' AND actor = 'bot_review' AND EXISTS (SELECT 1 FROM events c WHERE c.plan = events.plan AND c.kind = 'card_facts' AND c.actor = 'signoff' AND c.at > events.at)"
+  gap: 7d
+  expected: 0

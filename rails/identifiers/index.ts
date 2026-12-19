@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { subdirs, walk } from '../../checks/tree.ts'
+import { rowsUnder } from '../../sequencer/fence.ts'
 import { parse } from '../diff.ts'
 import type { Verdict } from '../record.ts'
 
@@ -23,7 +24,8 @@ interface Named {
 export function identifiers(root: string, text: string, diff = ''): Verdict {
   const ours = new Set(subdirs(root))
   const gone = new Set(parse(diff).filter((f) => f.deleted).map((f) => f.path))
-  const said = lines(text)
+  const rows = new Set(rowsUnder(text, '## Deleted'))
+  const said = lines(text).filter((l) => !rows.has(l.text.trim()))
   const missing = said.flatMap((l) => [...paths(root, ours, gone, l), ...adrs(root, l)])
   const spans = missing.map((m) => `text:${String(m.line)} identifier.unresolved`)
   const subject_digest = createHash('sha256').update(text).digest('hex')

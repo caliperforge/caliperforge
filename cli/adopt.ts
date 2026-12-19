@@ -1,11 +1,12 @@
 import { z } from 'zod'
-import { PR_BRANCH, put } from '../sequencer/workspace.ts'
+import { stanceOf } from '../sequencer/stance.ts'
+import { maybe, PR_BRANCH, put } from '../sequencer/workspace.ts'
 import { adoptedPlan, adoptTarget, heldPlan } from '../store/adopted.ts'
 import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { templatePriority } from '../store/lanes.ts'
-import { pipeNamed } from '../store/plans.ts'
-import { newestAccount } from '../store/targets.ts'
+import { held as hold, needsCeo, pipeNamed, planById } from '../store/plans.ts'
+import { newestAccount, setTargetState } from '../store/targets.ts'
 import { gh, ours, type Read } from './gh.ts'
 import { measure } from './measure.ts'
 import { parse } from './plan.ts'
@@ -53,13 +54,27 @@ export function adopt(db: Db, root: string, ref: string, today: string, read: Re
   const row = view(repo, no, read)
   const owner = row.headRepositoryOwner?.login
   if (!ours(owner)) throw new Error(`${ref} is pushed from ${owner ?? 'a deleted fork'}, not our fork`)
+  const stance = stanceOf(repo, row.number, read)
   const account = accountOf(db, repo, today, read)
   const target = adoptTarget(db, account, repo, row.number, row.url)
   const held = heldPlan(db, target)
   const plan = held ?? file(db, target, row)
-  put(root, plan, 'issue.md', packet(repo, row, read))
+  const ask = packet(repo, row, read)
+  put(root, plan, 'issue.md', ask)
   put(root, plan, PR_BRANCH, `${row.headRefName}\n`)
+  measured(db, root, target, plan, ask, stance)
   return { target, plan, repo, pr: row.number, url: row.url, fresh: held === null }
+}
+
+/** An adopted plan never stands at step 0, where `stood()` reads the stance, so adopt reads it here. */
+function measured(db: Db, root: string, target: number, plan: number, ask: string, { stance, says }: ReturnType<typeof stanceOf>): void {
+  const line = `ai stance: ${stance} — ${says}`
+  put(root, plan, 'ask.md', `${maybe(root, plan, 'ask.md') ?? ask}- ${line}\n`)
+  logged(db, { plan, kind: 'measure', actor: 'cf adopt', outcome: stance === 'closed' ? 'refuse' : 'pass', message: line, pointer: null, run: null })
+  if (stance !== 'closed') return
+  setTargetState(db, target, 'refused')
+  needsCeo(db, planById(db, plan), 'ai stance closed')
+  hold(db, plan, 'ceo', 'ai stance closed')
 }
 
 /** Ruling `adopt.issue_packet`: the ask a review rewound onto this plan reads it against. */

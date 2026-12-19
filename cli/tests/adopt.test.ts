@@ -4,12 +4,15 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { fresh } from '../../checks/sqlite.ts'
 import { capture } from '../../sequencer/capture.ts'
+import { drift } from '../../sequencer/drift.ts'
 import { opened } from '../../sequencer/push.ts'
 import { started, words } from '../../sequencer/signals.ts'
+import { REGISTRY } from '../../sequencer/tests/drifting.ts'
 import { drop, get, maybe, PR_BRANCH } from '../../sequencer/workspace.ts'
 import { approvalsOf, decide } from '../../store/approvals.ts'
 import { deliverablesOf, pushedRow } from '../../store/deliverables.ts'
 import { ofKind } from '../../store/events.ts'
+import { holdOf } from '../../store/holds.ts'
 import { SignalRow, since } from '../../store/signals.ts'
 import { addRule, type Db } from '../../store/index.ts'
 import { amend } from '../../store/lanes.ts'
@@ -30,10 +33,18 @@ const BRANCH = 'pay-kit-270-a1'
 
 const ADOPTED = '2026-09-18T09:09:00.000Z'
 
-/** The `gh` shapes adopt reads: the pull request, the issue it closes, and the three `cf measure` takes its pulse from. */
-function canned(log: string[] = [], linked: number | null = 270, owner = 'caliperforge'): Read {
+const UNSTATED = '- ai stance: unstated — no statement in 1 files, 0 maintainer comments, 0 outside merges in 90 days\n'
+
+const AI_STANCE = REGISTRY.filter((e) => e.name === 'ai_stance')
+
+/** The `gh` shapes adopt reads: the pull request, the issue it closes, the repo its stance is read from, and the three `cf measure` takes its pulse from. */
+function canned(log: string[] = [], linked: number | null = 270, owner = 'caliperforge', contributing = ''): Read {
   return (args) => {
     log.push(args.join(' '))
+    if (args[1] === `repos/${REPO}/git/trees/HEAD?recursive=1`) return { tree: [{ path: 'CONTRIBUTING.md', type: 'blob', sha: 'c1' }] }
+    if (args[1] === `repos/${REPO}/git/blobs/c1`) return { content: Buffer.from(contributing).toString('base64') }
+    if (args[0] === 'api') return []
+    if (args.includes('url,author,mergedBy,body')) return []
     if (args[0] === 'pr' && args[1] === 'view') {
       return { number: 282, url: URL, state: 'OPEN', title: 'add the pay button', body: 'the button, wired to the kit',
         closingIssuesReferences: linked === null ? [] : [{ number: linked }], headRefName: BRANCH, headRepositoryOwner: { login: owner } }
@@ -120,7 +131,9 @@ test('D3 opened reads the adopted url; a pushed row wins', () => {
 test('D4 a PR off another fork is refused and nothing written', () => {
   const db = fresh(schema)
   const dir = root()
-  expect(() => adopt(db, dir, `${REPO}#282`, TODAY, canned([], 270, 'outsider'))).toThrow('outsider')
+  const log: string[] = []
+  expect(() => adopt(db, dir, `${REPO}#282`, TODAY, canned(log, 270, 'outsider'))).toThrow('outsider')
+  expect(log).toHaveLength(1)
   expect(accountRows(db)).toEqual([])
   expect(targetRows(db)).toEqual([])
   expect(planRows(db)).toEqual([])
@@ -190,12 +203,46 @@ test('adopted PR maintainer comment goes back to the brief', () => {
   const db = fresh(schema)
   const dir = root()
   const plan = adopted(db, dir)
-  const packet = get(dir, plan, 'issue.md')
+  const seeded = get(dir, plan, 'ask.md')
   const note = SignalRow.parse(capture(db, () => view())[0])
   expect(started(db, note, dir)).toMatchObject({ template: 'pr_path', plan, step: 1 })
   expect(planById(db, plan)).toMatchObject({ step: 1, state: 'running' })
   expect(words(note)).toContain('one nit here')
-  expect(get(dir, plan, 'ask.md')).toBe(`${packet.trimEnd()}\n\n${words(note)}`)
+  expect(get(dir, plan, 'ask.md')).toBe(`${seeded.trimEnd()}\n\n${words(note)}`)
+})
+
+test('the stance is measured on adopt and again on a re-adopt', () => {
+  const db = fresh(schema)
+  const dir = root()
+  const { plan } = adopt(db, dir, `${REPO}#282`, TODAY, canned())
+  const packet = get(dir, plan, 'issue.md')
+  expect(get(dir, plan, 'ask.md')).toBe(`${packet}${UNSTATED}`)
+  expect(drift(db, AI_STANCE, new Date())).toEqual([])
+  adopt(db, dir, `${REPO}#282`, TODAY, canned([], 270, 'caliperforge', 'AI-assisted pull requests are welcome.'))
+  expect(get(dir, plan, 'ask.md')).toBe(`${packet}${UNSTATED}- ai stance: open — "AI-assisted pull requests are welcome." `
+    + `https://github.com/${REPO}/blob/HEAD/CONTRIBUTING.md#L1\n`)
+  expect(ofKind(db, 'measure').filter((e) => e.plan === plan).map((e) => [e.actor, e.outcome, e.message.slice(0, 16)]))
+    .toEqual([['cf adopt', 'pass', 'ai stance: unsta'], ['cf adopt', 'pass', 'ai stance: open ']])
+  expect(drift(db, AI_STANCE, new Date())).toEqual([])
+})
+
+test('a closed stance holds the plan and refuses the target', () => {
+  const db = fresh(schema)
+  const row = adopt(db, root(), `${REPO}#282`, TODAY, canned([], 270, 'caliperforge', 'We do not accept AI-generated code.'))
+  expect(ofKind(db, 'measure').filter((e) => e.plan === row.plan))
+    .toMatchObject([{ actor: 'cf adopt', outcome: 'refuse', message: expect.stringMatching(/^ai stance: closed — /) as unknown }])
+  expect(targetRow(db, row.target).state).toBe('refused')
+  expect(planById(db, row.plan).state).toBe('blocked_on_ceo')
+  expect(holdOf(db, row.plan)).toEqual({ held_by: 'ceo', held_why: 'ai stance closed' })
+})
+
+test('an unstated stance holds nothing', () => {
+  const db = fresh(schema)
+  const dir = root()
+  const row = adopt(db, dir, `${REPO}#282`, TODAY, canned())
+  expect(planById(db, row.plan)).toMatchObject({ state: 'done', step: 8 })
+  expect(holdOf(db, row.plan)).toEqual({ held_by: null, held_why: null })
+  expect(get(dir, row.plan, 'ask.md')).not.toContain('## Ask first')
 })
 
 test('the inherited thread is recorded and starts nothing', () => {

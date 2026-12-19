@@ -25,6 +25,8 @@ const url = (repo: string, no: number): string => `https://github.com/${repo}/pu
 
 /** The `gh` shapes `cf adopt` reads, for whichever pull request it is handed. */
 function canned(args: string[]): unknown {
+  if (args[0] === 'api') return args[1]?.endsWith('/git/trees/HEAD?recursive=1') ? { tree: [] } : []
+  if (args.includes('url,author,mergedBy,body')) return []
   if (args[0] === 'pr' && args[1] === 'view') {
     const [no, repo] = [Number(args[2]), String(args[4])]
     return { number: no, url: url(repo, no), state: 'OPEN', title: 't', body: 'b', closingIssuesReferences: [],

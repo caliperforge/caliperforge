@@ -19,9 +19,14 @@ const BRANCH = 'hello-v1'
 const git = (cwd: string, args: string[]): string =>
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, encoding: 'utf8' }).trim()
 
-const view = (): unknown => ({ number: 7, url: PR, state: 'OPEN', title: 'hello', closingIssuesReferences: [],
-  body: '- D1 add `hello()` in `src/hello.ts`\n- D2 a call with no name is refused\n',
-  headRefName: BRANCH, headRepositoryOwner: { login: 'caliperforge' } })
+/** The pull request, and a repo with no ai stance on record. */
+const view = (args: string[]): unknown => {
+  if (args[0] === 'api') return args[1]?.endsWith('/git/trees/HEAD?recursive=1') ? { tree: [] } : []
+  if (args.includes('url,author,mergedBy,body')) return []
+  return { number: 7, url: PR, state: 'OPEN', title: 'hello', closingIssuesReferences: [],
+    body: '- D1 add `hello()` in `src/hello.ts`\n- D2 a call with no name is refused\n',
+    headRefName: BRANCH, headRepositoryOwner: { login: 'caliperforge' } }
+}
 
 const pr = (): Pr => ({ number: 7, url: PR, state: 'OPEN', mergedAt: null, mergedBy: null, reviewDecision: null,
   comments: [], reviews: [], statusCheckRollup: [] })

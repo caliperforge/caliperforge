@@ -73,6 +73,32 @@ test('refuses a path neither on disk nor deleted', () => {
   expect(verdict.message).toContain('Atelier/Y.swift')
 })
 
+function made(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'cf-ids-'))
+  mkdirSync(join(dir, 'a'))
+  return dir
+}
+
+test('passes a ## Deleted row neither tree nor diff holds', () => {
+  for (const row of ['- a/made.rs', '- a/made.rs — built by mistake']) {
+    const verdict = identifiers(made(), `## Deleted\n${row}\n`)
+    expect(verdict.outcome).toBe('pass')
+    expect(verdict.spans).toEqual([])
+  }
+})
+
+test('refuses a ## Deleted path named again in prose', () => {
+  const verdict = identifiers(made(), 'removed a/made.rs as unused\n## Deleted\n- a/made.rs\n')
+  expect(verdict.spans).toEqual(['text:1 identifier.unresolved'])
+  expect(verdict.message).toContain('a/made.rs')
+})
+
+test('refuses a missing path outside ## Deleted', () => {
+  const verdict = identifiers(made(), 'see a/other.rs\n## Deleted\n- a/made.rs\n---\nsummary: x\n')
+  expect(verdict.spans).toEqual(['text:1 identifier.unresolved'])
+  expect(verdict.message).toContain('a/other.rs')
+})
+
 test('passes a folder named with or without a line', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cf-ids-'))
   mkdirSync(join(dir, 'lib', 'forge-std'), { recursive: true })

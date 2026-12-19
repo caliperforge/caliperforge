@@ -66,7 +66,7 @@ export function adopt(db: Db, root: string, ref: string, today: string, read: Re
   return { target, plan, repo, pr: row.number, url: row.url, fresh: held === null }
 }
 
-/** An adopted plan never stands at step 0, where `stood()` reads the stance, so adopt reads it here. */
+/** An adopted plan never stands at step 0, where `stood()` reads the stance. */
 function measured(db: Db, root: string, target: number, plan: number, ask: string, { stance, says }: ReturnType<typeof stanceOf>): void {
   const line = `ai stance: ${stance} — ${says}`
   put(root, plan, 'ask.md', `${maybe(root, plan, 'ask.md') ?? ask}- ${line}\n`)

@@ -56,6 +56,7 @@ VALUES
   ('rules/registry/14-web_specialist.yaml', 'card', 'rules/registry/14-web_specialist.yaml', '01d3bd111786bd34680cee256a90965a461f897db7dc8ec99a7041ea63aab779', '2026-10-04'),
   ('rules/registry/140-director_coo_hand_step.yaml', 'card', 'rules/registry/140-director_coo_hand_step.yaml', '9f487faee9d539caf2405318fcef3179be565484421a4b36133e76db20467115', '2026-12-18'),
   ('rules/registry/141-pr_base.yaml', 'card', 'rules/registry/141-pr_base.yaml', 'bf638699074fbcf19a6f58efaad9d3360e0c94acaded59b694634859c1002318', '2026-12-18'),
+  ('rules/registry/143-review_no_reopen.yaml', 'card', 'rules/registry/143-review_no_reopen.yaml', 'abba6d208974309838d71ab117e64b22cbabf1cfc6a7fc6ece986c74bf174ed3', '2026-12-19'),
   ('rules/registry/16-go_specialist.yaml', 'card', 'rules/registry/16-go_specialist.yaml', '32fc8ef01b468557067bf1257f3891070111dac4e54ccb421cb40ac68a8c47e0', '2026-10-04'),
   ('rules/registry/17-php_specialist.yaml', 'card', 'rules/registry/17-php_specialist.yaml', '210a675d79bf824f5297286fcd926021b2c6e9686bb00532c8c6fc9aa238f49e', '2026-10-04'),
   ('rules/registry/18-ruby_specialist.yaml', 'card', 'rules/registry/18-ruby_specialist.yaml', '03851af938777759dce6d5f89047e4e8e908c684556574ace7876e260255efa7', '2026-10-04'),

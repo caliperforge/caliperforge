@@ -308,6 +308,12 @@
   where: "kind = 'director' AND outcome = 'needs_coo' AND message LIKE 'ask_ceo held for coo: %'"
 - name: pr_base
   evidence: "each upstream pull request step 8 opened for a plan whose ask.md names `Base: <branch>` reads that branch as its baseRefName (gh pr view <url> --json baseRefName); expected none on the default branch"
+- name: review_no_reopen
+  table: events
+  column: at
+  where: "kind = 'reopened' AND actor = 'bot_review' AND EXISTS (SELECT 1 FROM events c WHERE c.plan = events.plan AND c.kind = 'card_facts' AND c.actor = 'signoff' AND c.at > events.at)"
+  gap: 7d
+  expected: 0
 - name: go_specialist
   table: runs
   column: at

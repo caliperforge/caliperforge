@@ -13,8 +13,9 @@ import { assembling } from './home.ts'
 import { WIRE, type Wire } from './push.ts'
 import { fixed } from './split.ts'
 import { threads } from './threads.ts'
+import { unruled } from './unruled.ts'
 import { shift } from './weekly.ts'
-import { maybe, put } from './workspace.ts'
+import { cloned, headSha, maybe, put, srcDir } from './workspace.ts'
 
 interface Started {
   signal: number
@@ -46,12 +47,25 @@ export function started(db: Db, signal: SignalRow, root?: string, wire: Wire = W
     const parent = planById(db, signal.plan)
     if (assembling(db, parent) !== null) return fix(db, signal, parent, root, wire)
   }
+  if (signal.kind === 'bot_review' && root !== undefined && ruledAt(root, signal)) {
+    logged(db, { plan: signal.plan, kind: 'bot_review', actor: 'ruled', outcome: 'pass', message: `${signal.repo}#${String(signal.pr)}`, pointer: `signals:${String(signal.id)}`, run: null })
+    return null
+  }
   const found = signal.kind === 'bot_review' && root !== undefined ? rowsAt(root, signal.plan, signal.head) : []
   const step = signal.kind === 'bot_review' ? (found.length > 0 ? BUILD_STEP : REVIEW_STEP) : signal.kind === 'ci_red' ? BUILD_STEP : BRIEF_STEP
   rewind(db, signal.plan, step)
   if (step === BRIEF_STEP) reasked(db, signal, signal.plan, root, wire.merged)
   else asked(db, signal, signal.plan, root, step, found)
   return { signal: signal.id, template: 'pr_path', plan: signal.plan, step }
+}
+
+function ruledAt(root: string, signal: SignalRow): boolean {
+  const { plan, head } = signal
+  if (plan === null || head === null) return false
+  const src = srcDir(root, plan)
+  if (!cloned(src) || headSha(src) !== head) return false
+  const { found, ruled } = unruled(root, plan, head, signal.body ?? '', /^G/)
+  return found > 0 && ruled.length === found
 }
 
 /** The fix part lands on `asm/<parent>`, the pull request's head; a part that cannot be filed leaves the words waiting on the parent for a person. */

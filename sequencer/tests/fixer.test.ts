@@ -543,7 +543,7 @@ test.each([
   expect(state(db)).toEqual({ state: ends, step: 4 })
 })
 
-const MEASURED = '---\ndid: added the **Measure:** and **Output:** lines to ask.md\nthen: return\nwhy: gather can run the fetcher now\n---\n'
+const MEASURED = '---\ndid: added the **Measure:** and **Output:** lines to ask.md\nthen: return\nwhy: gather can run the measurer now\n---\n'
 
 test('D1 research: the fixer adds the missing ask lines', async () => {
   const { db, home } = seeded('live')

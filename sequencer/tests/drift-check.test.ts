@@ -32,7 +32,7 @@ test('fresh', () => {
   event(d, '2026-10-02 10:00:00')
   expect(drift(d, [COO, { ...COO, name: 'six', gap: '24h' }], NOW)).toEqual([])
   expect(REGISTRY.map((e) => e.name)).toEqual(['director', 'fixer', 'swift_review', 'kotlin_review',
-    'python_review', 'ruby_review', 'rust_review', 'go_review', 'php_review', 'typescript_review', 'empty_repo_hold', 'split_measure_only', 'after_split_parent_met', 'github_read_bare_repo', 'greptile_cycle', 'maintainer_gated', 'signoff_one_card', 'signoff_commit_message','file_overlap_cross_repo', 'filed_resume_step', 'intake_swallow_once', 'fetcher_search', 'brief_writer', 'seed_no_overlap', 'brief_submodule_row', 'seat_tools_names_row', 'director_no_refile', 'limits_written', 'stale_cover', 'files_row_prose', 'rulings_private', 'text_review',
+    'python_review', 'ruby_review', 'rust_review', 'go_review', 'php_review', 'typescript_review', 'empty_repo_hold', 'split_measure_only', 'after_split_parent_met', 'github_read_bare_repo', 'greptile_cycle', 'maintainer_gated', 'signoff_one_card', 'signoff_commit_message','file_overlap_cross_repo', 'filed_resume_step', 'intake_swallow_once', 'brief_writer', 'seed_no_overlap', 'brief_submodule_row', 'seat_tools_names_row', 'director_no_refile', 'limits_written', 'stale_cover', 'files_row_prose', 'rulings_private', 'text_review',
     'writer_catchup', 'writer_log', 'writer_ship', 'writer_weekly', 'backup_prune', 'scratch_prune', 'director_widen_lane_cap', 'outbound_pr_guard', 'director_refile_family', 'rig_output_kept', 'handback_tree_moved', 'own_gradle_gate', 'npm_ci_before_go', 'memory_wait', 'tick_overlap', 'ci_private_actions', 'unstaged_deletion', 'deleted_rows', 'director_still_sweep', 'web_specialist', 'director_coo_hand_step', 'pr_base', 'deleted_prose', 'review_no_reopen', 'go_specialist', 'php_specialist', 'ruby_specialist', 'python_specialist', 'lua_specialist', 'rust_specialist', 'gardener', 'records', 'dispositions', 'proposals',
     'ratchet_refuse', 'intake', 'stuck_plans', 'science_pull', 'director_look', 'typescript_specialist',
     'daily_learnings', 'review_examples', 'director_fix_reach', 'tick_deps', 'watch', 'director_widen', 'target_parked_once', 'director_ceiling',
@@ -67,7 +67,7 @@ test('D4 a card opened without its sheet is seen', () => {
   expect(drift(d, REGISTRY, NOW).find((r) => r.name === 'card_facts')?.state).toBe('seen')
 })
 
-test('a hand-off with no step-2 or step-1 research build is seen', () => {
+test('a hand-off with no step-2 build within a day is seen', () => {
   const ruling = (d: Db, plan: number | null): number => logged(d, { plan, kind: 'director', actor: 'director', outcome: 'pass',
     message: "rule: x (out of the fixer's reach, so the builder takes it)", pointer: null, run: null }, '2026-10-02 10:00:00')
   const bare = db()
@@ -81,10 +81,10 @@ test('a hand-off with no step-2 or step-1 research build is seen', () => {
     return drift(d, REGISTRY, NOW).find((r) => r.name === 'rule_to_build')?.state
   }
   expect(state(2, 'typescript_specialist', '2026-10-02 12:00:00')).toBeUndefined()
-  expect(state(1, 'fetcher', '2026-10-02 12:00:00')).toBeUndefined()
+  expect(state(1, 'fetcher', '2026-10-02 12:00:00')).toBe('seen')
   expect(state(1, 'researcher', '2026-10-02 12:00:00')).toBe('seen')
   expect(state(1, 'measurer', '2026-10-02 12:00:00')).toBe('seen')
-  expect(state(1, 'fetcher', '2026-10-03 11:00:00')).toBe('seen')
+  expect(state(2, 'typescript_specialist', '2026-10-03 11:00:00')).toBe('seen')
 })
 
 test('a director run speaks if its event lands before other seats', () => {

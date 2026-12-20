@@ -17,7 +17,7 @@ import { fire, packet, planRow, refuse } from '../index.ts'
 import { digest, expected, listed, load, registered, rules, Seat, seat } from '../rules.ts'
 
 const root = join(import.meta.dirname, '../..')
-const SEATS = ['account_lead', 'brief_writer', 'claims_checker','design_lead', 'director', 'fetcher', 'fixer', 'go_specialist', 'house_generator', 'kotlin_specialist',
+const SEATS = ['account_lead', 'brief_writer', 'claims_checker','design_lead', 'director', 'fixer', 'go_specialist', 'house_generator', 'kotlin_specialist',
   'lua_specialist', 'outside_specialist', 'php_specialist', 'precedent_writer', 'python_specialist', 'ruby_specialist', 'rust_specialist',
   'shape_compare', 'solana_specialist', 'solidity_specialist', 'swift_specialist', 'text_review', 'typescript_specialist', 'web_specialist', 'writer']
 const cwd = '/tmp/cf-seat'
@@ -59,7 +59,7 @@ test('ours writes all but .cf/; a stranger\'s keeps write_paths', () => {
 test('D3: an absolute fence admits only writes under it', () => {
   const work = mkdtempSync(join(tmpdir(), 'cf-work-'))
   const out = join(work, 'rubin-post')
-  const p = packet(seat(root, 'fetcher').manifest, 'p', 't', 'i', cwd, TRANSCRIPT, false, [out])
+  const p = packet(seat(root, 'typescript_specialist').manifest, 'p', 't', 'i', cwd, TRANSCRIPT, false, [out])
   for (const path of [`${out}/data.json`, `${out}/fetch.ts`]) expect(p.refuse(path)).toBeNull()
   for (const path of ['cli/x.ts', join(work, 'other/x'), '/etc/x']) expect(p.refuse(path)).toMatchObject({ origin_ref: 'seat.write_paths' })
 })
@@ -277,8 +277,8 @@ test('every other worktree or init shape is refused', () => {
   }
 })
 
-test('the fetcher dispatches one workflow on main of our repo', () => {
-  const p = held(seat(root, 'fetcher').manifest.tools)
+test('gh workflow run dispatches one workflow on main of our repo', () => {
+  const p = held(['Bash(gh workflow run:*)'])
   const run = 'gh workflow run keychain-runbook.yml --repo caliperforge/ledger-rig --ref main'
   for (const command of [run, 'gh workflow run keychain-runbook --repo caliperforge/ledger-rig --ref main']) {
     expect(gate(p, bash(command))).toEqual({ continue: true })

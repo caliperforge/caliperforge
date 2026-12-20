@@ -16,7 +16,7 @@ import { kept, rehearsed, type Rehearsal } from './findings.ts'
 import { mended } from './mended.ts'
 import { rehearsalBranch } from './push.ts'
 import { claimed, released } from './split.ts'
-import { ongoing, relisted, unlisted } from './unlisted.ts'
+import { OFF, relisted, unlisted } from './unlisted.ts'
 import { cause, closed, firstLine, gone, polled } from './unpolled.ts'
 import { waits } from './wave.ts'
 import { cloned, FORK, repoName, srcDir } from './workspace.ts'
@@ -66,7 +66,7 @@ export function intake(db: Db, root: string, read: Read): string[] {
       relisted(db, repo)
     } catch (error) {
       const line = unlisted(repo, error)
-      if (!ongoing(db, repo, line)) logged(db, { plan: null, kind: 'swallowed', actor: 'intake', outcome: 'pass', message: line, pointer: repo, run: null })
+      logged(db, { plan: null, kind: 'swallowed', actor: 'intake', outcome: 'pass', message: line, pointer: repo, run: null }, null, OFF)
       lines.push(line)
     }
   }

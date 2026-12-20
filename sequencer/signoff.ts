@@ -41,6 +41,12 @@ export interface Signed { plan: number; card: number; did: 'opened' | 'adopted' 
 
 const FILE = 'signoff'
 
+/** `<digest> <ISO time>`, written before `desk.open` and dropped after `save`: a card listed at that digest is the one our failed create made. */
+const FILING = 'signoff.filing'
+
+/** How long a card our create may have made can stay missing from `desk.listed()` before the tick files again. */
+const PENDING = 10 * 60_000
+
 /**
  * Step 2 is the build in templates/pr-path.ts: the words of a `no` go to whoever can change the code. The
  * approval row's reason is a slug (`approvals.reason` is checked); the words themselves go in `refusal.md`.
@@ -66,9 +72,9 @@ function one(db: Db, root: string, card: Card, desk: Desk, read: Read, now: Date
   const kept = keptOf(root, card.id)
   if (kept !== null && kept.digest !== card.digest) {
     if (!kept.shut) desk.close(kept.no, 'Superseded: a new round changed the head. The next card replaces this one.')
-    return [{ plan: card.id, card: kept.no, did: 'superseded' }, opening(db, root, card, desk, read, now)]
+    return [{ plan: card.id, card: kept.no, did: 'superseded' }, ...opening(db, root, card, desk, read, now)]
   }
-  if (kept === null) return [opening(db, root, card, desk, read, now)]
+  if (kept === null) return opening(db, root, card, desk, read, now)
   if (kept.shut) {
     const other = unkept(db, root, card.id, desk)
     if (other === null) return []
@@ -124,24 +130,29 @@ function rehearsalOf(db: Db, root: string, plan: number, desk: Desk): { fork: st
   return { fork, no: desk.rehearsal(fork, rehearsalBranch(root, plan)) }
 }
 
-function opening(db: Db, root: string, card: Card, desk: Desk, read: Read, now: Date): Signed {
+function opening(db: Db, root: string, card: Card, desk: Desk, read: Read, now: Date): Signed[] {
+  const [digest, at] = (maybe(root, card.id, FILING) ?? '').trim().split(' ')
+  const filing = digest === card.digest ? Date.parse(at ?? '') : null
   const found = same(db, root, card.id, card.digest, desk)
-  if (found !== undefined) {
+  if (found !== undefined && filing === null) {
     save(root, card.id, { no: found.no, digest: card.digest, url: found.url, shut: false })
     logged(db, { plan: card.id, kind: 'card_adopted', actor: 'signoff', outcome: 'refuse',
       message: `#${String(found.no)} already open at ${card.digest.slice(0, 12)}`, pointer: found.url, run: null })
-    return { plan: card.id, card: found.no, did: 'adopted' }
+    return [{ plan: card.id, card: found.no, did: 'adopted' }]
   }
-  const body = bodyFor(db, root, card, desk, read)
-  const made = desk.open(titleFor(db, root, card.id), body)
+  if (found === undefined && filing !== null && now.getTime() - filing < PENDING) return []
+  const body = found?.body ?? bodyFor(db, root, card, desk, read)
+  if (found === undefined) put(root, card.id, FILING, `${card.digest} ${now.toISOString()}\n`)
+  const made = found ?? desk.open(titleFor(db, root, card.id), body)
   const sheeted = body.startsWith('**Fact sheet**')
   logged(db, { plan: card.id, kind: 'card_facts', actor: 'signoff', outcome: sheeted ? 'pass' : 'refuse',
     message: sheeted ? 'with fact sheet' : 'without fact sheet', pointer: made.url, run: null })
   const flagged = [['open_findings', unruled(root, card.id, headOf(root, card.id).sha).open], ['skipped_tests', tested(diffOf(root, card.id)).skipped]] as const
   for (const [kind, all] of flagged) if (all.length > 0) logged(db, { plan: card.id, kind, actor: 'signoff', outcome: 'refuse', message: all.join(' '), pointer: made.url, run: null })
   save(root, card.id, { no: made.no, digest: card.digest, url: made.url, shut: false })
+  drop(root, card.id, FILING)
   tell(root, card, 'signoff', `sign it off: ${made.url}`, now)
-  return { plan: card.id, card: made.no, did: 'opened' }
+  return [{ plan: card.id, card: made.no, did: 'opened' }]
 }
 
 /** A card whose plan left step 7 some other way -- signed at the terminal, or sent back for a round -- is closed, not left to be answered. */

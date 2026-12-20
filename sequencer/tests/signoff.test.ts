@@ -357,6 +357,32 @@ test('an open card at this digest is adopted, not filed again', async () => {
   expect(eventsOf(w.db, 1, 'card_adopted')).toEqual([{ actor: 'signoff', outcome: 'refuse', message: `#70 already open at ${digest.slice(0, 12)}` }])
 })
 
+test('a card a failed create made is opened, not filed again', async () => {
+  const w = await AT_BATCH()
+  drop(w.root, 1, 'signoff')
+  const digest = plan(w.db, 1).head_digest ?? ''
+  const desk = fake()
+  const [open, listed] = [desk.open, desk.listed]
+  let [failing, hidden] = [true, true]
+  desk.open = (title, body) => {
+    const made = open(title, body)
+    if (failing) { failing = false; throw Object.assign(new Error('Command failed: gh issue create'), { stderr: 'HTTP 502\n' }) }
+    return made
+  }
+  desk.listed = () => listed().filter((c) => !hidden || c.no !== 100)
+  const now = new Date()
+  expect([signoffs(w.db, w.root, desk, none, now), signoffs(w.db, w.root, desk, none, now)]).toEqual([[], []])
+  hidden = false
+  expect(signoffs(w.db, w.root, desk, none, now)).toEqual([{ plan: 1, card: 100, did: 'opened' }])
+  expect(desk.log).toEqual(['open 100'])
+  expect(signoffFile(w)).toBe(`100 ${digest} https://github.com/${SIGNOFF}/issues/100\n`)
+  expect(eventsOf(w.db, 1, 'card_adopted')).toEqual([])
+  drop(w.root, 1, 'signoff')
+  put(w.root, 1, 'signoff.filing', `${digest} ${now.toISOString()}\n`)
+  hidden = true
+  expect(signoffs(w.db, w.root, desk, none, new Date(now.getTime() + 10 * 60_000))).toEqual([{ plan: 1, card: 101, did: 'opened' }])
+})
+
 test('an open card at another digest is superseded, not adopted', async () => {
   const w = await AT_BATCH()
   const old = 'f'.repeat(64)

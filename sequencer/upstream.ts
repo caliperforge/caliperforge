@@ -80,7 +80,7 @@ function fetched(db: Db, plan: number, args: Pin, read: Read, actor: string, lis
   const encoded = args.path.split('/').map(encodeURIComponent).join('/')
   const answer = read(['api', `repos/${slug}/contents/${encoded}?ref=${args.sha}`])
   if (!listing && Array.isArray(answer)) throw new Error(`${args.path} is a folder; list each file, not the folder`)
-  const got = listing || Array.isArray(answer) || File.parse(answer).size <= CAP ? body(answer, range)
+  const got = listing || File.parse(answer).size <= CAP ? body(answer, range)
     : range === undefined ? blob(read, slug, answer) : ranged(blob(read, slug, answer).toString('utf8'), ...range)
   const sha256 = createHash('sha256').update(got).digest('hex')
   const part = range === undefined ? '' : ` lines ${String(range[0])}-${String(range[1])}`

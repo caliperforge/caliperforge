@@ -183,6 +183,37 @@ test('a failing home logs once a spell; a listing ends the spell', () => {
   expect(ofKind(db, 'back').map((e) => ({ actor: e.actor, message: e.message }))).toEqual([{ actor: 'intake', message: REPO }])
 })
 
+test('two intake passes at once log one swallowed for the spell', () => {
+  const db = piped()
+  let threw = false
+  let raced = false
+  const read: Read = (args) => {
+    try {
+      return failing(TLS)(args)
+    } catch (error) {
+      threw = true
+      throw error
+    }
+  }
+  const racing = new Proxy(db, {
+    get: (target, key) => {
+      if (key === 'prepare') {
+        return (sql: string) => {
+          if (threw && !raced && sql.includes('INSERT INTO events')) {
+            raced = true
+            intake(db, root, failing(TLS))
+          }
+          return target.prepare(sql)
+        }
+      }
+      const value: unknown = Reflect.get(target, key)
+      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value
+    },
+  })
+  intake(racing, root, read)
+  expect(swallowed(db)).toEqual([`${REPO}: ${TLS.message}`])
+})
+
 test('a throwing parent read skips and names that issue alone', () => {
   const db = piped()
   const read = canned(TWO)

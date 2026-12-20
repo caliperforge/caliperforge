@@ -57,8 +57,8 @@ export function vendored(db: Db, root: string, plan: number, read: Read = gh): O
       }
     } catch (e) {
       const note = `vendor: ${row}: ${(e as Error).message}`
-      logged(db, { plan, kind: 'vendor', actor: 'machine', outcome: 'needs_ceo', message: note, pointer: null, run: null })
-      return { outcome: 'needs_ceo', spans: [row], note }
+      logged(db, { plan, kind: 'vendor', actor: 'machine', outcome: 'needs_coo', message: note, pointer: null, run: null })
+      return { outcome: 'needs_coo', spans: [row], note }
     }
   }
   files.forEach(([, to, got]) => { mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, got) })
@@ -79,7 +79,8 @@ function fetched(db: Db, plan: number, args: Pin, read: Read, actor: string, lis
   const range = args.lines === undefined ? undefined : spanOf(args.lines)
   const encoded = args.path.split('/').map(encodeURIComponent).join('/')
   const answer = read(['api', `repos/${slug}/contents/${encoded}?ref=${args.sha}`])
-  const got = listing || Array.isArray(answer) || File.parse(answer).size <= CAP ? body(answer, listing, range)
+  if (!listing && Array.isArray(answer)) throw new Error(`${args.path} is a folder; list each file, not the folder`)
+  const got = listing || Array.isArray(answer) || File.parse(answer).size <= CAP ? body(answer, range)
     : range === undefined ? blob(read, slug, answer) : ranged(blob(read, slug, answer).toString('utf8'), ...range)
   const sha256 = createHash('sha256').update(got).digest('hex')
   const part = range === undefined ? '' : ` lines ${String(range[0])}-${String(range[1])}`
@@ -110,8 +111,7 @@ function spanOf(lines: string): [number, number] {
   return [from, to]
 }
 
-function body(got: unknown, listing: boolean, range?: [number, number]): Buffer {
-  if (Array.isArray(got) && !listing) throw new Error('a directory listing, not a file')
+function body(got: unknown, range?: [number, number]): Buffer {
   if (Array.isArray(got) && range !== undefined) throw new Error('lines on a directory listing')
   if (Array.isArray(got)) return Buffer.from(Listing.parse(got).map((e) => `${e.type}\t${e.path}\t${String(e.size)}`).join('\n'))
   const file = File.parse(got)

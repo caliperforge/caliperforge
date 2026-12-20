@@ -229,7 +229,7 @@ test.each([
   const db = seeded()
   const root = briefed(`## Vendored\n\n${ranged(lines)}\n\n`)
   const { asked, read } = upstream()
-  expect(vendored(db, root, 7, read)).toMatchObject({ outcome: 'needs_ceo', note: `vendor: ${ranged(lines)}: ${why}` })
+  expect(vendored(db, root, 7, read)).toMatchObject({ outcome: 'needs_coo', note: `vendor: ${ranged(lines)}: ${why}` })
   expect(asked).toHaveLength(reads)
   expect(readdirSync(srcDir(root, 7))).toEqual([])
 })
@@ -322,7 +322,7 @@ test.each([
   local('~/cf_work/2519/dir', 'v'),
   local('~/cf_work/2519/tree', 'a.ts'),
   local('~/cf_work/2519/tree', 'test/fixture'),
-])('%s is held for the CEO with no file written', (row) => {
+])('%s is held for the COO with no file written', (row) => {
   const db = seeded()
   worked()
   const root = briefed(`## Vendored\n\n${GOOD}\n${local('~/cf_work/2519/medusa.log')}\n${row}\n\n`)
@@ -330,7 +330,19 @@ test.each([
   writeFileSync(join(srcDir(root, 7), 'a.ts'), '')
   const { read } = upstream()
   const held = vendored(db, root, 7, read)
-  expect(held).toMatchObject({ outcome: 'needs_ceo', spans: [row] })
+  expect(held).toMatchObject({ outcome: 'needs_coo', spans: [row] })
   expect(held?.note.startsWith(`vendor: ${row}: `)).toBe(true)
+  expect(planEvents(db, 7).filter((e) => e.kind === 'vendor')).toMatchObject([{ actor: 'machine', outcome: 'needs_coo' }])
   expect(readdirSync(srcDir(root, 7), { recursive: true }).sort()).toEqual(['a.ts', 'lib'])
+})
+
+test.each([
+  [`- \`lib\` — github.com/caliperforge/sky-schema@${PIN} schema/object.json`, 'lib'],
+  [`- \`a.json\` — github.com/caliperforge/sky-schema@${PIN} schema`, 'schema'],
+])('%s is refused as a folder', (row, folder) => {
+  const db = seeded()
+  const root = briefed(`## Vendored\n\n${row}\n\n`)
+  mkdirSync(join(srcDir(root, 7), 'lib'))
+  const { read } = upstream()
+  expect(vendored(db, root, 7, read)?.note).toBe(`vendor: ${row}: ${folder} is a folder; list each file, not the folder`)
 })

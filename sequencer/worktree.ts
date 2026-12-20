@@ -31,6 +31,7 @@ function placed(src: string, path: string): void {
     const at = parts.slice(0, i).join('/')
     const stat = lstatSync(join(src, at), { throwIfNoEntry: false })
     const last = i === parts.length
+    if (last && stat?.isDirectory() === true) throw new Error(`${at} is a folder; list each file, not the folder`)
     if (stat !== undefined && !(last ? stat.isFile() : stat.isDirectory())) throw new Error(`${at} is not a regular ${last ? 'file' : 'folder'}`)
   }
 }

@@ -67,14 +67,14 @@ const ASKED = '**Question:** what is the cap?\n**Would be wrong if:** a page nam
 test('seat label beats lane template; lane:research is refused', () => {
   const db = piped()
   const rows = [
-    { ...ISSUE, number: 30, url: `${URL.slice(0, -2)}30`, labels: ['lane:comms', 'seat:kotlin_specialist'] },
+    { ...ISSUE, number: 30, url: 'https://github.com/caliperforge/comms/issues/30', labels: ['lane:comms', 'seat:kotlin_specialist'] },
     { ...ISSUE, number: 31, url: `${URL.slice(0, -2)}31`, labels: ['lane:research'], body: ASKED },
   ]
-  expect(add(db, root, 'caliperforge/caliperforge#30', 'ceo', 'internal', canned(rows)))
+  expect(add(db, root, 'caliperforge/comms#30', 'ceo', 'internal', canned(rows)))
     .toMatchObject({ lane: 'comms', seat: 'kotlin_specialist' })
   expect(add(db, root, 'caliperforge/caliperforge#31', 'ceo', 'internal', canned(rows)))
     .toMatchObject({ plan: null, state: 'refused', origin: { origin_kind: 'ruling', origin_ref: 'plan.lane_label' } })
-  expect(allPlans(db).map((p) => p.template)).toEqual(['comms'])
+  expect(allPlans(db).map((p) => p.template)).toEqual(['pr_path'])
 })
 
 test('no lane label refuses with a ruling naming each label to add', () => {

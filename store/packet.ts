@@ -8,6 +8,12 @@ export function packetOf(db: Db, plan: number) {
   const minutes = zone(db)
   const { title } = db.prepare('SELECT title FROM plans WHERE id = ?').get(plan) as { title: string | null }
   const day = /\d{4}-\d{2}-\d{2}$/.exec(title ?? '')?.[0] ?? new Date(Date.now() + minutes * 60000).toISOString().slice(0, 10)
+  return dayOf(db, day)
+}
+
+/** What was learned, merged, drifted, decided, landed and refused on the local date `day`. */
+export function dayOf(db: Db, day: string) {
+  const minutes = zone(db)
   const learned = db.prepare('SELECT items FROM desk_learnings WHERE date = ?').get(day) as { items: string } | undefined
   const merged = db.prepare(`SELECT s.repo || '#' || s.pr FROM signals s JOIN plans p ON p.id = s.plan
     WHERE s.kind = 'merge' AND p.origin IS NULL AND date(s.at, ?) = ? ORDER BY s.id`).pluck().all(`${String(minutes)} minutes`, day) as string[]

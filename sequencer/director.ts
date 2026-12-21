@@ -228,7 +228,7 @@ function text(db: Db, root: string, plan: PlanRow, tried?: string, fence?: strin
   const at = (name: string): string => maybe(root, plan.id, name) ?? 'none'
   return [
     `# Job\n\nplan ${String(plan.id)}, state ${plan.state}, step ${String(plan.step)}, lane ${plan.lane ?? '-'}, ${plan.origin ?? 'no ticket'}${plan.wait_reason === null ? '' : `, waiting on ${plan.wait_reason}`}`,
-    `# Moves\n\n${plan.wait_reason === 'lane_over_cap' ? `${MOVES.filter((m) => m !== 'widen').join(', ')}\n\nwaits on lane_over_cap: only lanes.dial or the band frees it` : MOVES.join(', ')}`,
+    `# Moves\n\n${[...MOVES, ...(plan.step === 1 ? ['split'] : [])].filter((m) => m !== 'widen' || plan.wait_reason !== 'lane_over_cap').join(', ')}${plan.wait_reason === 'lane_over_cap' ? '\n\nwaits on lane_over_cap: only lanes.dial or the band frees it' : ''}`,
     `# Stop\n\n${maybe(root, plan.id, 'refusal.md') ?? at('question.md')}`,
     ...(maybe(root, plan.id, 'sweep.md') === null ? [] : [`# Sweep\n\n${at('sweep.md')}`]),
     ...(capStop(db, plan.id) ? [at('director.md')] : []),

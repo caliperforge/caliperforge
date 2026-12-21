@@ -13,15 +13,13 @@ export const LANES = ['machine', 'loupe', 'comms', 'bench', 'site', 'rubin', 'fu
 
 export type Lane = typeof LANES[number]
 
-type Template = 'pr_path' | 'comms'
-
 /**
  * Each lane in one place: the template it files on, the seat that template falls to when no `seat:`
  * label names one, the repo its jobs build and land in, and the pipe they queue on.
  */
-export const LANE: Record<Lane, { template: Template; seat: string; home: string; pipe: string }> = {
+export const LANE: Record<Lane, { template: 'pr_path'; seat: string; home: string; pipe: string }> = {
   machine: { template: 'pr_path', seat: 'typescript_specialist', home: 'caliperforge/caliperforge', pipe: 'internal' },
-  comms: { template: 'comms', seat: 'typescript_specialist', home: 'caliperforge/caliperforge', pipe: 'internal' },
+  comms: { template: 'pr_path', seat: 'typescript_specialist', home: 'caliperforge/comms', pipe: 'internal' },
   bench: { template: 'pr_path', seat: 'solidity_specialist', home: 'caliperforge/fuzz-bench', pipe: 'bench' },
   site: { template: 'pr_path', seat: 'web_specialist', home: 'caliperforge/site', pipe: 'site' },
   loupe: { template: 'pr_path', seat: 'web_specialist', home: 'caliperforge/atelier-web', pipe: 'loupe' },

@@ -162,7 +162,13 @@ function queuedOverCap() {
   return seed
 }
 
-const run = (db: Db, home: string, reply: string, posted: string[] = []) =>
+function stepOne() {
+  const seed = seeded('1')
+  seed.db.exec('UPDATE plans SET step = 1 WHERE id = 7')
+  return seed
+}
+
+const run =(db: Db, home: string, reply: string, posted: string[] = []) =>
   cooLite(db, home, row(db), stub(reply), now, (t) => void posted.push(t), wire())
 
 const LONG = { timeout: 90_000 }
@@ -231,7 +237,7 @@ const prompted = async (db: Db, home: string) => {
 }
 
 const MOVES = [...Object.keys(REPLY).map((move) => ({ move, seed: () => seeded('1') })),
-  ...['rule', 'waive', 'split', 'park'].map((move) => ({ move, seed: capStop }))]
+  ...['rule', 'waive', 'split', 'park'].map((move) => ({ move, seed: capStop })), { move: 'split', seed: stepOne }]
 
 async function twinned() {
   for (const { move, seed } of MOVES) {
@@ -899,7 +905,7 @@ async function widenOn(db: Db, home: string, posted: string[] = []) {
 async function widens() {
   const { db, home } = seeded('1')
   const was = widths(db)
-  await run(db, home, WIDEN)
+  expect((await widenOn(db, home)).moves).toBe(OFFERED)
   expect(pipeOf(db, 99).max_concurrent).toBe(2)
   expect(widened(db)).toEqual([{ plan: 7, step: 4, wait_reason: 'blocked_on_ceo', verb: 'widen', why: 'the wake pipe is full',
     evidence: 'wake width 1 → 2', tokens: 0 }])
@@ -937,6 +943,15 @@ async function widens() {
   expect(ofKind(queued.db, 'return')).toEqual([])
 }
 
+async function splitOffered() {
+  const first = stepOne()
+  expect((await widenOn(first.db, first.home)).moves).toBe(`${OFFERED}, split`)
+  const lane = stepOne()
+  lane.db.exec("UPDATE plans SET wait_reason = 'lane_over_cap' WHERE id = 7")
+  expect((await widenOn(lane.db, lane.home)).moves)
+    .toBe(`${OFFERED.replace('widen, ', '')}, split\n\nwaits on lane_over_cap: only lanes.dial or the band frees it`)
+}
+
 async function droppedOnce() {
   const { db, home } = seeded('1')
   db.exec("UPDATE plans SET wait_reason = 'lane_over_cap' WHERE id = 7")
@@ -953,6 +968,7 @@ async function droppedOnce() {
 describe('widen', () => {
   test('a widen grows the pipe by one, up to 8 wide', LONG, widens)
   test('a lane_over_cap widen dropped twice a day logs once', LONG, droppedOnce)
+  test('a stop at step 1 offers split after the other moves', LONG, splitOffered)
 })
 
 async function handsOff() {

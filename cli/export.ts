@@ -4,13 +4,15 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { FORK, OPERATOR } from '../sequencer/workspace.ts'
+import { zone } from '../store/lanes.ts'
 import { metric, METRICS, reader } from '../store/metrics.ts'
+import { dayOf } from '../store/packet.ts'
 import type { Cli } from './cf-lanes.ts'
 import { gh, type Read } from './gh.ts'
 
 const SPLIT = 'input is input_tokens less cache_write_tokens, since input_tokens counts cache writes; cache_read, cache_write and output are their own columns; total is input_tokens + cache_read_tokens + output_tokens, the sum of the four.'
 
-const PROSE: Record<keyof typeof METRICS | 'outside_prs' | 'outside_pr_list',{ title: string; unit: string; definition: string; caveat: string }> = {
+const PROSE: Record<keyof typeof METRICS | 'activity' | 'outside_prs' | 'outside_pr_list',{ title: string; unit: string; definition: string; caveat: string }> = {
   daily_activity: { title: 'Daily activity', unit: 'runs and tokens per UTC day',
     definition: `Every agent run, by the UTC day it was recorded, from the first run's day to today. ${SPLIT}`,
     caveat: 'A day with no runs is a row of zeros, and today is a partial day.' },
@@ -35,6 +37,9 @@ const PROSE: Record<keyof typeof METRICS | 'outside_prs' | 'outside_pr_list',{ t
   loop_counts: { title: 'Refusals and self-fixes', unit: 'landed jobs, refusals and fix tickets per period',
     definition: "One row per Monday week holding a landed job, then all time, then the 7 UTC days to today. A landed job is a plan in the done state with at least one run, on the UTC day of its newest run. A landed job counts as caliperforge when its target repository's owner is caliperforge or it has no target, and as outside otherwise. Refusals leave out blips, checkouts the network failed: a first-pass job had none, and a rebuilt one had at least one and two or more build runs. Fix tickets are the issues the director filed, the issues the fixer filed, and the origins of plans queued for a repeated stop, each counted once; one has landed when a done plan has it as its origin. Language notes count by the day they were kept, and drift fixes by the day the finding closed as fixed.",
     caveat: 'A fix ticket counts on the day it was first filed, and a period with no landed job has no ratios.' },
+  activity: { title: 'Activity', unit: 'events per local day',
+    definition: "One row per local day for the 14 days to today, oldest first: the day, the lessons logged that day, the pull requests merged outside a ticket, the drift tickets opened, the director's decisions, the plans whose head the gates approved, and the refusals, blips left out.",
+    caveat: 'Days are local to the tick, so today is a partial day. Titles, reasons and lessons are as they were recorded.' },
   outside_prs: { title: 'Outside pull requests', unit: 'pull requests',
     definition: 'Every pull request we opened outside caliperforge, from GitHub search, one row each: its state (merged, closed, approved when open with an approving review, else open), the class of its repository, and the month it was opened.',
     caveat: 'Search reaches at most 1000 pull requests, and a repository missing from the hand-kept class map counts as other.' },
@@ -129,6 +134,10 @@ export function exported(path: string, dir: string, now: Date, read: Read = gh):
     const today = now.toISOString().slice(0, 10)
     const { classes, fields } = Maps.parse(parse(readFileSync(join(import.meta.dirname, '../rules/repo-classes.yaml'), 'utf8')))
     const files = (Object.keys(METRICS) as (keyof typeof METRICS)[]).map((name) => file(dir, name, metric(db, METRICS[name], today)))
+    const local = Date.parse(new Date(now.getTime() + zone(db) * 60000).toISOString().slice(0, 10))
+    const days = [...Array(14).keys()].map((n) => new Date(local - (13 - n) * 86_400_000).toISOString().slice(0, 10))
+    files.push(file(dir, 'activity', { columns: ['day', 'learned', 'merged', 'drift', 'decisions', 'landed', 'refusals'],
+      rows: days.map((d) => Object.values(dayOf(db, d))) }))
     files.push(file(dir, 'outside_prs', outside(read, classes)))
     files.push(file(dir, 'outside_pr_list', listed(read, fields), ['title', 'repo_description']))
     mkdirSync(join(dir, 'data'), { recursive: true })

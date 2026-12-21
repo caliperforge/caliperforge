@@ -1,11 +1,12 @@
 import type { Command } from 'commander'
 import { readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { openings } from '../precedents/openings.ts'
 import { claudeAgentSdk } from '../providers/claude-agent-sdk/index.ts'
 import { self } from '../rails/tight/index.ts'
 import { fire } from '../runner/index.ts'
 import { holder } from '../sequencer/heavy.ts'
+import { disk } from '../sequencer/memory.ts'
 import { relabel } from '../sequencer/priority.ts'
 import { liveTree, SIGNOFF } from '../sequencer/workspace.ts'
 import { dump, migrate, open as openDb, type Db } from '../store/index.ts'
@@ -37,7 +38,7 @@ import { desk, gh } from './gh.ts'
 import { greptileLine } from './greptile.ts'
 import { write as writeMap } from './map.ts'
 import { ack, line, unread } from './inbox.ts'
-import { memorySection } from './memory.ts'
+import { diskLine, memorySection } from './memory.ts'
 import { openingLines } from './openings.ts'
 import { outsideSection } from './outside.ts'
 import { refusalDays, refusalSection } from './refusals.ts'
@@ -226,7 +227,7 @@ function briefs(cf: Command, { root, db, out }: Cli): void {
     out(staffingSection(unstaffed(root)))
     out(laneLine(lanes(handle, hhmm(handle))))
     out(waitLine(waits(handle)) + fileWaits(overlapWaits(handle)))
-    out(heavySection(holder(), new Date()) + memorySection(lastSpell(handle)))
+    out(heavySection(holder(), new Date()) + memorySection(lastSpell(handle)) + diskLine(disk.gb(dirname(handle.name))))
     const since = new Date(Date.now() - 86_400_000).toISOString()
     const bytes = Number(handle.pragma('page_count', { simple: true })) * Number(handle.pragma('page_size', { simple: true }))
     out(healthSection(hourly(handle, since), crashes(handle, since), bytes, biggest(handle)))

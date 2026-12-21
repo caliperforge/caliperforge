@@ -22,7 +22,7 @@ import { woke } from '../director.ts'
 import { drift } from '../drift.ts'
 import { released } from '../fixer.ts'
 import { dry, tick } from '../index.ts'
-import { memory } from '../memory.ts'
+import { disk, memory } from '../memory.ts'
 import { route } from '../next.ts'
 import { PARKS } from '../parks.ts'
 import type { Wire } from '../push.ts'
@@ -31,7 +31,10 @@ import { maybe, put } from '../workspace.ts'
 import { REGISTRY } from './drifting.ts'
 import { issues, plan as planOf, stub, world, type World } from './world.ts'
 
-beforeEach(() => { vi.spyOn(memory, 'mb').mockReturnValue(8192) })
+beforeEach(() => {
+  vi.spyOn(memory, 'mb').mockReturnValue(8192)
+  vi.spyOn(disk, 'gb').mockReturnValue(100)
+})
 
 afterEach(() => { vi.restoreAllMocks() })
 

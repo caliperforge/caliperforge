@@ -21,6 +21,7 @@ import { escapeSection } from '../escapes.ts'
 import { briefCostSection } from '../brief-cost.ts'
 import { CRASHED } from '../watch.ts'
 import { holder, take } from '../../sequencer/heavy.ts'
+import { disk } from '../../sequencer/memory.ts'
 import { hold } from '../../sequencer/hold.ts'
 import { monthly } from '../../sequencer/ready.ts'
 import { put } from '../../sequencer/workspace.ts'
@@ -688,6 +689,7 @@ test('memory wait: last spell, an open one waiting, or none', () => {
 
 test('cf brief prints the memory line after the heavy slot', async () => {
   home()
+  const gb = vi.spyOn(disk, 'gb').mockReturnValue(120)
   const db = world()
   addSpell(db, '2026-12-07T10:00:00.000Z', 2500)
   keepSpell(db, '2026-12-07T10:00:00.000Z', 2500, '2026-12-07T10:05:00.000Z')
@@ -695,7 +697,8 @@ test('cf brief prints the memory line after the heavy slot', async () => {
   const cf = new Command()
   registerSession(cf, { root: join(import.meta.dirname, '../..'), db: () => db, out: (text: string) => { printed.push(text) } })
   await cf.parseAsync(['brief'], { from: 'user' })
-  expect(printed).toContain(`heavy slot free\n${CLOSED}`)
+  expect(printed).toContain(`heavy slot free\n${CLOSED}disk free\t120 GB\n`)
+  gb.mockRestore()
 })
 
 test('cf brief prints no measurer runs-per-plan line', async () => {

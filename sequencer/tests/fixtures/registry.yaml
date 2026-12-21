@@ -315,6 +315,14 @@
   where: "kind = 'reopened' AND actor = 'bot_review' AND EXISTS (SELECT 1 FROM events c WHERE c.plan = events.plan AND c.kind = 'card_facts' AND c.actor = 'signoff' AND c.at > events.at)"
   gap: 7d
   expected: 0
+- name: disk_wait
+  switch: { key: host.min_free_disk_gb }
+  evidence: disk_wait events, one per spell under host.min_free_disk_gb; expected rare
+  table: events
+  column: at
+  where: "kind = 'disk_wait'"
+  gap: 6h
+  expected: 0
 - name: go_specialist
   table: runs
   column: at

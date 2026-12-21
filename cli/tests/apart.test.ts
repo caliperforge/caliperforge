@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, expect, test, vi } from 'vitest'
-import { memory } from '../../sequencer/memory.ts'
+import { disk, memory } from '../../sequencer/memory.ts'
 import { tick } from '../../sequencer/index.ts'
 import { CARRIED, internalPlan, ours, plan, stub, watched, world } from '../../sequencer/tests/world.ts'
 import { allEvents } from '../../store/events.ts'
@@ -50,8 +50,9 @@ setInterval(() => {}, 1000)
   const ticker = join(dir, 'tick.mjs')
   writeFileSync(ticker, `import { apart } from ${JSON.stringify(APART)}
 import { migrate, open } from ${JSON.stringify(STORE)}
-import { memory } from ${JSON.stringify(MEMORY)}
+import { disk, memory } from ${JSON.stringify(MEMORY)}
 memory.mb = () => 8000
+disk.gb = () => 100
 const db = open(':memory:')
 migrate(db, ${JSON.stringify(SCHEMA)})
 const each = apart(${JSON.stringify(lap)}, db)
@@ -75,16 +76,19 @@ each(2, null).catch(() => {})
 
 test('a lap that exits 0 resolves to what it fired', async () => {
   vi.spyOn(memory, 'mb').mockReturnValue(8000)
+  vi.spyOn(disk, 'gb').mockReturnValue(100)
   await expect(apart(script("process.stdout.write('cf-lap-fired\\t[]\\n')"), db())(1, null)).resolves.toEqual([])
 })
 
 test('a lap that exits non-zero is refused', async () => {
   vi.spyOn(memory, 'mb').mockReturnValue(8000)
+  vi.spyOn(disk, 'gb').mockReturnValue(100)
   await expect(apart(script('process.exit(3)'), db())(1, null)).rejects.toThrow('cf lap 1 exited 3')
 })
 
 test('a lap over the memory floor is spawned', async () => {
   vi.spyOn(memory, 'mb').mockReturnValue(8000)
+  vi.spyOn(disk, 'gb').mockReturnValue(100)
   const marker = join(mkdtempSync(join(tmpdir(), 'cf-apart-')), 'ran')
   const lap = script(marked(marker, "process.stdout.write('cf-lap-fired\\t[]\\n')"))
   await expect(apart(lap, db())(1, null)).resolves.toEqual([])
@@ -93,6 +97,7 @@ test('a lap over the memory floor is spawned', async () => {
 
 test('a lap under the memory floor is not spawned; plan waits', async () => {
   vi.spyOn(memory, 'mb').mockReturnValue(1000)
+  vi.spyOn(disk, 'gb').mockReturnValue(100)
   const w = world()
   dropPlan(w.db, 1)
   width(w.db, 1, 4)

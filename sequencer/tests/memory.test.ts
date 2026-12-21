@@ -1,11 +1,11 @@
 import { join } from 'node:path'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ofKind } from '../../store/events.ts'
 import { migrate, open, type Db } from '../../store/index.ts'
 import { get } from '../../store/lanes.ts'
-import { spell } from '../../store/readings.ts'
+import { diskSpell, spell } from '../../store/readings.ts'
 import { mechanisms } from '../drift.ts'
-import { available, memory, skipped, under } from '../memory.ts'
+import { available, disk, memory, skipped, under } from '../memory.ts'
 
 const repo = join(import.meta.dirname, '../..')
 
@@ -29,6 +29,14 @@ const reads = (...mb: number[]): void => {
   const spy = vi.spyOn(memory, 'mb')
   for (const value of mb) spy.mockReturnValueOnce(value)
 }
+
+const free = (...gb: number[]): void => {
+  vi.spyOn(memory, 'mb').mockReturnValue(8192)
+  const spy = vi.spyOn(disk, 'gb')
+  for (const value of gb) spy.mockReturnValueOnce(value)
+}
+
+beforeEach(() => { vi.spyOn(disk, 'gb').mockReturnValue(100) })
 
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -75,4 +83,37 @@ it('a tick under the floor skips with one line, over it runs', () => {
 it('host.min_free_mb seeds 4096 and memory_wait is registered', () => {
   expect(get(db(), 'host.min_free_mb')).toBe('4096')
   expect(mechanisms(repo)).toContainEqual(expect.objectContaining({ name: 'memory_wait', switch: { key: 'host.min_free_mb' }, expected: 0 }))
+})
+
+it('a spell under the disk floor logs one disk_wait', () => {
+  const d = db()
+  free(20, 10, 25)
+  expect([under(d), under(d), under(d)]).toEqual([true, true, true])
+  expect(ofKind(d, 'disk_wait')).toEqual([{ plan: null, kind: 'disk_wait', actor: 'held', outcome: 'refuse',
+    message: '20 GB free, under 30 GB' }])
+  expect(diskSpell(d)).toBeDefined()
+})
+
+it('disk at the floor ends the spell; the next opens anew', () => {
+  const d = db()
+  free(20, 30, 10)
+  under(d, new Date('2026-12-21T10:00:00Z'))
+  expect(under(d, new Date('2026-12-21T10:05:00Z'))).toBe(false)
+  expect(diskSpell(d)).toBeUndefined()
+  expect(ofKind(d, 'disk_wait')).toHaveLength(1)
+  expect(under(d, new Date('2026-12-21T10:10:00Z'))).toBe(true)
+  expect(ofKind(d, 'disk_wait')).toHaveLength(2)
+  expect(diskSpell(d)).toEqual({ started: '2026-12-21T10:10:00.000Z' })
+})
+
+it('low disk alone holds the tick with memory over its floor', () => {
+  const d = db()
+  free(5)
+  expect(under(d)).toBe(true)
+  expect(ofKind(d, 'memory_wait')).toEqual([])
+  expect(spell(d)).toBeUndefined()
+})
+
+it('disk_wait is registered on host.min_free_disk_gb', () => {
+  expect(mechanisms(repo)).toContainEqual(expect.objectContaining({ name: 'disk_wait', switch: { key: 'host.min_free_disk_gb' }, expected: 0 }))
 })

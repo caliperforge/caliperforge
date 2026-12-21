@@ -20,7 +20,7 @@ import { ruled, ruledTest } from '../cited.ts'
 import { ciFeatures, formatLine, type Outside } from '../gates.ts'
 import { take } from '../heavy.ts'
 import { tick } from '../index.ts'
-import { memory } from '../memory.ts'
+import { disk, memory } from '../memory.ts'
 import { capped, faulted, narrow, offline } from '../rails.ts'
 import { recipes } from '../recipes.ts'
 import { streak } from '../refusal.ts'
@@ -2032,6 +2032,7 @@ test('a heavy check waits under host.min_free_mb, runs over it', () => {
   writeFileSync(join(bin, 'cargo'), '#!/bin/sh\ncat "$HOME/cf_v2/.cf/heavy.lock/pid"\n', { mode: 0o755 })
   const w = world()
   const mb = vi.spyOn(memory, 'mb').mockReturnValueOnce(3000).mockReturnValue(8192)
+  const gb = vi.spyOn(disk, 'gb').mockReturnValue(100)
   try {
     const seen: string[][] = []
     const waited: [string, number][] = []
@@ -2046,6 +2047,7 @@ test('a heavy check waits under host.min_free_mb, runs over it', () => {
     expect(existsSync(join(home, 'cf_v2/.cf/heavy.lock'))).toBe(false)
   } finally {
     mb.mockRestore()
+    gb.mockRestore()
   }
 })
 

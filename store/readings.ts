@@ -28,6 +28,18 @@ export function keepSpell(db: Db, started: string, lowest: number, ended: string
   db.prepare('UPDATE memory_spells SET lowest = min(lowest, ?), ended = ? WHERE started = ?').run(lowest, ended, started)
 }
 
+export function diskSpell(db: Db): { started: string } | undefined {
+  return db.prepare('SELECT started FROM disk_spells WHERE ended IS NULL').get() as { started: string } | undefined
+}
+
+export function addDiskSpell(db: Db, started: string): void {
+  db.prepare('INSERT INTO disk_spells (started) VALUES (?)').run(started)
+}
+
+export function endDiskSpell(db: Db, started: string, ended: string): void {
+  db.prepare('UPDATE disk_spells SET ended = ? WHERE started = ?').run(ended, started)
+}
+
 export function readingsSince(db: Db, reading: string, since: string): HealthReading[] {
   return db.prepare(`SELECT at, reading, cause, value, detail FROM health_readings
     WHERE reading = ? AND at >= ? ORDER BY at`).all(reading, since) as HealthReading[]

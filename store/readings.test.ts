@@ -2,7 +2,8 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { migrate, open } from './index.ts'
-import { addReading, biggest, hourly, limits, readingsSince, setLimit, type HealthReading } from './readings.ts'
+import { get } from './lanes.ts'
+import { addDiskSpell, addReading, biggest, diskSpell, endDiskSpell, hourly, limits, readingsSince, setLimit, type HealthReading } from './readings.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -41,6 +42,21 @@ it('refuses a bad limit and replaces a limit set again', () => {
   setLimit(d, 'write_lock_busy', 2, 'issue-1', at)
   setLimit(d, 'write_lock_busy', 2.5, 'issue-2', at)
   expect(limits(d)).toEqual([{ reading: 'write_lock_busy', value: 2.5, evidence: 'issue-2' }])
+})
+
+it('seeds the free disk floor at 30 GB', () => {
+  expect(get(db(), 'host.min_free_disk_gb')).toBe('30')
+})
+
+it('opens a disk spell, ends it and refuses a duplicate start', () => {
+  const d = db()
+  const started = '2026-12-21T10:00:00.000Z'
+  expect(diskSpell(d)).toBeUndefined()
+  addDiskSpell(d, started)
+  expect(diskSpell(d)).toEqual({ started })
+  expect(() => { addDiskSpell(d, started) }).toThrow(/UNIQUE/)
+  endDiskSpell(d, started, '2026-12-21T10:05:00.000Z')
+  expect(diskSpell(d)).toBeUndefined()
 })
 
 it('groups readings by hour, reading and cause from since on', () => {

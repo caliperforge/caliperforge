@@ -303,6 +303,14 @@ export function fileIssue(repo: string, title: string, body: string, labels: str
     ...labels.flatMap((l) => ['--label', l])], body).trim()
 }
 
+/** A repo of ours a split part is filed on, made private with a README so its `main` has a commit to cut from. */
+export function createRepo(repo: string, read: Read = gh, exec: Run = run): void {
+  try { read(['api', `repos/${repo}`]) } catch (e) {
+    if (!String(e).includes('HTTP 404')) throw e
+    exec(['repo', 'create', repo, '--private', '--add-readme'])
+  }
+}
+
 export function commentIssue(repo: string, no: number, body: string): void {
   execFileSync('gh', ['issue', 'comment', String(no), '--repo', repo, '--body-file', '-'], { encoding: 'utf8', maxBuffer: MAX_BUFFER, input: body })
 }

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { amendIssue } from '../amend.ts'
 import { heard } from '../heard.ts'
-import { actions, describePr, dispatch, fileIssue, forward, gh, installed, openPr, rehearse, run, type Read, type Run } from '../gh.ts'
+import { actions, createRepo, describePr, dispatch, fileIssue, forward, gh, installed, openPr, rehearse, run, type Read, type Run } from '../gh.ts'
 
 const FORK = 'caliperforge/widget'
 const BRANCH = 'widget-12-a1-next'
@@ -320,7 +320,23 @@ test('D4 no labels files with no --label', () => {
   expect(calls).toEqual([[ISSUE, 'b']])
 })
 
-const LARGE = `printf '"'; head -c 2097152 /dev/zero | tr '\\0' a; printf '"'`
+const throwing = (message: string): Read => () => { throw new Error(message) }
+
+test('createRepo creates only a repo gh reads as missing', () => {
+  const calls: string[][] = []
+  createRepo('caliperforge/reports', () => ({}), recorder(calls))
+  expect(calls).toEqual([])
+  createRepo('caliperforge/reports', throwing('gh: Not Found (HTTP 404)'), recorder(calls))
+  expect(calls).toEqual([['repo', 'create', 'caliperforge/reports', '--private', '--add-readme']])
+})
+
+test('createRepo rethrows any other read failure', () => {
+  const calls: string[][] = []
+  expect(() => { createRepo('caliperforge/reports', throwing('HTTP 403'), recorder(calls)) }).toThrow('HTTP 403')
+  expect(calls).toEqual([])
+})
+
+const LARGE =`printf '"'; head -c 2097152 /dev/zero | tr '\\0' a; printf '"'`
 
 function onPath<T>(script: string, body: () => T): T {
   const bin = mkdtempSync(join(tmpdir(), 'cf-bin-'))

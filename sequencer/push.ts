@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isMap, isScalar, isSeq, parseDocument } from 'yaml'
 import { amendIssue } from '../cli/amend.ts'
-import { actions, closeIssue, commentIssue, describePr, dispatch, fileIssue, gh, hidden, installed, issueComments, forward, openPr, prNumber, rehearse, review, unrehearse, type Installation, type IssueComment, type Read } from '../cli/gh.ts'
+import { actions, closeIssue, commentIssue, createRepo, describePr, dispatch, fileIssue, gh, hidden, installed, issueComments, forward, openPr, prNumber, rehearse, review, unrehearse, type Installation, type IssueComment, type Read } from '../cli/gh.ts'
 import { heard } from '../cli/heard.ts'
 import { CARD } from '../cli/queue.ts'
 import { alerter } from '../cli/watch.ts'
@@ -68,6 +68,7 @@ export interface Wire {
   hidden?: (repo: string) => boolean
   dispatch?: (fork: string, file: string, branch: string) => void
   file: (repo: string, title: string, body: string, labels: string[]) => string
+  create?: (repo: string) => void
   comment: (repo: string, no: number, body: string) => void
   amend?: (repo: string, no: number, line: string) => void
   thread?: (repo: string, no: number) => IssueComment[]
@@ -84,6 +85,7 @@ export const WIRE: Wire = {
   describe: describePr,
   close: closeIssue,
   file: fileIssue,
+  create: createRepo,
   comment: commentIssue,
   amend: amendIssue,
   thread: issueComments,

@@ -12,7 +12,7 @@ import { human, type Part, writable } from './brief.ts'
 import type { Outcome } from './kind.ts'
 import { languageOfPath, TEST } from './route.ts'
 import { said as stated, WIRE, type Wire } from './push.ts'
-import { doneIds, drop, get, maybe, put, srcDir } from './workspace.ts'
+import { doneIds, drop, FORK, get, maybe, put, srcDir } from './workspace.ts'
 import { bequeathed, inheritedBy } from './bequeathed.ts'
 import { laid } from './founded.ts'
 import { homeOf } from './home.ts'
@@ -25,6 +25,7 @@ import { MEASURE } from './reroute.ts'
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'
 const CUT = 6000
+const OURS = /^([\w-]+)\/([\w-]+): /
 
 /**
  * Every part becomes an issue of ours, titled `<parent><letter>: …` in the order the parts
@@ -54,7 +55,7 @@ export function parted(db: Db, root: string, plan: PlanRow, parts: Part[], wire:
     const gated = parts.filter((p): p is Part & { measure: string } => p.measure !== undefined)
     const kept = [...parts.keys()].filter((n) => parts[n]?.measure === undefined)
     const urls = new Map(kept.map((n) => [n, filed(db, plan, parent === null ? `p${String(plan.id)}` : String(parent), parts, n, carry, wire)]))
-    const on = (n: number): string => ref(urls.get(n) ?? '')
+    const on = (n: number): string => ref(urls.get(n) ?? '', homeOf(plan))
     const started = kept.filter((n) => waited(parts, n) === null)
     bequeathed(db, root, plan.id)
     for (const n of started) queue(db, root, plan, n)
@@ -167,6 +168,8 @@ export function claimed(db: Db, root: string, issue: { url: string; title: strin
 function unfileable(db: Db, plan: PlanRow, parts: Part[]): string | null {
   if (internal(plan) && originIssue(plan) === null) return 'the plan names no issue of ours to split'
   if (!internal(plan) && !approved(db, plan)) return 'an unapproved ticket on somebody else\'s repository is split by the COO, not the machine'
+  const foreign = parts.find((p) => (OURS.exec(p.title)?.[1] ?? FORK) !== FORK)
+  if (foreign !== undefined) return `part "${foreign.title}" names ${repoOf(plan, foreign)}, which is not a repo of ours`
   return parts.some((p) => p.measure === undefined) ? null : `every part is a COO gate: ${parts.map((p) => `${p.title}: ${p.measure ?? ''}`).join('; ')}`
 }
 
@@ -183,15 +186,17 @@ function filed(db: Db, plan: PlanRow, prefix: string, parts: Part[], n: number, 
   if (part === undefined) throw new Error(`no part ${String(n)}`)
   const after = waited(parts, n)
   const prior = after === null ? undefined : partAt(db, plan.id, after)?.url
-  const title = `${prefix}${letter(n)}: ${part.title}`
+  const home = homeOf(plan), repo = repoOf(plan, part)
+  if (repo !== home) wire.create?.(repo)
+  const title = `${prefix}${letter(n)}: ${part.title.replace(OURS, '')}`
   const of = `${letter(n)} of ${String(parts.length)}`
   const id = String(plan.id)
   const body = [`**What:** ${part.what}`, `**Why:** ${part.why}`, `**When it ends:** ${part.ends}`, '',
-    internal(plan) ? `Part ${of} of #${prefix}, split by the brief writer.`
+    internal(plan) ? `Part ${of} of ${repo === home ? '' : home}#${prefix}, split by the brief writer.`
       : `Internal only: part ${of} of plan ${id}, split by the brief writer; it builds against asm/${id} on our fork and opens no pull request upstream.`,
-    ...(prior === undefined ? [] : [`After: ${ref(prior)}`]), ...(section === '' ? [] : ['', section]), ''].join('\n')
+    ...(prior === undefined ? [] : [`After: ${ref(prior, repo)}`]), ...(section === '' ? [] : ['', section]), ''].join('\n')
   // Not through covered() in ticket.ts: a part names its parent's files, so the open parent would cover it.
-  const url = wire.file(homeOf(plan), title, body, labels(plan))
+  const url = wire.file(repo, title, body, labels(plan))
   addPart(db, { parent: plan.id, n, url, title, body, after })
   return url
 }
@@ -253,6 +258,13 @@ function letter(n: number): string {
   return LETTERS[n] ?? String(n)
 }
 
-function ref(url: string): string {
-  return `#${url.split('/').at(-1) ?? ''}`
+/** The repo a part is filed on: the repo of ours its title opens with, else the parent's home. */
+function repoOf(plan: PlanRow, part: Part): string {
+  const [, owner, name] = OURS.exec(part.title) ?? []
+  return owner === undefined || name === undefined ? homeOf(plan) : `${owner}/${name}`
+}
+
+function ref(url: string, on: string): string {
+  const repo = url.split('/').slice(3, 5).join('/')
+  return `${repo === on ? '' : repo}#${url.split('/').at(-1) ?? ''}`
 }

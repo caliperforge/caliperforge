@@ -27,6 +27,7 @@ import { setLimit } from '../../store/limits.ts'
 import { addPart, allParts, queuePart } from '../../store/parts.ts'
 import { allPlans, dropPlan, end, finish, putPlan } from '../../store/plans.ts'
 import { afterOf, recordListing } from '../../store/tickets.ts'
+import { TYPESCRIPT } from './bases.ts'
 import { approve, CARRIED, internalPlan, ours, plan, stub, watched, world, type World } from './world.ts'
 
 const ID = 2
@@ -1060,6 +1061,47 @@ function wideBrief(paths: string[], title = 'let an internal plan run', approach
     '## Who else reads what this changes', '', '- nobody else', '', '## Tests', '', `- ${tests} — the case`, '',
     '## Out of scope', '', '- z', '', '## Standing', '', ...STANDING, ''].join('\n')
 }
+
+const REPORTS = PARTS.replace('title: file the parts', 'title: caliperforge/reports: file the parts')
+
+const creating = (log: string[], w: World): Wire => ({ ...watched(log, w.root, ID), create: (repo) => void log.push(`create ${repo}`) })
+
+test('a prefixed part creates its repo once and is filed there', () => {
+  const w = mine()
+  const log: string[] = []
+  const said: string[] = []
+  const wire = { ...creating(log, w), comment: (...a: Parameters<Wire['comment']>) => void said.push(a[2]) }
+  parted(w.db, w.root, plan(w.db, ID), split(REPORTS) ?? [], wire)
+  parted(w.db, w.root, plan(w.db, ID), split(REPORTS) ?? [], wire)
+  expect(log).toEqual(['create caliperforge/reports', 'file caliperforge/reports 34a: file the parts', 'file caliperforge/caliperforge 34b: queue them in order'])
+  const [a, b] = allParts(w.db).filter((p) => p.parent === ID)
+  expect(plan(w.db, a?.plan ?? 0).origin).toBe('https://github.com/caliperforge/reports/issues/901')
+  expect(a?.body).toContain('Part a of 2 of caliperforge/caliperforge#34, split by the brief writer.')
+  expect(b?.body).toContain('Part b of 2 of #34, split by the brief writer.\nAfter: caliperforge/reports#901\n')
+  expect(afterOf(b?.body ?? '')).toEqual([])
+  expect(said[0]).toContain('2 jobs, not one: caliperforge/reports#901, #902. caliperforge/reports#901 started; #902 waits on caliperforge/reports#901.')
+})
+
+test('a prefix outside caliperforge files nothing and waits', () => {
+  const w = mine()
+  const log: string[] = []
+  const foreign = split(PARTS.replace('title: file the parts', 'title: acme/widget: file the parts')) ?? []
+  expect(parted(w.db, w.root, plan(w.db, ID), foreign, creating(log, w))).toMatchObject({ outcome: 'needs_ceo', spans: ['split'] })
+  expect(log).toEqual([])
+  expect(allParts(w.db)).toEqual([])
+  expect(maybe(w.root, ID, 'question.md')).toMatch(/^part "acme\/widget: file the parts" names acme\/widget, which is not a repo of ours\.[\s\S]*a\. acme\/widget: file the parts/)
+  parted(w.db, w.root, plan(w.db, ID), split(PARTS.replace('title: file the parts', 'title: cli/gh.ts: file the parts')) ?? [], creating(log, w))
+  expect(log[0]).toBe('file caliperforge/caliperforge 34a: cli/gh.ts: file the parts')
+})
+
+test("a prefixed part's checkout is its own repo", async () => {
+  const w = mine()
+  ours(w.root, TYPESCRIPT, true, 'caliperforge/reports')
+  await briefed(w, ID, REPORTS, [], creating([], w))
+  const a = partPlan(w, 0) ?? 0
+  for (let lap = 0; lap < 2; lap++) await tick(w.db, w.root, stub(CARRIED), undefined, undefined, watched([], w.root, a))
+  expect(git(srcDir(w.root, a), ['remote', 'get-url', 'origin']).trim()).toBe(join(w.root, 'remotes/caliperforge/reports'))
+})
 
 test('parts carry the parent priority label', async () => {
   const w = mine()

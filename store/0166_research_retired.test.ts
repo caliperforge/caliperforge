@@ -40,7 +40,7 @@ const count = (db: Db, sql: string): unknown => db.prepare(sql).pluck().get()
 it('renames research to an off fire pipe with no lanes, once', () => {
   const db = seeded()
   const id = pipeNamed(db, 'research')?.id
-  expect(migrate(db, schema)).toEqual(['0166_research_retired.sql', '0167_disk_floor.sql'])
+  expect(migrate(db, schema)).toEqual(['0166_research_retired.sql', '0167_disk_floor.sql', '0168_scratch_prune_on.sql'])
   expect(migrate(db, schema)).toEqual([])
   expect(pipeNamed(db, 'fire')?.id).toBe(id)
   for (const store of [db, fresh(schema)]) {

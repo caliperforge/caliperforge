@@ -51,13 +51,13 @@ export function drop(root: string, plan: number, name: string): void {
   rmSync(join(planDir(root, plan), name), { force: true })
 }
 
-/** A finished plan's checkout goes; its paper stays: the ask, the refusals, the handbacks, the transcripts and the verdict trees are the only record of what the seats said. */
+/** A finished plan's checkout and scratch folder go; its paper stays: the ask, the refusals, the handbacks, the transcripts and the verdict trees are the only record of what the seats said. */
 export function reap(root: string, plans: number[]): number[] {
   return plans.filter((plan) => {
-    const dir = join(planDir(root, plan), 'src')
-    if (!existsSync(dir) || unarchived(root, plan, dir)) return false
-    rmSync(dir, { recursive: true, force: true })
-    return true
+    if (unarchived(root, plan, join(planDir(root, plan), 'src'))) return false
+    const gone = ['src', 'scratch'].map((name) => join(planDir(root, plan), name)).filter((dir) => existsSync(dir))
+    for (const dir of gone) rmSync(dir, { recursive: true, force: true })
+    return gone.length > 0
   })
 }
 

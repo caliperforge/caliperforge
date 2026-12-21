@@ -1,8 +1,9 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { z } from 'zod'
-import { conformance, exported } from '../cli/export.ts'
+import { exported } from '../cli/export.ts'
+import { gh } from '../cli/gh.ts'
 import { record, ticketOf } from '../cli/inbox.ts'
 import { aged, aired, awaiting, paste, pending, placed, type Post, published } from '../store/desk.ts'
 import { lastSince, logged, pointers } from '../store/events.ts'
@@ -164,19 +165,22 @@ export function sitedata(db: Db, root: string, now: Date): void {
       git(dir, ['commit', '-m', `data: ${day}`, '--', ...changed])
       send(dir)
     }
-    logged(db, { ...event, outcome: 'pass', message: `${String(changed.length + redesign(dir, day, now))} files` })
+    logged(db, { ...event, outcome: 'pass', message: `${String(changed.length + redesign(dir, day))} files` })
   } catch (error) {
     logged(db, { ...event, outcome: error instanceof Conflict ? 'needs_coo' : 'refuse', message: said(error) })
   }
 }
 
-function redesign(dir: string, day: string, now: Date): number {
+function redesign(dir: string, day: string): number {
   git(dir, ['fetch', 'origin', REDESIGN])
   const tmp = mkdtempSync(join(tmpdir(), 'cf-sitedata-'))
   const tree = join(tmp, 'tree')
   try {
     git(dir, ['worktree', 'add', '--detach', tree, `origin/${REDESIGN}`])
-    const path = relative(tree, conformance(tree, now))
+    const path = join('data', 'vo_conformance.json')
+    mkdirSync(join(tree, 'data'), { recursive: true })
+    writeFileSync(join(tree, path), Buffer.from(z.object({ content: z.string(), encoding: z.literal('base64') })
+      .parse(gh(['api', 'repos/caliperforge/vo-conformance/contents/export/vo_conformance.json'])).content, 'base64'))
     git(tree, ['add', '--', path])
     if (git(tree, ['diff', '--cached', '--name-only', '--', path]).trim() === '') return 0
     git(tree, ['commit', '-m', `data: ${day}`, '--', path])

@@ -168,7 +168,7 @@ function stepOne() {
   return seed
 }
 
-const run =(db: Db, home: string, reply: string, posted: string[] = []) =>
+const run = (db: Db, home: string, reply: string, posted: string[] = []) =>
   cooLite(db, home, row(db), stub(reply), now, (t) => void posted.push(t), wire())
 
 const LONG = { timeout: 90_000 }

@@ -336,7 +336,7 @@ test('createRepo rethrows any other read failure', () => {
   expect(calls).toEqual([])
 })
 
-const LARGE =`printf '"'; head -c 2097152 /dev/zero | tr '\\0' a; printf '"'`
+const LARGE = `printf '"'; head -c 2097152 /dev/zero | tr '\\0' a; printf '"'`
 
 function onPath<T>(script: string, body: () => T): T {
   const bin = mkdtempSync(join(tmpdir(), 'cf-bin-'))

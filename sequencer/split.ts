@@ -258,10 +258,8 @@ function letter(n: number): string {
   return LETTERS[n] ?? String(n)
 }
 
-/** The repo a part is filed on: the repo of ours its title opens with, else the parent's home. */
 function repoOf(plan: PlanRow, part: Part): string {
-  const [, owner, name] = OURS.exec(part.title) ?? []
-  return owner === undefined || name === undefined ? homeOf(plan) : `${owner}/${name}`
+  return OURS.exec(part.title)?.[0].slice(0, -2) ?? homeOf(plan)
 }
 
 function ref(url: string, on: string): string {

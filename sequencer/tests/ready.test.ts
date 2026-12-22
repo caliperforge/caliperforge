@@ -457,7 +457,7 @@ test('a B fixed: line outside the diff is needs_coo', async () => {
   blind(w, '- B1 P2 src/hello.ts:1 the name is lost\n')
   handback(w, '- B1 fixed: src/untouched.ts:1 the name is kept\n', '')
   expect(atGate(w)).toEqual(unanswered('B1'))
-  handback(w, '- B1 fixed: src/hello.ts:1 the name is kept\n', '')
+  handback(w, '- B1 fixed: `src/hello.ts:1` the name is kept\n', '')
   expect(atGate(w)).toMatchObject({ outcome: 'pass', spans: [] })
 })
 

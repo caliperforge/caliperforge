@@ -11,7 +11,7 @@ export function outstanding(db: Db, root: string, plan: number, sha: string): { 
   const ids = [...listed(root, plan, sha).map((f) => f.id), ...asks(db, plan).map((s) => `R${String(s.id)}`), ...[...inline.matchAll(/^- (r\d+) /gm)].map(([, id = '']) => id)]
   const [reply, pointer, said] = [replies(root, plan), pointers(root, plan, true), answered(root, plan)]
   const diffed = new Set(parse(diffOf(root, plan)).map((f) => f.path))
-  const fixedAt = (line: string): string => line.startsWith('fixed: ') ? /(\S+):\d+/.exec(line)?.[1] ?? '' : ''
+  const fixedAt = (line: string): string => line.startsWith('fixed: ') ? /([^\s`'"(),:]+):\d+/.exec(line)?.[1] ?? '' : ''
   const fixed = (id: string): boolean => [pointer(id).split(':')[0] ?? '', fixedAt(said.get(id) ?? '')].some((path) => diffed.has(path))
   return {
     open: ids.filter((id) => reply(id) === undefined && !fixed(id)),

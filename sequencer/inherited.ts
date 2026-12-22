@@ -53,6 +53,28 @@ export function unowned(src: string, gate: Gate, output: string, touched: string
   return there !== null && files.every((f) => there.includes(f)) ? `${gate.bin} ${gate.args.join(' ')}: ${files.join(', ')} already fail at base ${base.slice(0, 12)}, outside the diff` : null
 }
 
+const FINDING = /^(?:\.\/)?(\S+?\.\w+):\d+(?::\d+)?: (.+)$/gm
+
+/** The line excusing a red lint gate whose `file:line: message` findings are all outside `touched` and each printed at `gate.base` too; null otherwise. */
+export function linted(src: string, gate: Gate, output: string, touched: string[], run: Run): string | null {
+  const base = gate.base
+  const head = findings(output, join(src, gate.dir), gate.dir)
+  if (base === undefined || head.length === 0 || head.some((f) => touched.includes(f.file))) return null
+  const there = atBase(src, base, (tree) => {
+    const ran = run(gate.args, join(tree, gate.dir), gate.bin)
+    return ran.ok ? [] : findings(ran.output, join(tree, gate.dir), gate.dir).map((f) => f.key)
+  })
+  const files = [...new Set(head.map((f) => f.file))]
+  return there !== null && head.every((f) => there.includes(f.key)) ? `${gate.bin} ${gate.args.join(' ')}: ${files.join(', ')} already fail at base ${base.slice(0, 12)}, outside the diff` : null
+}
+
+function findings(output: string, cwd: string, dir: string): { file: string; key: string }[] {
+  return [...output.matchAll(FINDING)].map((m) => {
+    const file = join(dir, keyOf(m[1] ?? '', cwd))
+    return { file, key: `${file}: ${m[2] ?? ''}` }
+  })
+}
+
 const FAILED = /^test (.+) \.\.\. FAILED$/gm
 
 /** The line excusing a red test gate whose every `test <name> ... FAILED` is red at `gate.base` too; null otherwise. */

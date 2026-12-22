@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
-import { loose } from './loose.ts'
+import { browsers, loose } from './loose.ts'
 import { lockfile, nodeGates } from './node.ts'
 import { home, recipes, tested } from './recipes.ts'
 import { checkouts, steps, workflows } from './workflows.ts'
@@ -120,7 +120,7 @@ const JUSTFILE = 'Justfile'
 
 /** What step 3 runs on an outside plan: install, then the gates upstream runs, in the language's own folder, then cargo's on a crate the diff touches, then on our own repos the Go and Kotlin gates of touched files in those other languages and on other owners' repos the Go gates of touched `.go` files, then SUSHI and its workflows' regenerate-and-diff steps at the root. */
 export function gates(src: string, outside: Outside, excused: string[] = [], touched: string[] = []): Gate[] {
-  return [...own(src, outside, excused), ...harnessed(src, outside, touched), ...polyglot(src, outside, touched), ...sushi(src, outside.base), ...regenerated(src)]
+  return [...own(src, outside, excused).map((g) => (outside.language !== 'rust' && outside.base !== undefined && g.script.endsWith('lint') ? { ...g, base: outside.base } : g)), ...harnessed(src, outside, touched), ...polyglot(src, outside, touched), ...sushi(src, outside.base), ...regenerated(src)]
 }
 
 const SUSHI = 'fsh-sushi@3.12.0'
@@ -153,11 +153,11 @@ function own(src: string, outside: Outside, excused: string[]): Gate[] {
   const { dir, defined } = theirs ? { dir: home(src, first(outside), (name) => recipe.markers.test(name)), defined: null } : { dir: near, defined: found }
   if (outside.language === 'python' && defined === null && !existsSync(join(src, dir, 'pyproject.toml'))) return loose(src, outside.files)
   const node = outside.language === 'typescript' ? nodeGates(src, dir, home(src, join(dir, 'package.json'), lockfile), recipe.recipes) : null
-  const install = node?.install ?? (recipe.install === null ? [] : [{ ...recipe.install, dir }])
-  if (defined === null) return [...install, ...(node?.raw ?? (outside.language === 'kotlin' ? wrapped(src, dir) : null) ?? recipe.raw.map((r) => ({ ...r, dir })))]
+  const install = node?.install ?? (recipe.install === null ? [] : [{ ...recipe.install, dir }]), browser = outside.language === 'python' ? browsers(src, dir) : []
+  if (defined === null) return [...install, ...browser, ...(node?.raw ?? (outside.language === 'kotlin' ? wrapped(src, dir) : null) ?? recipe.raw.map((r) => ({ ...r, dir })))]
   const just = (script: string): Gate => ({ script, bin: 'just', args: ['--justfile', JUSTFILE, script], dir })
   const build = recipe.build?.find((r) => defined.has(r))
-  return [...(defined.has('install') ? [just('install')] : install), ...(build === undefined ? [] : [just(build)]), ...recipe.recipes.map((r) => (defined.has(prefix + r) ? prefix + r : r)).filter((r) => defined.has(r)).map(just)]
+  return [...(defined.has('install') ? [just('install')] : install), ...browser, ...(build === undefined ? [] : [just(build)]), ...recipe.recipes.map((r) => (defined.has(prefix + r) ? prefix + r : r)).filter((r) => defined.has(r)).map(just)]
 }
 
 function first(outside: Outside): string {

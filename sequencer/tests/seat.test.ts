@@ -196,6 +196,12 @@ test('D4 the blind_review manifest parses', () => {
     .toMatchObject({ gate: 'blind_review', step: 5, tools: ['Read'] })
 })
 
+test('the blind spec compares a new signer, adapter or client', () => {
+  const spec = readFileSync(join(import.meta.dirname, '../../reviews/blind_review/spec.md'), 'utf8').replace(/\s+/g, ' ')
+  expect(spec).toContain('compare the two file by file')
+  expect(spec).toContain("names the sibling's file:line")
+})
+
 test('D5 each moded seat has its review-mode registry entry', () => {
   const entries = mechanisms(join(import.meta.dirname, '../..'))
   for (const name of REVIEWING) {

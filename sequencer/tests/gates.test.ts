@@ -271,6 +271,14 @@ test('1342b D3 sushi runs after go gates, before regenerate', () => {
   expect(go({ ...workflow, 'sushi-config.yaml': '' })).toEqual([...own, SUSHI, ...go(workflow).slice(3)])
 })
 
+test('a Go Justfile lint gate alone carries the base given', () => {
+  const src = nested({ 'go/go.mod': 'module x\n', 'go/main.go': '', 'go/Justfile': 'lint:\n    staticcheck ./...\n\ntest:\n    go test ./...\n' })
+  const at = (base?: string): ReturnType<typeof gates> => gates(src, { language: 'go', files: ['go/main.go'], ...(base === undefined ? {} : { base }) })
+  const [lint, tested] = (['lint', 'test'] as const).map((script) => ({ script, bin: 'just', args: ['--justfile', 'Justfile', script], dir: 'go' }))
+  expect(at('a'.repeat(40))).toEqual([{ ...lint, base: 'a'.repeat(40) }, tested])
+  expect(at()).toEqual([lint, tested])
+})
+
 const HARNESS = { 'pyproject.toml': '', 'harness/keychain/Cargo.toml': '[package]\nname = "keychain"\n', 'harness/keychain/src/main.rs': '' }
 
 const RS: Outside = { language: 'python', files: ['harness/keychain/src/main.rs'] }
@@ -280,6 +288,24 @@ const UV = [
   { script: 'lint', bin: 'uv', args: ['tool', 'run', 'ruff', 'check'], dir: '' },
   { script: 'test', bin: 'uv', args: ['run', '--no-sync', 'pytest'], dir: '' },
 ]
+
+const CHROMIUM = { script: 'install', bin: 'uv', args: ['run', '--no-sync', 'playwright', 'install', 'chromium'], dir: '' }
+
+const PLAYWRIGHT = { 'uv.lock': '[[package]]\nname = "playwright"\nversion = "1.66.1"\n' }
+
+const PROJECT = { 'pyproject.toml': '', 'smoke/check_leak.py': '', 'tests/test_smoke_leak.py': '' }
+
+test('a lock naming playwright installs chromium after uv sync', () => {
+  expect(py({ ...PROJECT, ...PLAYWRIGHT })).toEqual([UV[0], CHROMIUM, ...UV.slice(1)])
+  for (const lock of [{ 'uv.lock': '[[package]]\nname = "pytest-playwright"\n' }, { 'uv.lock': '[[package]]\nname = "pytest"\n' }, {}]) {
+    expect(py({ ...PROJECT, ...lock })).toEqual(UV)
+  }
+})
+
+test('a Justfile home installs chromium right after just install', () => {
+  const justfile = 'install:\n    uv sync\n\nlint:\n    l\n\ntest:\n    t\n'
+  expect(py({ ...PROJECT, ...PLAYWRIGHT, Justfile: justfile })).toEqual([just('install'), CHROMIUM, just('lint'), just('test')])
+})
 
 const cargo = (script: string, args: string[]): ReturnType<typeof gates>[number] => ({ script, bin: 'cargo', args, dir: 'harness/keychain', language: 'rust' })
 

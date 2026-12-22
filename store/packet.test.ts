@@ -13,7 +13,7 @@ function week(): Db {
   migrate(db, join(import.meta.dirname, '..', 'schema'))
   const d = 'd'.repeat(64)
   db.exec(`INSERT INTO plans (id, pipe_id, template, state, queued_at, step, retries, title, lane, seat, origin, head_digest) VALUES
-      (1, 1, 'comms', 'done', '${AT}', 0, 0, 'growth ${TO}', NULL, NULL, NULL, NULL),
+      (1, 1, 'fire', 'done', '${AT}', 0, 0, 'growth ${TO}', NULL, NULL, NULL, NULL),
       (2, 1, 'pr_path', 'done', '${AT}', 0, 0, '${'t'.repeat(500)}', 'machine', 'typescript_specialist', 'https://github.com/r/issues/2', '${d}');
     INSERT INTO approvals (subject_kind, subject_id, subject_digest, who, decision, approved_at) VALUES ('plan', 2, '${d}', 'gates', 'approved', '${AT}');
     INSERT INTO tickets (repo, number, title, lane, opened_at) VALUES ('r', 1, 'Drift: hq is off', 'machine', '${AT}')`)

@@ -43,7 +43,7 @@ function seeded(): { db: Db; long: number; night: number } {
 it('clears long_job waits and keeps every other column', () => {
   const { db } = seeded()
   const before = all(db)
-  expect(migrate(db, schema)).toEqual(['0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql', '0166_research_retired.sql', '0167_disk_floor.sql', '0168_scratch_prune_on.sql'])
+  expect(migrate(db, schema)).toEqual(['0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql', '0166_research_retired.sql', '0167_disk_floor.sql', '0168_scratch_prune_on.sql', '0169_comms_retired.sql'])
   expect(all(db)).toEqual([{ ...before[0], wait_reason: null }, before[1]])
   expect(migrate(db, schema)).toEqual([])
 })
@@ -74,6 +74,7 @@ it('rebuilds plans with both indexes and all three triggers', () => {
   migrate(db, schema)
   expect(db.prepare("SELECT type, name FROM sqlite_master WHERE tbl_name = 'plans' AND type IN ('index', 'trigger') ORDER BY name").all())
     .toEqual([
+      { type: 'trigger', name: 'plans_comms_retired' },
       { type: 'trigger', name: 'plans_held_on_entry' },
       { type: 'trigger', name: 'plans_held_on_exit' },
       { type: 'trigger', name: 'plans_leave_batch_on_approval' },

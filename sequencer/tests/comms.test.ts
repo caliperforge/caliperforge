@@ -5,15 +5,15 @@ import { expect, test } from 'vitest'
 import { all } from '../../cli/inbox.ts'
 import type { Provider } from '../../providers/kind.ts'
 import { amend, approved, learnings, learningsIn, paste, placed, postOf, posts, proofed, putPost, sentBack } from '../../store/desk.ts'
+import { addSetting } from '../../store/drift.ts'
 import { eventsOf, kindsOf, newestMode, ofKind, runRows } from '../../store/events.ts'
 import { set, zone } from '../../store/lanes.ts'
 import { retried } from '../../store/holds.ts'
-import { addPipe, briefed, dropPlan, end, needsCeo, plansOf, putPlan, requeue, retry } from '../../store/plans.ts'
+import { briefed, dropPlan, end, needsCeo, putPlan, requeue, retry } from '../../store/plans.ts'
 import { refusalAt, WHY } from '../../store/refusals.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { desk, draft, drafted, facts, gather, review } from '../../templates/comms.ts'
 import { tick } from '../index.ts'
-import { weekly as clock } from '../signals.ts'
 import { commit, publish, push, render } from '../site.ts'
 import { hold, unhold } from '../hold.ts'
 import { mapOf } from '../steps.ts'
@@ -34,22 +34,10 @@ const comms = (): World => {
   const w = world()
   const { queued_at } = plan(w.db, 1)
   dropPlan(w.db, 1)
-  putPlan(w.db, { id: 1, pipe_id: 1, target_id: 1, template: 'comms', state: 'queued', queued_at, step: 0, retries: 0 })
+  putPlan(w.db, { id: 1, pipe_id: 1, target_id: 1, template: 'fire', state: 'queued', queued_at, step: 0, retries: 0 })
+  w.db.exec("UPDATE plans SET template = 'comms' WHERE id = 1")
   return w
 }
-
-/** A comms lane that is on but shut by 20:30, so the daily plan stays queued. */
-const clocked = (enabled: number | null = 1): World => {
-  const w = world()
-  end(w.db, 1, 'done')
-  if (enabled !== null) addPipe(w.db, { name: 'comms', enabled, window_start: '07:00', window_end: '20:00', max_concurrent: 1 })
-  return w
-}
-
-const filed = (w: World, prefix: string): unknown[] =>
-  plansOf(w.db, 'comms').filter((p) => p.title?.startsWith(prefix) === true).map(({ title, state }) => ({ title, state }))
-
-const dailies = (w: World): unknown[] => filed(w, 'daily ')
 
 const titled = (w: World, id: number, title: string | null): void => {
   briefed(w.db, id, { title, what: null, why: null, ends: null })
@@ -94,60 +82,6 @@ test('dailyLogs D1 D4: a daily logs items and writes its post', async () => {
   expect(postOf(w.db, 1)).toMatchObject({ kind: 'daily', status: 'proof' })
   expect(learned(w)).toEqual([{ date: local(w), numbers: '[]', items: JSON.stringify(items('a', 'b', 'c')), sources: '[]' }])
   expect(readdirSync(w.root)).not.toContain('comms')
-})
-
-test('two ticks past 20:30 on one local day file one daily plan', async () => {
-  const w = clocked()
-  await tick(w.db, w.root, never, new Date('2026-09-28T02:31Z'))
-  await tick(w.db, w.root, never, new Date('2026-09-28T02:45Z'))
-  expect(dailies(w)).toEqual([{ title: 'daily 2026-09-27', state: 'queued' }])
-})
-
-test('a tick before 20:30 files none; next day after, a second', async () => {
-  const w = clocked()
-  await tick(w.db, w.root, never, new Date('2026-09-28T02:29Z'))
-  expect(dailies(w)).toEqual([])
-  await tick(w.db, w.root, never, new Date('2026-09-28T02:31Z'))
-  await tick(w.db, w.root, never, new Date('2026-09-29T02:31Z'))
-  expect(dailies(w)).toEqual([{ title: 'daily 2026-09-27', state: 'queued' }, { title: 'daily 2026-09-28', state: 'queued' }])
-})
-
-const growths = (w: World): unknown[] => filed(w, 'growth ')
-
-const weeklies = (w: World): unknown[] => filed(w, 'weekly ')
-
-test('two Thursday 07:00 ticks file one weekly plan and no growth', () => {
-  const w = clocked()
-  clock(w.db, new Date('2026-10-01T13:00Z'))
-  clock(w.db, new Date('2026-10-01T13:00Z'))
-  expect(weeklies(w)).toEqual([{ title: 'weekly 2026-09-28', state: 'queued' }])
-  expect(growths(w)).toEqual([])
-  const id = plansOf(w.db, 'comms').find((p) => p.title === 'weekly 2026-09-28')?.id ?? 0
-  expect(eventsOf(w.db, id, 'filed').map(({ actor }) => ({ actor }))).toEqual([{ actor: 'weekly clock' }])
-})
-
-test('a local Monday tick files the daily and no scorecard plan', async () => {
-  const w = clocked()
-  await tick(w.db, w.root, never, new Date('2026-10-06T03:00Z'))
-  expect(filed(w, 'scorecard ')).toEqual([])
-  expect(dailies(w)).toEqual([{ title: 'daily 2026-10-05', state: 'queued' }])
-})
-
-test('weeklyPost D2: Thursday 06:59 files no weekly and no growth', () => {
-  const w = clocked()
-  clock(w.db, new Date('2026-10-01T12:59Z'))
-  expect([...weeklies(w), ...growths(w)]).toEqual([])
-})
-
-test.each([
-  { why: 'a Wednesday', at: '2026-09-30T13:01Z', enabled: 1 },
-  { why: 'a Friday', at: '2026-10-02T13:01Z', enabled: 1 },
-  { why: 'the comms lane missing', at: '2026-10-01T13:01Z', enabled: null },
-  { why: 'the comms lane off', at: '2026-10-01T13:01Z', enabled: 0 },
-])('weeklyPost D2: $why at 07:01 files no weekly plan', ({ at, enabled }) => {
-  const w = clocked(enabled)
-  clock(w.db, new Date(at))
-  expect(weeklies(w)).toEqual([])
 })
 
 test('D2-D5: facts refuses a tag, issue, login, number or ref', () => {
@@ -304,8 +238,9 @@ test('D4: no learnings writes the post and an empty learnings row', () => {
 test('D5: one learnings row a day; a second desk doubles nothing', () => {
   const w = comms()
   titled(w, 1, 'daily 2026-09-27')
-  putPlan(w.db, { id: 2, pipe_id: 1, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-09-27T10:00:00.000Z',
+  putPlan(w.db, { id: 2, pipe_id: 1, target_id: null, template: 'fire', state: 'queued', queued_at: '2026-09-27T10:00:00.000Z',
     step: 0, retries: 0 })
+  w.db.exec("UPDATE plans SET template = 'comms' WHERE id = 2")
   titled(w, 2, 'ship post acme/widget#7')
   desked(w)
   desked(w)
@@ -706,7 +641,7 @@ test('draft refuses a growth plan as not a post plan', async () => {
 const storied = (dir: string): World => {
   const w = comms()
   titled(w, 1, 'weekly 2026-10-02')
-  set(w.db, 'comms.story_dir', dir, 'ceo', '2026-10-02')
+  addSetting(w.db, { key: 'comms.story_dir', value: dir, who: 'ceo', origin_kind: 'ruling', origin_ref: 't', set_at: '2026-10-02' })
   return w
 }
 
@@ -1047,7 +982,8 @@ const DAY_URL = 'https://caliperforge.com/blog/06_the-day.html'
 const later = (hours: number): Date => new Date(Date.now() + hours * 3_600_000)
 
 const aging = (dir: string, post: Parameters<typeof proofed>[1] = DAILY): World => {
-  const w = clocked(null)
+  const w = world()
+  end(w.db, 1, 'done')
   set(w.db, 'comms.site_dir', dir, 'ceo', '2026-10-04')
   proofed(w.db, post)
   return w

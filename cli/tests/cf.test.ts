@@ -13,7 +13,7 @@ test('cf --help lists every command in registration order', () => {
   expect(commands()).toEqual([
     'migrate', 'digests', 'map', 'dump', 'runs', 'backfill-cost', 'backfill-tickets', 'fire', 'pipe', 'priority', 'lanes', 'usage',
     'measure', 'record', 'scan', 'queue', 'plan', 'plans', 'reap', 'release', 'return', 'park', 'hold', 'unpark', 'files', 'close',
-    'inbox', 'tight', 'retry', 'approve', 'refuse', 'batch', 'waive', 'session', 'push-check', 'halted', 'flow', 'brief', 'adopt', 'desk', 'learn', 'look', 'site', 'gh', 'restore', 'export', 'precedents', 'openings', 'parity', 'probe', 'health', 'limit', 'science', 'tick', 'lap',
+    'inbox', 'tight', 'retry', 'approve', 'refuse', 'batch', 'waive', 'session', 'push-check', 'halted', 'flow', 'brief', 'adopt', 'look', 'site', 'gh', 'restore', 'export', 'precedents', 'openings', 'parity', 'probe', 'health', 'limit', 'science', 'tick', 'lap',
     'watch', 'signoff', 'coo-lite',
   ])
 })
@@ -24,7 +24,6 @@ test.each([
   ['refuse', ['target', 'plan', 'proposal', 'card']],
   ['plan', ['add']],
   ['session', ['close']],
-  ['desk', ['list', 'show', 'edit', 'approve', 'return', 'catchup', 'claims']],
   ['site', ['push', 'dir']],
   ['gh', ['refile']],
   ['pipe', ['on', 'off', 'width']],

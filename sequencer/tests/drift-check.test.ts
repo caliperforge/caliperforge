@@ -91,7 +91,7 @@ test('a director run speaks if its event lands before other seats', () => {
   const silent = REGISTRY.filter((e) => e.name === 'director_silent_run')
   const states = (runs: [string, string][], events: [number, string, string][]): string[] => {
     const d = db()
-    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'fire', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
     for (const seat of ['director', 'fixer', 'typescript_specialist']) {
       addRule(d, { id: seat, kind: 'card', path: 'rules/roster.yaml', content_hash: '0'.repeat(64), loaded_at: '2026-09-22' })
     }
@@ -114,8 +114,8 @@ test('D1-D6 a fork left with Actions off a day is seen', () => {
   const NEW = 'caliperforge/widget has Actions disabled: enable them at x, then cf return 3'
   const states = (after: [number, string, string] | null, at: string | null = '2026-10-02 10:00:00', now = NOW, plan = 3, message = OLD): string[] => {
     const d = db()
-    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
-    putPlan(d, { id: 3, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'fire', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+    putPlan(d, { id: 3, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'fire', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
     logged(d, { plan, kind: 'ready', actor: 'tick', outcome: 'escalate', pointer: null, run: null, message }, at)
     if (after !== null) logged(d, { plan: after[0], kind: after[1], actor: 'ceo', outcome: 'pass', message: 'm', pointer: null, run: null }, after[2])
     return drift(d, off, now).map((r) => r.state)
@@ -136,7 +136,7 @@ test('D1-D4 only a network hold left unresumed 2h is seen', () => {
   const hold = REGISTRY.filter((e) => e.name === 'offline_hold')
   const states = (after: [number, string] | null, at: string | null = '2026-10-02 10:00:00', now = NOW): unknown[] => {
     const d = db()
-    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'fire', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
     logged(d, { plan: 1, kind: 'step', actor: 'tick', outcome: 'pass', pointer: null, run: null,
       message: 'step 2 build: the network is down; the next tick tries again' }, at)
     if (after !== null) logged(d, { plan: after[0], kind: 'step', actor: 'tick', outcome: 'pass', message: 'm', pointer: null, run: null }, after[1])
@@ -261,7 +261,7 @@ test('weakened_ruled sees a ruling or a cap, not a pre-build park', () => {
   log(after, 'rails', 'refuse', 'test-weakened: x', '2026-10-02 09:00:00')
   expect(drift(after, ruled, NOW).map((r) => r.state)).toEqual(['seen'])
   const capped = db()
-  putPlan(capped, { id: 2, pipe_id: planById(capped, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+  putPlan(capped, { id: 2, pipe_id: planById(capped, 1).pipe_id, target_id: null, template: 'fire', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
   const cap = (plan: number, at: string): number =>
     logged(capped, { plan, kind: 'build_cap', actor: 'settle', outcome: 'needs_coo', message: 'm', pointer: null, run: null }, at)
   cap(1, '2026-10-02 08:00:00')
@@ -293,7 +293,7 @@ test("handback_tree_moved skips a filed ticket's resume_at wake", () => {
   const moved = REGISTRY.filter((e) => e.name === 'handback_tree_moved')
   const states = (filed: number | null, before = false): string[] => {
     const d = db()
-    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'fire', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
     const log = (plan: number, kind: string, outcome: Event['outcome'], message: string): number =>
       logged(d, { plan, kind, actor: 'tick', outcome, message, pointer: null, run: null }, '2026-10-02 10:00:00')
     if (before) log(1, 'resume_at', 'pass', 'step 2')
@@ -315,7 +315,7 @@ test('seed_no_overlap discounts a shared file dropped after a park', () => {
   const seed = REGISTRY.filter((e) => e.name === 'seed_no_overlap')
   const states = (shared: string, after: [number, string][] = [], before: string | null = null): string[] => {
     const d = db()
-    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+    putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'fire', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
     for (const plan of [1, 2]) listed(d, plan, shared)
     if (before !== null) {
       listed(d, 1, before)

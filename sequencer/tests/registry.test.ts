@@ -391,7 +391,8 @@ test('a held pr_path measure part is seen; a fire one not', () => {
 test('catchupRangeClearsSilent D4', () => {
   const d = db()
   const catchup = REGISTRY.filter((e) => e.name === 'writer_catchup')
-  putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'comms', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+  putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'fire', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
+  d.exec("UPDATE plans SET template = 'comms' WHERE id = 2")
   briefed(d, 2, { title: 'catchup 2026-09-26 2026-10-02', what: null, why: null, ends: null })
   const post = { kind: 'catchup', dest: 'site', title: 't', dek: 'd', body: 'b', sources: '[]', checks: '[]', written_date: '2026-10-02' } as const
   proofed(d, { ...post, id: 3_000_002, work_date: '2026-09-26' })

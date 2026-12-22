@@ -14,7 +14,7 @@ import { answer } from './finding.ts'
 import type { Fired } from './kind.ts'
 import { reprice } from './priority.ts'
 import { rescored } from './ready.ts'
-import { daily, started, weekly } from './signals.ts'
+import { started } from './signals.ts'
 import { accounts } from './accounts.ts'
 import { WIRE, type Wire } from './push.ts'
 import { due, type Entry, stuck } from './drift.ts'
@@ -45,8 +45,6 @@ export async function tick(db: Db, root: string, provider: Provider, now: Date =
   read: (repo: string, no: number) => Pr = readPr, wire?: Wire, chain = 0, labels?: Read, each = Infinity,
   apart?: Apart, lines?: string[], registry?: Entry[]): Promise<Fired[]> {
   for (const signal of capture(db, read, root, labels)) started(db, signal, root, wire)
-  daily(db, now)
-  weekly(db, now)
   accounts(db, root, now)
   ripe(db, now)
   relane(db)

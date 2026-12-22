@@ -11,7 +11,6 @@ import { garden } from '../sequencer/garden.ts'
 import { skipped } from '../sequencer/memory.ts'
 import { breached } from '../sequencer/breach.ts'
 import { halted, upgraded } from '../sequencer/upgrade.ts'
-import { late } from '../sequencer/signals.ts'
 import { signoffs } from '../sequencer/signoff.ts'
 import { unread } from '../sequencer/unread.ts'
 import { byHand } from '../sequencer/director.ts'
@@ -28,7 +27,6 @@ import { apart, FIRED } from './apart.ts'
 import { registerInbox, registerLanes, registerSession, type Cli } from './cf-lanes.ts'
 import { registerPlans, registerRetry } from './cf-plans.ts'
 import { registerAdopt, registerApprovals, registerTargets } from './cf-targets.ts'
-import { registerDesk } from './desk.ts'
 import { registerExport } from './export.ts'
 import { registerLook } from './look.ts'
 import { registerRefile } from './refile.ts'
@@ -63,7 +61,6 @@ registerRetry(cf, cli)
 registerApprovals(cf, cli)
 registerSession(cf, cli)
 registerAdopt(cf, cli)
-registerDesk(cf, cli)
 registerLook(cf, cli)
 registerSite(cf, cli)
 registerRefile(cf, cli)
@@ -167,7 +164,6 @@ cf.command('coo-lite').description('fire one coo_lite run on the oldest stopped 
 function cards(handle: Db, now: Date): void {
   unread(handle, root, null, () => {
     for (const s of signoffs(handle, root, desk(SIGNOFF), gh, now)) out(`signoff\tplan ${String(s.plan)}\tcard ${String(s.card)}\t${s.did}\n`)
-    late(handle, root, desk(SIGNOFF), now)
     return []
   }, (error) => {
     const message = error instanceof Error ? error.message : String(error)

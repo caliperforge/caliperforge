@@ -9,7 +9,7 @@ import { measure, type Read } from '../../cli/measure.ts'
 import { all, events } from '../../cli/inbox.ts'
 import { account, parse, refuseTarget } from '../../cli/queue.ts'
 import { addPipe, advance, allPlans, clock, dropPlan, end, inWindow, laneOff, overlapWaits, parked, pipeNamed, planRows, requeue, resume, rewind, underCap, waiting, type PipeRow, type PlanRow, type Wait } from '../../store/plans.ts'
-import { amend, set, width } from '../../store/lanes.ts'
+import { amend, enable, set, width } from '../../store/lanes.ts'
 import { holdOf, retried } from '../../store/holds.ts'
 import { current } from '../../store/now.ts'
 import { clear } from '../../store/refusals.ts'
@@ -1955,6 +1955,15 @@ test('a tick at 22:30 with board.weekly on files no board plan', async () => {
   set(w.db, 'tick.zone_offset_minutes', '-360', 'ceo', '2026-10-01')
   addSetting(w.db, { key: 'board.weekly', value: '1', who: 'ceo', origin_kind: 'ruling', origin_ref: 'ceo-2026-11-30', set_at: '2026-11-30' })
   await tick(w.db, w.root, stub(''), new Date('2026-12-07T04:30:00Z'))
+  expect(allPlans(w.db)).toEqual([])
+})
+
+test('a tick at 20:30 files no daily plan', async () => {
+  const w = world()
+  dropPlan(w.db, 1)
+  set(w.db, 'tick.zone_offset_minutes', '-360', 'ceo', '2026-10-01')
+  enable(w.db, Number(pipeNamed(w.db, 'comms')?.id), true)
+  await tick(w.db, w.root, stub(''), new Date('2026-12-08T02:30:00Z'))
   expect(allPlans(w.db)).toEqual([])
 })
 

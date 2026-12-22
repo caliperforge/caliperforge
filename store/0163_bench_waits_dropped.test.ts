@@ -31,7 +31,7 @@ it('0163 nulls bench waits and keeps bench rows', () => {
   const scores = db.prepare('SELECT * FROM bench_scorecard').all()
   expect(plans.map((p) => p.wait_reason)).toEqual(reasons)
 
-  expect(migrate(db, join(root, 'schema'))).toEqual(['0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql', '0166_research_retired.sql', '0167_disk_floor.sql', '0168_scratch_prune_on.sql'])
+  expect(migrate(db, join(root, 'schema'))).toEqual(['0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql', '0166_research_retired.sql', '0167_disk_floor.sql', '0168_scratch_prune_on.sql', '0169_comms_retired.sql'])
   expect(db.prepare('SELECT * FROM plans ORDER BY id').all()).toEqual(plans.map((p) => ({ ...p, wait_reason: null })))
   expect(db.prepare('SELECT * FROM decisions ORDER BY id').all())
     .toEqual(decisions.map((d) => ({ ...d, wait_reason: d.wait_reason === 'file_overlap' ? 'file_overlap' : 'over_cap' })))
@@ -39,6 +39,7 @@ it('0163 nulls bench waits and keeps bench rows', () => {
   expect(db.prepare("SELECT type, name FROM sqlite_master WHERE tbl_name IN ('plans', 'decisions') AND type IN ('index', 'trigger') ORDER BY name").all())
     .toEqual([
       { type: 'index', name: 'decisions_by_plan' },
+      { type: 'trigger', name: 'plans_comms_retired' },
       { type: 'trigger', name: 'plans_held_on_entry' },
       { type: 'trigger', name: 'plans_held_on_exit' },
       { type: 'trigger', name: 'plans_leave_batch_on_approval' },

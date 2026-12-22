@@ -7,10 +7,8 @@ import type { Read } from '../cli/gh.ts'
 import { add } from '../cli/plan.ts'
 import { intake } from '../sequencer/capture.ts'
 import { homeOf } from '../sequencer/home.ts'
-import { daily } from '../sequencer/signals.ts'
 import { FORK, SELF } from '../sequencer/workspace.ts'
 import { DEFAULT_BUILDER } from '../templates/pr-path.ts'
-import { commsPlan } from './comms.ts'
 import { homes } from './homes.ts'
 import { LANE, LANES, laneOf } from './lanes.ts'
 import { allPlans, pipeNamed, planById } from './plans.ts'
@@ -233,12 +231,6 @@ it('a lane:comms issue elsewhere names comms', () => {
     canned('comms', 'caliperforge'))
   expect(filed).toMatchObject({ state: 'refused', origin: { origin_ref: 'plan.lane_home' } })
   expect(filed.why).toContain(`the comms lane builds in ${FORK}/comms`)
-})
-
-it('the daily clock still files a comms plan', () => {
-  const db = fresh(schema)
-  daily(db, new Date('2026-10-11T03:00:00Z'))
-  expect(allPlans(db)).toMatchObject([{ id: commsPlan(db, 'daily 2026-10-10'), template: 'comms' }])
 })
 
 it('1486 D1 rubin 6 homes, machine 2, fuzzrig 3, others 1', () => {

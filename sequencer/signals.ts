@@ -1,11 +1,8 @@
-import type { Desk, Read } from '../cli/gh.ts'
-import { all, notify, record as keep, type Event } from '../cli/inbox.ts'
-import { fileComms } from '../store/comms.ts'
-import { weeklyIn } from '../store/desk.ts'
+import type { Read } from '../cli/gh.ts'
+import { notify, record as keep, type Event } from '../cli/inbox.ts'
 import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
-import { hhmm, zone } from '../store/lanes.ts'
-import { needsCeo, pipeNamed, planById, type PlanRow, rewind } from '../store/plans.ts'
+import { needsCeo, planById, type PlanRow, rewind } from '../store/plans.ts'
 import { clear } from '../store/refusals.ts'
 import type { SignalRow } from '../store/signals.ts'
 import { rowsAt } from './findings.ts'
@@ -14,7 +11,6 @@ import { WIRE, type Wire } from './push.ts'
 import { fixed } from './split.ts'
 import { threads } from './threads.ts'
 import { unruled } from './unruled.ts'
-import { shift } from './weekly.ts'
 import { cloned, headSha, maybe, put, srcDir } from './workspace.ts'
 
 interface Started {
@@ -133,48 +129,4 @@ export function overruled(ask: string): string {
 /** A signal older than the plan is recorded, never replayed (ruling `signals.pre_adoption`). */
 function older(db: Db, signal: SignalRow, plan: number): boolean {
   return Date.parse(signal.at) < Date.parse(planById(db, plan).queued_at)
-}
-
-/** The day's comms plan, filed once from 20:30 local on a comms lane someone left on. */
-export function daily(db: Db, now: Date): void {
-  if (hhmm(db, now) < '20:30') return
-  if (!commsOn(db)) return
-  const day = new Date(now.getTime() + zone(db) * 60000).toISOString().slice(0, 10)
-  file(db, `daily ${day}`, null, now, 'daily clock', day)
-}
-
-/** The weekly post plan, filed once from local Thursday 07:00 on a comms lane someone left on. */
-export function weekly(db: Db, now: Date): void {
-  const local = new Date(now.getTime() + zone(db) * 60000)
-  if (local.getUTCDay() !== 4 || hhmm(db, now) < '07:00' || !commsOn(db)) return
-  const monday = shift(local.toISOString().slice(0, 10), -3)
-  file(db, `weekly ${monday}`, null, now, 'weekly clock', monday)
-}
-
-/** From Friday 18:00 local, a Monday-to-Sunday week with no weekly post on the desk raises one card and one inbox event. */
-export function late(db: Db, root: string, board: Desk, now: Date): void {
-  const local = new Date(now.getTime() + zone(db) * 60000)
-  const dow = local.getUTCDay()
-  if (!(dow === 6 || dow === 0 || (dow === 5 && hhmm(db, now) >= '18:00'))) return
-  const since = (dow + 6) % 7
-  const day = (offset: number): string => new Date(local.getTime() + offset * 86400000).toISOString().slice(0, 10)
-  const monday = day(-since)
-  const ticket = `week ${monday}`
-  if (weeklyIn(db, monday, day(6 - since)) || all(root).some((e) => e.kind === 'late' && e.ticket === ticket)) return
-  const { url } = board.open('Weekly post not on the desk', `No weekly post is on the desk for the week of ${monday}.`)
-  const event: Event = { at: now.toISOString(), plan: 0, ticket, kind: 'late', step: 0, name: 'weekly',
-    note: `no weekly post on the desk: ${url}` }
-  keep(root, [event])
-  notify([event])
-}
-
-function commsOn(db: Db): boolean {
-  return pipeNamed(db, 'comms')?.enabled === 1
-}
-
-export function file(db: Db, title: string, target: number | null, at: Date, actor: string, message: string): number | null {
-  const plan = fileComms(db, title, target, at.toISOString())
-  if (plan === null) return null
-  logged(db, { plan, kind: 'filed', actor, outcome: 'pass', message, pointer: null, run: null })
-  return plan
 }

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { ROSTER, SEED } from '../cli/digests.ts'
+import { retired } from '../rails/test-weakened/index.ts'
 import { eventsOf } from '../store/events.ts'
 import { filesOf } from '../store/files.ts'
 import type { Db } from '../store/index.ts'
@@ -74,10 +75,11 @@ const GONE = /^\s*[-*]\s*`?([A-Za-z0-9_+./-]+(?:\.[A-Za-z0-9]+|\/[A-Za-z0-9_+-]+
  * The paths a build says to remove. A builder holds Read, Write, Edit, Glob and Grep and no
  * shell, so a build that should drop a file can only empty it; it names the paths here instead and
  * the kernel does the removing. Named twice is named once. A `-` or `*` row before the closing fence
- * that names no path is unread; a prose line, or a ``` code-fence line wrapping the list or the done block, is not a row.
+ * that names no path is unread; a prose line, a ``` code-fence line wrapping the list or the done block, or a
+ * `- removed:` line the test-weakened rail reads, is not a row.
  */
 export function deletions(handback: string): { paths: string[]; unread: string[] } {
-  const rows = rowsUnder(handback, '## Deleted').filter((l) => /^[-*]/.test(l))
+  const rows = rowsUnder(handback, '## Deleted').filter((l) => /^[-*]/.test(l) && retired(l) === '')
   return { paths: [...new Set(rows.flatMap((l) => GONE.exec(l)?.[1] ?? []))], unread: rows.filter((l) => !GONE.test(l)) }
 }
 

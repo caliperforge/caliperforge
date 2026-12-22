@@ -4,17 +4,18 @@ import type { Db } from '../store/index.ts'
 import { partOf, partsOf, type Part } from '../store/parts.ts'
 import { rewind, type PlanRow } from '../store/plans.ts'
 import { landedSha } from './approve.ts'
-import { assembling, assembly } from './home.ts'
+import { joined } from './forked.ts'
+import { assembling, assembly, onto } from './home.ts'
 import type { Outcome } from './kind.ts'
 import { MAIN, srcDir, tried } from './workspace.ts'
 
 /**
- * An assembling parent whose `origin/asm/<id>`, fetched from our fork first, lacks a part's landed commit: each such part loses its landing
+ * An assembling parent whose pull request's branch, else `asm/<id>`, fetched from our fork first, lacks a part's landed commit: each such part loses its landing
  * and goes back to step 3. Not HEAD, which the send squashes onto upstream's main.
  */
 export function unassembled(db: Db, root: string, plan: PlanRow): Outcome | null {
-  const branch = assembling(db, plan)
-  if (branch === null) return null
+  if (assembling(db, plan) === null) return null
+  const branch = joined(db, root, plan.id)
   const src = srcDir(root, plan.id)
   const fetched = tried(src, ['fetch', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`]) !== null
   if (!fetched) logged(db, { plan: plan.id, kind: 'unassembled', actor: 'pre_review', outcome: 'pass', message: `fetching ${branch} from our fork failed: judging the checkout's own origin/${branch}`, pointer: null, run: null })
@@ -22,11 +23,11 @@ export function unassembled(db: Db, root: string, plan: PlanRow): Outcome | null
   return unlanded(db, src, `origin/${branch}`, branch, partsOf(db, plan.id), fetched ? '' : `; the fetch failed, so this is the checkout's own origin/${branch}`)
 }
 
-/** A part whose checkout's MAIN, the fork's `asm/<parent>` that `fetchMain` wrote, lacks a sibling's landed commit. */
+/** A part whose checkout's MAIN, the fork branch `onto` names that `fetchMain` wrote, lacks a sibling's landed commit. */
 export function stranded(db: Db, root: string, plan: PlanRow): Outcome | null {
-  const home = assembly(db, plan), part = partOf(db, plan.id)
-  if (home === null || part === undefined) return null
-  return unlanded(db, srcDir(root, plan.id), MAIN, home.branch, partsOf(db, part.parent).filter((p) => p.plan !== plan.id), '')
+  const part = partOf(db, plan.id)
+  if (assembly(db, plan) === null || part === undefined) return null
+  return unlanded(db, srcDir(root, plan.id), MAIN, onto(db, root, plan), partsOf(db, part.parent).filter((p) => p.plan !== plan.id), '')
 }
 
 function unlanded(db: Db, dir: string, ref: string, branch: string, parts: Part[], after: string): Outcome | null {

@@ -10,6 +10,12 @@ export function forkedAs(root: string, plan: number, branch: string): string {
   return maybe(root, plan, FORKED)?.trim() ?? branch
 }
 
+/** The fork branch outside plan `parent`'s open pull request runs from, else its `asm/<id>`: `fork.branch` is written at step 3, before that branch is pushed. */
+export function joined(db: Db, root: string, parent: number): string {
+  const branch = `asm/${String(parent)}`
+  return opened(db, parent) === null ? branch : forkedAs(root, parent, branch)
+}
+
 /** A branch our fork held before any pull request only moves forward, so the squash goes out under the first free `<branch>-<n>`. */
 export function forkBranch(db: Db, root: string, plan: number, dir: string, branch: string): string {
   const saved = maybe(root, plan, FORKED)?.trim()

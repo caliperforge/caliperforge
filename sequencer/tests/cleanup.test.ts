@@ -176,43 +176,46 @@ function planned(db: Db, id: number, state: PlanRow['state']): void {
   putPlan(db, { id, pipe_id: Number(pipeNamed(db, 'fire')?.id), target_id: null, template: 'fire', state, queued_at: '2026-11-30', step: 1, retries: 0 })
 }
 
-test('a stale folder no open plan names is removed and logged', () => {
+test('a finished plan\'s stale out-<n> is removed and logged', () => {
   const { db, root, work } = scratched()
-  filled(join(work, 'old'), 8, ['a.txt', 'deep/b.txt'])
-  expect(scratch(db, root, NOW)).toEqual(['old'])
-  expect(existsSync(join(work, 'old'))).toBe(false)
+  planned(db, 2, 'done')
+  filled(join(work, 'out-2'), 8, ['a.txt', 'deep/b.txt'])
+  expect(scratch(db, root, NOW)).toEqual(['out-2'])
+  expect(existsSync(join(work, 'out-2'))).toBe(false)
   expect(ofKind(db, 'scratch_prune')).toEqual([{ plan: null, kind: 'scratch_prune', actor: 'tick', outcome: 'pass',
-    message: 'removed 1 folders, 2 bytes freed: old' }])
+    message: 'removed 1 folders, 2 bytes freed: out-2' }])
 })
 
-test('a folder holding a file changed 2 days ago is kept', () => {
+test('a done plan\'s out-<n> with a 2-day-old file is kept', () => {
   const { db, root, work } = scratched()
-  filled(join(work, 'live'), 8, ['a.txt'])
-  filled(join(work, 'live'), 2, ['deep/b.txt'])
+  planned(db, 2, 'done')
+  filled(join(work, 'out-2'), 8, ['a.txt'])
+  filled(join(work, 'out-2'), 2, ['deep/b.txt'])
   expect(scratch(db, root, NOW)).toEqual([])
-  expect(tree(join(work, 'live'))).toEqual(['a.txt', 'deep', 'deep/b.txt'])
+  expect(tree(join(work, 'out-2'))).toEqual(['a.txt', 'deep', 'deep/b.txt'])
 })
 
-test('a folder an open plan names is kept; a done one is not', () => {
+test('an open plan\'s out-<n> is kept; a done one\'s goes', () => {
   const { db, root, work } = scratched()
-  planned(db, 2, 'running')
-  planned(db, 3, 'halted')
-  planned(db, 4, 'done')
-  put(root, 2, 'ask.md', 'logs at ~/cf_work/named/out')
-  put(root, 3, 'rulings.md', 'see ~/cf_work/ruled')
-  put(root, 4, 'ask.md', 'see ~/cf_work/finished')
-  for (const name of ['named', 'ruled', 'finished']) filled(join(work, name), 8, ['a.txt'])
-  expect(scratch(db, root, NOW)).toEqual(['finished'])
-  expect(readdirSync(work).sort()).toEqual(['named', 'ruled'])
+  for (const [i, state] of (['running', 'halted', 'queued', 'blocked_on_ceo', 'done'] as const).entries()) planned(db, i + 2, state)
+  put(root, 6, 'ask.md', 'see ~/cf_work/finished')
+  for (const id of [2, 3, 4, 5, 6]) filled(work, 8, [`out-${String(id)}/job.log`])
+  for (const id of [2, 3, 4, 5]) filled(work, 8, [`measure/${String(id)}/node_modules/x.js`])
+  filled(work, 8, ['finished/a.txt'])
+  const before = tree(work)
+  expect(scratch(db, root, NOW)).toEqual(['out-6'])
+  expect(tree(work)).toEqual(before.filter((p) => !p.startsWith('out-6')))
 })
 
-test('pay-skills-desk, measure and out-<n> are never removed', () => {
+test('a folder no plan made survives at any age', () => {
   const { db, root, work } = scratched()
-  filled(join(work, 'pay-skills-desk'), 8, ['a.txt'])
-  filled(join(work, 'measure/scratch'), 8, ['a.txt'])
-  filled(join(work, 'out-2'), 8, ['job.log'])
-  expect(scratch(db, root, NOW)).toEqual([])
-  expect(tree(work)).toEqual(['measure', 'measure/scratch', 'measure/scratch/a.txt', 'out-2', 'out-2/job.log', 'pay-skills-desk', 'pay-skills-desk/a.txt'])
+  planned(db, 2, 'done')
+  filled(work, 400, ['paydesk-run/a.txt', 'solana-cache/deep/b.txt'])
+  filled(work, 8, ['pay-skills-desk/a.txt', 'measure/scratch/a.txt', 'out-99/job.log', 'out-2/job.log'])
+  const before = tree(work)
+  expect(scratch(db, root, NOW)).toEqual(['out-2'])
+  expect(tree(work)).toEqual(before.filter((p) => !p.startsWith('out-2')))
+  expect(ofKind(db, 'scratch_prune')[0]?.message).toBe('removed 1 folders, 1 bytes freed: out-2')
 })
 
 test('a stale measure clone of a done plan keeps only out files', () => {
@@ -225,44 +228,49 @@ test('a stale measure clone of a done plan keeps only out files', () => {
   expect(ofKind(db, 'scratch_prune')[0]?.message).toBe('removed 1 folders, 5 bytes freed: measure/2')
 })
 
-test('a symlink in a stale folder goes as a link, not followed', () => {
+test('a symlink in a done plan\'s out-<n> goes, not followed', () => {
   const { db, root, work } = scratched()
+  planned(db, 2, 'done')
   const solana = mkdtempSync(join(tmpdir(), 'cf-solana-'))
   writeFileSync(join(solana, 'agave.bin'), 'x')
-  filled(join(work, 'linked'), 8, ['a.txt'])
-  symlinkSync(solana, join(work, 'linked/solana'))
+  filled(join(work, 'out-2'), 8, ['a.txt'])
+  symlinkSync(solana, join(work, 'out-2/solana'))
   const at = new Date(NOW.getTime() - 8 * 86_400_000)
-  lutimesSync(join(work, 'linked/solana'), at, at)
-  expect(scratch(db, root, NOW)).toEqual(['linked'])
+  lutimesSync(join(work, 'out-2/solana'), at, at)
+  expect(scratch(db, root, NOW)).toEqual(['out-2'])
   expect(tree(solana)).toEqual(['agave.bin'])
 })
 
 test('switched off, scratch removes nothing and logs nothing', () => {
   const { db, root, work } = scratched()
   set(db, 'scratch.prune', '0', 'ceo', '2026-11-30')
-  filled(join(work, 'old'), 8, ['a.txt'])
+  planned(db, 2, 'done')
+  filled(join(work, 'out-2'), 8, ['a.txt'])
   expect(scratch(db, root, NOW)).toEqual([])
-  expect(existsSync(join(work, 'old/a.txt'))).toBe(true)
+  expect(existsSync(join(work, 'out-2/a.txt'))).toBe(true)
   expect(ofKind(db, 'scratch_prune')).toEqual([])
 })
 
 test('a second scratch the same day does nothing; next day runs', () => {
   const { db, root, work } = scratched()
-  filled(join(work, 'old'), 8, ['a.txt'])
-  expect(scratch(db, root, NOW)).toEqual(['old'])
-  filled(join(work, 'later'), 8, ['a.txt'])
+  planned(db, 2, 'done')
+  planned(db, 3, 'done')
+  filled(join(work, 'out-2'), 8, ['a.txt'])
+  expect(scratch(db, root, NOW)).toEqual(['out-2'])
+  filled(join(work, 'out-3'), 8, ['a.txt'])
   expect(scratch(db, root, new Date('2026-11-30T23:00:00Z'))).toEqual([])
-  expect(existsSync(join(work, 'later/a.txt'))).toBe(true)
+  expect(existsSync(join(work, 'out-3/a.txt'))).toBe(true)
   expect(ofKind(db, 'scratch_prune')).toHaveLength(1)
-  expect(scratch(db, root, new Date('2026-12-01T00:30:00Z'))).toEqual(['later'])
+  expect(scratch(db, root, new Date('2026-12-01T00:30:00Z'))).toEqual(['out-3'])
   expect(ofKind(db, 'scratch_prune')).toHaveLength(2)
 })
 
 test('a root with no cf.db removes nothing and logs nothing', () => {
   const { db, root, work } = scratched()
   rmSync(join(root, 'cf.db'))
-  filled(join(work, 'old'), 8, ['a.txt'])
+  planned(db, 2, 'done')
+  filled(join(work, 'out-2'), 8, ['a.txt'])
   expect(scratch(db, root, NOW)).toEqual([])
-  expect(existsSync(join(work, 'old/a.txt'))).toBe(true)
+  expect(existsSync(join(work, 'out-2/a.txt'))).toBe(true)
   expect(ofKind(db, 'scratch_prune')).toEqual([])
 })

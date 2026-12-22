@@ -85,7 +85,7 @@ VALUES
   ('rules/registry/45-handback_not_done.yaml', 'card', 'rules/registry/45-handback_not_done.yaml', '8818ab25aaa17d7495d8346350070072b2e01a5b3aeffc5c4e7021b89ccea399', '2026-10-07'),
   ('rules/registry/46-ruling_files.yaml', 'card', 'rules/registry/46-ruling_files.yaml', 'b6ed2e1b6cc84daf006c9d22d1571611679893671c99eacd386dc6473661bef5', '2026-10-07'),
   ('rules/registry/47-needs_ceo_actor.yaml', 'card', 'rules/registry/47-needs_ceo_actor.yaml', '038b61228a7cf23b0736d4ce1d9eb01ab96e74a2f37e20d9a2bfa4e2aed10e0a', '2026-10-08'),
-  ('rules/registry/48-build_cap.yaml', 'card', 'rules/registry/48-build_cap.yaml', 'c62c0a02c2ee9d957696d5c2995ef5c642a6b7178bb50fbb9640728e555f5e55', '2026-10-07'),
+  ('rules/registry/48-build_cap.yaml', 'card', 'rules/registry/48-build_cap.yaml', 'da943bcfc4d96befdf27bf07631abbf1fead0ccc874958806f51344d37fa2a88', '2026-10-07'),
   ('rules/registry/49-ready_proof_stuck.yaml', 'card', 'rules/registry/49-ready_proof_stuck.yaml', '7a73d7e917f13e356b90a7e5a9bc3821c5608281769b1e8e83712c9e932b2a71', '2026-10-08'),
   ('rules/registry/50-card_facts.yaml', 'card', 'rules/registry/50-card_facts.yaml', 'da8a4de881b369d46ce096dddf8b72b96cdc5a8f4e382bf495153695567917b6', '2026-10-08'),
   ('rules/registry/51-director_findings.yaml', 'card', 'rules/registry/51-director_findings.yaml', '25947e6144c58ced6c95b3397d408cb3d23565ca7ea444dcbe3b305d7ac9d620', '2026-10-09'),

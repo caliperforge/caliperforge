@@ -145,6 +145,22 @@ test('an open PR is judged only on the pr.md step 8 posts', async () => {
   expect(await lap()).toMatchObject({ step: 6, outcome: 'refuse', spans: ['body:5 ready.template_empty'] })
 })
 
+test('an open-PR round answering R7 with no summary is refused', async () => {
+  const [w] = await atReady([])
+  const gate = (): unknown => readyGate(w.db, w.root, plan(w.db, 1), watched([], w.root, 1))
+  const answered = (summary: string): void => {
+    put(w.root, 1, 'step-2.handback.md', `built\n\n---\n${summary}done:\n  - id: R7\n    status: done\n    pointer: src/hello.ts:1\n---\n`)
+  }
+  answered('')
+  expect(gate()).not.toMatchObject({ spans: ['ready.summary'] })
+  setEvidence(w.db, w.target, 'https://github.com/acme/widget/pull/7')
+  expect(gate()).toEqual({ outcome: 'refuse', spans: ['ready.summary'], to: 2, note: 'step-2.handback.md answers R7 with no summary: line' })
+  answered('summary: Hello takes a name\n')
+  expect(gate()).not.toMatchObject({ spans: ['ready.summary'] })
+  put(w.root, 1, 'step-2.handback.md', CARRIED)
+  expect(gate()).not.toMatchObject({ spans: ['ready.summary'] })
+})
+
 test('a repo with no template is not held to one', async () => {
   const [w, lap] = await atReady([])
   fixes(w)

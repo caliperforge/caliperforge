@@ -19,7 +19,7 @@ VALUES
   ('rules/registry/101-github_read_bare_repo.yaml', 'card', 'rules/registry/101-github_read_bare_repo.yaml', '44ebdaf847364abfa2c7f507096997410a09b39cbbff7bc73c6db68f44fe83b2', '2026-11-17'),
   ('rules/registry/102-greptile_cycle.yaml', 'card', 'rules/registry/102-greptile_cycle.yaml', 'ffa97b53a228019570a2e5ddf23369adb189b742feed93dc5b87dc2473943cdd', '2026-11-21'),
   ('rules/registry/102-maintainer_gated.yaml', 'card', 'rules/registry/102-maintainer_gated.yaml', '4e0a4069ae7d0a4917ebba8ca0df98ab4d5f9555d80c9922aa7818591c87db3e', '2026-11-21'),
-  ('rules/registry/102-signoff_one_card.yaml', 'card', 'rules/registry/102-signoff_one_card.yaml', '3dcf699b85ca259ec1dd71e37127d091142652167ca65d097d38c61e19134ff7', '2026-11-21'),
+  ('rules/registry/102-signoff_one_card.yaml', 'card', 'rules/registry/102-signoff_one_card.yaml', '3ab6df8f24e96435941f215779bdea4b70eedc3fced3947177ecc61eae6425b3', '2026-11-21'),
   ('rules/registry/104-file_overlap_cross_repo.yaml', 'card', 'rules/registry/104-file_overlap_cross_repo.yaml', '5f96828d28e85370ffc3590d661c839a00aa8b265eda217ae43855691742b4fe', '2026-11-24'),
   ('rules/registry/105-filed_resume_step.yaml', 'card', 'rules/registry/105-filed_resume_step.yaml', 'aea67d24829db2c1938e728a80f8135804b3a28eab0589e5a5b63272e1f59fce', '2026-11-24'),
   ('rules/registry/107-intake_swallow_once.yaml', 'card', 'rules/registry/107-intake_swallow_once.yaml', '9ae2112bba669381c15ad30319d5a220e43abcf0da0e51e0d6904cf809b89adc', '2026-11-28'),

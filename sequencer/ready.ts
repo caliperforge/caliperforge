@@ -21,6 +21,7 @@ import type { Step } from '../templates/pr-path.ts'
 import { writable } from './brief.ts'
 import { npm } from './checks.ts'
 import { cycle } from './cycle.ts'
+import { unsummed } from './summed.ts'
 import type { Outcome } from './kind.ts'
 import { prBody, refOf } from './pr.ts'
 import { forkCi, GRADES, headOf, holding, rehearsalBranch, title, WIRE, type Wire } from './push.ts'
@@ -63,6 +64,8 @@ export function readyGate(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   if (row.state === 'built' || row.diff_digest !== digestOf(diffOf(root, plan.id))) {
     return { outcome: 'pass', spans: ['ready.unproven'], rewind: 3, note: 'the head\'s bytes are not the ones senior passed; back to the rails' }
   }
+  const unsaid = internal(plan) || opened(db, plan.id) === null ? null : unsummed(root, plan.id)
+  if (unsaid !== null) return { outcome: 'refuse', spans: ['ready.summary'], to: 2, note: unsaid }
   const bare = (internal(plan) ? null : awaited(db, root, plan, row)) ?? unsigned(root, plan, repo)
   if (bare !== null) return bare
   const stack = stacked(root, plan, repo, (wire ?? WIRE).merged)

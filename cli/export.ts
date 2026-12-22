@@ -4,13 +4,15 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { FORK, OPERATOR } from '../sequencer/workspace.ts'
+import { zone } from '../store/lanes.ts'
 import { metric, METRICS, reader } from '../store/metrics.ts'
+import { dayOf } from '../store/packet.ts'
 import type { Cli } from './cf-lanes.ts'
 import { gh, type Read } from './gh.ts'
 
 const SPLIT = 'input is input_tokens less cache_write_tokens, since input_tokens counts cache writes; cache_read, cache_write and output are their own columns; total is input_tokens + cache_read_tokens + output_tokens, the sum of the four.'
 
-const PROSE: Record<keyof typeof METRICS | 'outside_prs' | 'outside_pr_list' | 'vo_conformance',{ title: string; unit: string; definition: string; caveat: string }> = {
+const PROSE: Record<keyof typeof METRICS | 'activity' | 'outside_prs' | 'outside_pr_list',{ title: string; unit: string; definition: string; caveat: string }> = {
   daily_activity: { title: 'Daily activity', unit: 'runs and tokens per UTC day',
     definition: `Every agent run, by the UTC day it was recorded, from the first run's day to today. ${SPLIT}`,
     caveat: 'A day with no runs is a row of zeros, and today is a partial day.' },
@@ -35,15 +37,15 @@ const PROSE: Record<keyof typeof METRICS | 'outside_prs' | 'outside_pr_list' | '
   loop_counts: { title: 'Refusals and self-fixes', unit: 'landed jobs, refusals and fix tickets per period',
     definition: "One row per Monday week holding a landed job, then all time, then the 7 UTC days to today. A landed job is a plan in the done state with at least one run, on the UTC day of its newest run. A landed job counts as caliperforge when its target repository's owner is caliperforge or it has no target, and as outside otherwise. Refusals leave out blips, checkouts the network failed: a first-pass job had none, and a rebuilt one had at least one and two or more build runs. Fix tickets are the issues the director filed, the issues the fixer filed, and the origins of plans queued for a repeated stop, each counted once; one has landed when a done plan has it as its origin. Language notes count by the day they were kept, and drift fixes by the day the finding closed as fixed.",
     caveat: 'A fix ticket counts on the day it was first filed, and a period with no landed job has no ratios.' },
+  activity: { title: 'Activity', unit: 'events per local day',
+    definition: "One row per local day for the 14 days to today, oldest first: the day, the lessons logged that day, the pull requests merged outside a ticket, the drift tickets opened, the director's decisions, the plans whose head the gates approved, and the refusals, blips left out.",
+    caveat: 'Days are local to the tick, so today is a partial day. Titles, reasons and lessons are as they were recorded.' },
   outside_prs: { title: 'Outside pull requests', unit: 'pull requests',
     definition: 'Every pull request we opened outside caliperforge, from GitHub search, one row each: its state (merged, closed, approved when open with an approving review, else open), the class of its repository, and the month it was opened.',
     caveat: 'Search reaches at most 1000 pull requests, and a repository missing from the hand-kept class map counts as other.' },
   outside_pr_list: { title: 'Outside pull requests by name', unit: 'pull requests',
     definition: 'Every pull request we opened outside caliperforge, from GitHub search, one row each: its repository, number, title and link, its state (merged, closed, approved when open with an approving review, else open), the UTC days it was opened and merged, the field of its repository, and the description the repository gives on GitHub.',
     caveat: 'Search reaches at most 1000 pull requests. Merged is null until a pull request merges, and a repository missing from the hand-kept field map has a null field. Titles and descriptions are as their authors wrote them.' },
-  vo_conformance: { title: 'VO conformance', unit: 'outcomes per client, service and behaviour per UTC day',
-    definition: 'Every row of caliperforge/vo-conformance results/<day>.jsonl for the 30 UTC days to today, in file order: the day, the client, the service, the behaviour, its outcome (pass, fail, not supported or service down) and its note. behaviours holds the README description of each behaviour in the rows, and run_at the commit time of the newest results file.',
-    caveat: 'A day the daily run committed no results file has no rows. Notes are as the runner wrote them, and null where it wrote none.' },
 }
 
 const LEAK = /cost|usd|price|dollar|funder|email|login/i
@@ -132,6 +134,10 @@ export function exported(path: string, dir: string, now: Date, read: Read = gh):
     const today = now.toISOString().slice(0, 10)
     const { classes, fields } = Maps.parse(parse(readFileSync(join(import.meta.dirname, '../rules/repo-classes.yaml'), 'utf8')))
     const files = (Object.keys(METRICS) as (keyof typeof METRICS)[]).map((name) => file(dir, name, metric(db, METRICS[name], today)))
+    const local = Date.parse(new Date(now.getTime() + zone(db) * 60000).toISOString().slice(0, 10))
+    const days = [...Array(14).keys()].map((n) => new Date(local - (13 - n) * 86_400_000).toISOString().slice(0, 10))
+    files.push(file(dir, 'activity', { columns: ['day', 'learned', 'merged', 'drift', 'decisions', 'landed', 'refusals'],
+      rows: days.map((d) => Object.values(dayOf(db, d))) }))
     files.push(file(dir, 'outside_prs', outside(read, classes)))
     files.push(file(dir, 'outside_pr_list', listed(read, fields), ['title', 'repo_description']))
     mkdirSync(join(dir, 'data'), { recursive: true })
@@ -141,49 +147,6 @@ export function exported(path: string, dir: string, now: Date, read: Read = gh):
   } finally {
     db.close()
   }
-}
-
-const VO = 'repos/caliperforge/vo-conformance'
-
-const OUTCOMES = ['pass', 'fail', 'not supported', 'service down'] as const
-
-const Row = z.object({ client: z.string(), service: z.string(), behaviour: z.string(), outcome: z.enum(OUTCOMES), note: z.string().optional() })
-
-function row(raw: unknown): z.infer<typeof Row> {
-  const got = Row.safeParse(raw)
-  if (got.success) return got.data
-  const at = (path: PropertyKey[]): unknown => path.reduce<unknown>((v, k) => (v as Record<PropertyKey, unknown>)[k], raw)
-  throw new Error(`vo_conformance.json: ${got.error.issues.map((i) => `${i.path.join('.')} ${JSON.stringify(at(i.path))}: ${i.message}`).join('; ')}`)
-}
-
-const decoded = (value: unknown): string =>
-  Buffer.from(z.object({ content: z.string(), encoding: z.literal('base64') }).parse(value).content, 'base64').toString('utf8')
-
-export function conformance(dir: string, now: Date, read: Read = gh): string {
-  const today = now.toISOString().slice(0, 10)
-  const first = new Date(now.getTime() - 29 * 86_400_000).toISOString().slice(0, 10)
-  const days = z.array(z.object({ name: z.string() })).parse(read(['api', `${VO}/contents/results`]))
-    .flatMap((f) => /^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f.name)?.[1] ?? []).filter((d) => d >= first && d <= today).sort()
-  const newest = days.at(-1)
-  if (newest === undefined) throw new Error(`vo_conformance.json: no results since ${first}`)
-  const parsed = days.flatMap((day) => decoded(read(['api', `${VO}/contents/results/${day}.jsonl`])).split('\n').filter((l) => l.trim() !== '')
-    .map((l) => ({ day, ...row(JSON.parse(l)) })))
-  const said = new Map([...decoded(read(['api', `${VO}/readme`])).matchAll(/^Behaviour `([^`]+)`: (.+)$/gm)].map((m) => [m[1], m[2]]))
-  const behaviours = Object.fromEntries([...new Set(parsed.map((r) => r.behaviour))].map((b) => {
-    const description = said.get(b)
-    if (description === undefined) throw new Error(`vo_conformance.json: no description for ${b}`)
-    return [b, description]
-  }))
-  const [{ commit }] = z.tuple([z.object({ commit: z.object({ committer: z.object({ date: z.string() }) }) })], z.unknown())
-    .parse(read(['api', `${VO}/commits?path=results/${newest}.jsonl&per_page=1`]))
-  const rows = parsed.map((r) => [r.day, r.client, r.service, r.behaviour, r.outcome, r.note ?? null])
-  const table = { columns: ['day', 'client', 'service', 'behaviour', 'outcome', 'note'], rows, behaviours, run_at: commit.committer.date,
-    source: 'https://github.com/caliperforge/vo-conformance/tree/main/results' }
-  const f = file(dir, 'vo_conformance', table, ['note'])
-  mkdirSync(join(dir, 'data'), { recursive: true })
-  writeFileSync(`${f.path}.tmp`, f.body)
-  renameSync(`${f.path}.tmp`, f.path)
-  return f.path
 }
 
 export function registerExport(cf: Command, { root, db, out }: Cli): void {

@@ -4,12 +4,13 @@ import { join } from 'node:path'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { parse } from 'yaml'
 import { addRun } from '../../store/brief.ts'
+import { log } from '../../store/desk.ts'
 import { logged } from '../../store/events.ts'
 import { migrate, open, type Db } from '../../store/index.ts'
 import { metric, reader } from '../../store/metrics.ts'
 import { refusalAt } from '../../store/refusals.ts'
-import { conformance, exported, leaked } from '../export.ts'
-import { gh, type Read } from '../gh.ts'
+import { exported, leaked } from '../export.ts'
+import { gh } from '../gh.ts'
 
 const PRS = vi.hoisted(() => {
   const pr = (n: number, repo: string, state: string, at: string, merged: string | null = null): object => ({
@@ -40,8 +41,8 @@ const schema = join(import.meta.dirname, '../../schema')
 
 const now = new Date('2026-10-04T12:00:00Z')
 
-const ORDER = ['daily_activity', 'token_mix', 'runs_by_seat', 'gate_verdicts', 'plan_outcomes', 'pipeline_counts', 'tokens_per_landed_job', 'ceo_touches', 'loop_counts', 'outside_prs',
-  'outside_pr_list']
+const ORDER = ['daily_activity', 'token_mix', 'runs_by_seat', 'gate_verdicts', 'plan_outcomes', 'pipeline_counts', 'tokens_per_landed_job', 'ceo_touches', 'loop_counts', 'activity',
+  'outside_prs', 'outside_pr_list']
 
 const NAMES = ORDER.map((n) => `${n}.json`).sort()
 
@@ -147,12 +148,24 @@ function looped(): string {
   return path
 }
 
+function active(title = 'widen the parser'): string {
+  const path = seeded()
+  store.exec(`INSERT INTO plans (id, pipe_id, template, state, queued_at, title) VALUES (10, 1, 'fire', 'done', '2026-10-01', 'merge');
+    INSERT INTO plans (id, pipe_id, template, state, queued_at, lane, seat, origin, head_digest, title) VALUES
+    (11, 1, 'pr_path', 'done', '2026-10-01', 'machine', 'typescript_specialist', 'https://github.com/o/r/issues/11', ${D}, '${title}');
+    INSERT INTO signals (repo, pr, kind, author, at, external_id, plan) VALUES ('o/r', 5, 'merge', 'bot', '2026-10-03 20:00:00', 'm1', 10);
+    INSERT INTO approvals (subject_kind, subject_id, subject_digest, who, decision, approved_at)
+    VALUES ('plan', 11, ${D}, 'gates', 'approved', '2026-10-02 12:00:00')`)
+  refusalAt(store, 11, 1, '2026-10-04 03:00:00')
+  return path
+}
+
 const json =(name: string): { columns: string[]; rows: (string | number | null)[][] } & Record<string, unknown> =>
   JSON.parse(readFileSync(join(site, 'data', `${name}.json`), 'utf8')) as never
 
 const direct = (sql: string): string[] => metric(store, sql, '').rows.map((r) => JSON.stringify(r)).sort()
 
-test('D1 writes the eleven files with the seven keys', () => {
+test('D1 writes the twelve files with the seven keys', () => {
   expect(exported(seeded(), site, now)).toEqual(ORDER.map((n) => join(site, 'data', `${n}.json`)))
   expect(readdirSync(join(site, 'data')).sort()).toEqual(NAMES)
   for (const name of ORDER) {
@@ -297,6 +310,33 @@ test('D3 a cost_usd seat throws before any file is written', () => {
   expect(existsSync(join(site, 'data'))).toBe(false)
 })
 
+test('activity holds 14 local days of merges, landings, refusals', () => {
+  const path = active()
+  const refused = refusalAt(store, 11, 0, '2026-10-04 03:00:00')
+  exported(path, site, now)
+  const file = json('activity')
+  expect(file.columns).toEqual(['day', 'learned', 'merged', 'drift', 'decisions', 'landed', 'refusals'])
+  expect(file.rows.map((r) => r[0])).toEqual([...Array(14).keys()].map((n) => new Date(Date.UTC(2026, 8, 21 + n)).toISOString().slice(0, 10)))
+  const on = (day: string): unknown[] => file.rows.find((r) => r[0] === day)?.slice(1) ?? []
+  const origin = 'https://github.com/o/r/issues/11'
+  expect(on('2026-10-02')).toEqual([[], [], [], [],
+    [{ plan: 11, origin, digest: '0'.repeat(64), title: 'widen the parser', at: '2026-10-02 06:00:00' }], []])
+  expect(on('2026-10-03')).toEqual([[], ['o/r#5'], [], [], [],
+    [{ id: refused, plan: 11, step: 0, title: 'widen the parser', at: '2026-10-03 21:00:00' }]])
+  expect(on('2026-10-04')).toEqual([[], [], [], [], [], []])
+})
+
+test('a cost title or login lesson throws before activity.json', () => {
+  const path = active('Show the cost')
+  refusalAt(store, 11, 0, '2026-10-03 12:00:00')
+  expect(() => exported(path, site, now)).toThrow(/activity\.json: Show the cost/)
+  expect(existsSync(join(site, 'data'))).toBe(false)
+  store.exec("UPDATE plans SET title = 'widen the parser' WHERE id = 11")
+  log(store, '2026-10-03', [{ title: 'reset the login', what: 'b', lesson: 'c', fix: '', status: 'noted' }])
+  expect(() => exported(path, site, now)).toThrow(/activity\.json: reset the login/)
+  expect(existsSync(join(site, 'data'))).toBe(false)
+})
+
 test('D2 outside_prs has one row per PR with its state and month', () => {
   exported(seeded(), site, now)
   expect(json('outside_prs').columns).toEqual(['state', 'class', 'month'])
@@ -361,74 +401,5 @@ test('D4 a title and description that match the leak words export', () => {
 test('D5 a field outside the four throws before any file', () => {
   vi.mocked(parse).mockReturnValueOnce({ classes: {}, fields: { 'acme/widgets': 'cooking' } })
   expect(() => exported(seeded(), site, now)).toThrow(/cooking|payments/)
-  expect(existsSync(join(site, 'data'))).toBe(false)
-})
-
-const VO_NOW = new Date('2026-10-22T12:00:00Z')
-
-const README = ['# vo-conformance', 'Behaviour `async_jobs`: pyvo and astroquery each submit an async TAP query.',
-  'Behaviour `sync_query`: each client runs a sync TAP query.', 'Behaviour `datalink`: each client follows a DataLink.'].join('\n')
-
-const base64 = (text: string): object => ({ content: Buffer.from(text).toString('base64').replace(/.{60}/g, '$&\n'), encoding: 'base64' })
-
-const ROWS = `{"client": "astroquery", "service": "CADC", "behaviour": "async_jobs", "outcome": "fail"}
-{"client": "pyvo", "service": "MAST", "behaviour": "sync_query", "outcome": "not supported", "note": "price of a 504"}\n`
-
-const vo = (names: string[], readme = README, rows = ROWS): Read => vi.fn((args: string[]) => {
-  const path = args[1] ?? ''
-  if (path.endsWith('/contents/results')) return names.map((name) => ({ name, path: `results/${name}`, type: 'file' }))
-  if (path.endsWith('/readme')) return base64(readme)
-  if (path.includes('/commits?')) return [{ commit: { committer: { date: `${/results\/([\d-]+)\.jsonl/.exec(path)?.[1] ?? ''}T11:00:07Z` } } }]
-  return base64(rows)
-})
-
-const NAMES_VO = ['2026-09-22.jsonl', '2026-09-23.jsonl', 'README.md', '2026-10-20.jsonl', 'latest.jsonl']
-
-test('D1 conformance writes the ten keys and a null note', () => {
-  expect(conformance(site, VO_NOW, vo(NAMES_VO))).toBe(join(site, 'data', 'vo_conformance.json'))
-  const file = json('vo_conformance')
-  expect(Object.keys(file)).toEqual(['metric', 'title', 'unit', 'columns', 'rows', 'behaviours', 'run_at', 'source', 'definition', 'caveat'])
-  expect(file.columns).toEqual(['day', 'client', 'service', 'behaviour', 'outcome', 'note'])
-  expect(file.rows.slice(0, 2)).toEqual([['2026-09-23', 'astroquery', 'CADC', 'async_jobs', 'fail', null],
-    ['2026-09-23', 'pyvo', 'MAST', 'sync_query', 'not supported', 'price of a 504']])
-  expect(readdirSync(join(site, 'data'))).toEqual(['vo_conformance.json'])
-})
-
-test('D2 old and non-date results files add no rows', () => {
-  const read = vo(NAMES_VO)
-  conformance(site, VO_NOW, read)
-  expect(json('vo_conformance').rows.map((r) => r[0])).toEqual(['2026-09-23', '2026-09-23', '2026-10-20', '2026-10-20'])
-  expect(vi.mocked(read).mock.calls.map(([a]) => a[1]).filter((p) => p?.includes('/contents/results/')))
-    .toEqual(['repos/caliperforge/vo-conformance/contents/results/2026-09-23.jsonl', 'repos/caliperforge/vo-conformance/contents/results/2026-10-20.jsonl'])
-})
-
-test('D3 run_at is the newest file; behaviours those in rows', () => {
-  conformance(site, VO_NOW, vo(NAMES_VO))
-  expect(json('vo_conformance').run_at).toBe('2026-10-20T11:00:07Z')
-  expect(json('vo_conformance').behaviours).toEqual({ async_jobs: 'pyvo and astroquery each submit an async TAP query.',
-    sync_query: 'each client runs a sync TAP query.' })
-})
-
-test('D4 a behaviour with no README line throws', () => {
-  expect(() => conformance(site, VO_NOW, vo(NAMES_VO, README.replace('`sync_query`', '`sync`'))))
-    .toThrow('vo_conformance.json: no description for sync_query')
-  expect(existsSync(join(site, 'data'))).toBe(false)
-})
-
-test('D5 a window with no results file throws and writes none', () => {
-  expect(() => conformance(site, VO_NOW, vo(['2026-09-22.jsonl', 'README.md']))).toThrow('vo_conformance.json: no results since 2026-09-23')
-  expect(existsSync(join(site, 'data'))).toBe(false)
-})
-
-test('D1 a service down row exports; the definition names four', () => {
-  conformance(site, VO_NOW, vo(NAMES_VO, README, ROWS.replace('"fail"', '"service down"')))
-  const file = json('vo_conformance')
-  expect(file.rows[0]).toEqual(['2026-09-23', 'astroquery', 'CADC', 'async_jobs', 'service down', null])
-  expect(file.definition).toContain('its outcome (pass, fail, not supported or service down)')
-})
-
-test('D3 an outcome outside the four throws naming it', () => {
-  expect(() => conformance(site, VO_NOW, vo(NAMES_VO, README, ROWS.replace('"fail"', '"skipped"'))))
-    .toThrow(/^vo_conformance\.json: outcome "skipped": /)
   expect(existsSync(join(site, 'data'))).toBe(false)
 })

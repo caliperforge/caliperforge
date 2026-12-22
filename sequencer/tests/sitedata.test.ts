@@ -9,20 +9,14 @@ import { set } from '../../store/lanes.ts'
 import { sitedata } from '../site.ts'
 import { git } from '../workspace.ts'
 
-const VO = vi.hoisted(() => ({ readme: 'Behaviour `async_jobs`: each client submits an async TAP query.', rows: '', listing: [] as object[] }))
+const EXPORT = vi.hoisted(() => ({ reply: (): unknown => ({}) }))
 
 vi.mock('../../cli/gh.ts', async (importOriginal) => ({
   ...await importOriginal<object>(),
-  gh: (args: string[]) => {
-    const path = args[1] ?? ''
-    const base64 = (text: string): object => ({ content: Buffer.from(text).toString('base64'), encoding: 'base64' })
-    if (path.endsWith('/contents/results')) return VO.listing
-    if (path.endsWith('/contents/results/2026-10-13.jsonl')) return base64(VO.rows)
-    if (path.endsWith('/readme')) return base64(VO.readme)
-    if (path.includes('/commits?')) return [{ commit: { committer: { date: '2026-10-13T11:00:07Z' } } }]
-    return { items: [] }
-  },
+  gh: (args: string[]) => ((args[1] ?? '').endsWith('/contents/export/vo_conformance.json') ? EXPORT.reply() : { items: [] }),
 }))
+
+const BODY = '{\n  "metric": "vo_conformance",\n  "rows": [["2026-10-13", "pyvo", "CADC", "async_jobs", "pass", "naïve"]]\n}\n'
 
 const schema = join(import.meta.dirname, '../../schema')
 
@@ -30,7 +24,7 @@ const FIRST = new Date('2026-10-14T11:20:00Z')
 
 const REDESIGN = 'redesign-2026-10'
 
-const DATA = ['ceo_touches', 'daily_activity', 'gate_verdicts', 'loop_counts', 'outside_pr_list', 'outside_prs','pipeline_counts', 'plan_outcomes', 'runs_by_seat', 'token_mix',
+const DATA = ['activity', 'ceo_touches', 'daily_activity', 'gate_verdicts', 'loop_counts', 'outside_pr_list', 'outside_prs','pipeline_counts', 'plan_outcomes', 'runs_by_seat', 'token_mix',
   'tokens_per_landed_job'].map((n) => `data/${n}.json`)
 
 const RUN = { at: '2026-10-13T09:00:00.000Z', input_tokens: 10, cache_write_tokens: 0, cache_read_tokens: 0, output_tokens: 1, plan: 1,
@@ -66,9 +60,7 @@ beforeEach(() => {
   git(clone, ['commit', '-m', 'initial'])
   git(clone, ['push', '-u', 'origin', 'HEAD'])
   git(clone, ['push', 'origin', `HEAD:${REDESIGN}`])
-  VO.readme = 'Behaviour `async_jobs`: each client submits an async TAP query.'
-  VO.rows = '{"client": "pyvo", "service": "CADC", "behaviour": "async_jobs", "outcome": "pass"}\n'
-  VO.listing = [{ name: '2026-10-13.jsonl', path: 'results/2026-10-13.jsonl', type: 'file' }]
+  EXPORT.reply = () => ({ content: Buffer.from(BODY).toString('base64').replace(/.{60}/g, '$&\n'), encoding: 'base64' })
   set(db, 'comms.site_dir', clone, 'ceo', '2026-10-01')
 })
 
@@ -81,7 +73,7 @@ test('D1 the first lap from 05:15 commits and pushes the data', () => {
   expect(git(clone, ['log', '-1', '--format=%s']).trim()).toBe('data: 2026-10-14')
   expect(named()).toEqual(DATA)
   expect(head(origin)).toBe(head(clone))
-  expect(ofKind(db, 'site_data')).toEqual([{ plan: null, kind: 'site_data', actor: 'tick', outcome: 'pass', message: '12 files' }])
+  expect(ofKind(db, 'site_data')).toEqual([{ plan: null, kind: 'site_data', actor: 'tick', outcome: 'pass', message: '13 files' }])
   expect(pointers(db, 'site_data')).toEqual(['2026-10-14'])
 })
 
@@ -134,6 +126,7 @@ test('D6 the vo file goes to the redesign branch only', () => {
   sitedata(db, root, FIRST)
   expect(git(origin, ['show', '--name-only', '--format=%s', REDESIGN]).split('\n').filter((l) => l !== ''))
     .toEqual(['data: 2026-10-14', 'data/vo_conformance.json'])
+  expect(git(origin, ['show', `${REDESIGN}:data/vo_conformance.json`])).toBe(BODY)
   expect(named()).toEqual(DATA)
   expect(existsSync(join(clone, 'data/vo_conformance.json'))).toBe(false)
   expect(git(clone, ['worktree', 'list']).trim().split('\n')).toHaveLength(1)
@@ -147,28 +140,30 @@ test('D7 identical results a second date add no commit', () => {
   expect(head(origin, REDESIGN)).toBe(before)
 })
 
-test('D4 an undescribed behaviour refuses and leaves redesign', () => {
-  VO.readme = 'Behaviour `sync_query`: each client runs a sync TAP query.'
+test('D4 a reply without content refuses and leaves redesign', () => {
+  EXPORT.reply = () => ({ encoding: 'base64' })
   const before = head(origin, REDESIGN)
   sitedata(db, root, FIRST)
-  expect(ofKind(db, 'site_data').map((e) => [e.outcome, e.message])).toEqual([['refuse', 'vo_conformance.json: no description for async_jobs']])
+  expect(ofKind(db, 'site_data').map((e) => e.outcome)).toEqual(['refuse'])
   expect(head(origin, REDESIGN)).toBe(before)
   expect(git(clone, ['worktree', 'list']).trim().split('\n')).toHaveLength(1)
 })
 
-test('D4 an outcome outside the four refuses and leaves redesign', () => {
-  VO.rows = VO.rows.replace('"pass"', '"skipped"')
-  const before = head(origin, REDESIGN)
+test('D5 a ZodError logs its path and message, not [', () => {
+  EXPORT.reply = () => ({ content: 1, encoding: 'base64' })
   sitedata(db, root, FIRST)
-  const logged = ofKind(db, 'site_data').map((e) => [e.outcome, e.message])
-  expect(logged).toEqual([['refuse', expect.stringMatching(/^vo_conformance\.json: outcome "skipped": /)]])
-  expect(head(origin, REDESIGN)).toBe(before)
+  expect(ofKind(db, 'site_data').map((e) => [e.outcome, e.message])).toEqual([['refuse', expect.stringMatching(/^content: /)]])
 })
 
-test('D5 a ZodError logs its path and message, not [', () => {
-  VO.listing = [{}]
+test('D4 a gh failure refuses with its stderr and leaves redesign', () => {
+  EXPORT.reply = () => {
+    throw Object.assign(new Error('Command failed: gh api'), { stderr: 'gh: Not Found (HTTP 404)\n' })
+  }
+  const before = head(origin, REDESIGN)
   sitedata(db, root, FIRST)
-  expect(ofKind(db, 'site_data').map((e) => [e.outcome, e.message])).toEqual([['refuse', expect.stringMatching(/^0\.name: /)]])
+  expect(ofKind(db, 'site_data').map((e) => [e.outcome, e.message])).toEqual([['refuse', 'gh: Not Found (HTTP 404)']])
+  expect(head(origin, REDESIGN)).toBe(before)
+  expect(git(clone, ['worktree', 'list']).trim().split('\n')).toHaveLength(1)
 })
 
 test('D6 an unset site_dir is refused once per date', () => {

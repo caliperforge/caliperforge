@@ -6,8 +6,11 @@ import { fresh, rejects } from '../checks/sqlite.ts'
 import type { Read } from '../cli/gh.ts'
 import { add } from '../cli/plan.ts'
 import { intake } from '../sequencer/capture.ts'
+import { homeOf } from '../sequencer/home.ts'
+import { daily } from '../sequencer/signals.ts'
 import { FORK, SELF } from '../sequencer/workspace.ts'
 import { DEFAULT_BUILDER } from '../templates/pr-path.ts'
+import { commsPlan } from './comms.ts'
 import { homes } from './homes.ts'
 import { LANE, LANES, laneOf } from './lanes.ts'
 import { allPlans, pipeNamed, planById } from './plans.ts'
@@ -209,6 +212,33 @@ it('a lane:paydesk issue elsewhere names paydesk', () => {
     canned('paydesk', 'fuzz-bench'))
   expect(filed).toMatchObject({ state: 'refused', origin: { origin_ref: 'plan.lane_home' } })
   expect(filed.why).toContain(`the paydesk lane builds in ${FORK}/paydesk`)
+})
+
+it('the comms lane builds comms on the internal pipe', () => {
+  expect(LANE.comms).toEqual({ template: 'pr_path', seat: 'typescript_specialist', home: `${FORK}/comms`, pipe: 'internal' })
+  expect(homes('comms')).toEqual([`${FORK}/comms`])
+})
+
+it('a lane:comms issue queues a pr_path plan homed on comms', () => {
+  const db = fresh(schema)
+  const filed = add(db, mkdtempSync(join(tmpdir(), 'cf-comms-')), `${FORK}/comms#1`, 'ceo', undefined, canned('comms', 'comms'))
+  expect(filed).toMatchObject({ state: 'queued', lane: 'comms', seat: 'typescript_specialist' })
+  const plan = planById(db, Number(filed.plan))
+  expect(plan).toMatchObject({ template: 'pr_path', pipe_id: pipeNamed(db, 'internal')?.id })
+  expect(homeOf(plan)).toBe(`${FORK}/comms`)
+})
+
+it('a lane:comms issue elsewhere names comms', () => {
+  const filed = add(fresh(schema), mkdtempSync(join(tmpdir(), 'cf-comms-')), `${FORK}/caliperforge#1`, 'ceo', undefined,
+    canned('comms', 'caliperforge'))
+  expect(filed).toMatchObject({ state: 'refused', origin: { origin_ref: 'plan.lane_home' } })
+  expect(filed.why).toContain(`the comms lane builds in ${FORK}/comms`)
+})
+
+it('the daily clock still files a comms plan', () => {
+  const db = fresh(schema)
+  daily(db, new Date('2026-10-11T03:00:00Z'))
+  expect(allPlans(db)).toMatchObject([{ id: commsPlan(db, 'daily 2026-10-10'), template: 'comms' }])
 })
 
 it('1486 D1 rubin 6 homes, machine 2, fuzzrig 3, others 1', () => {

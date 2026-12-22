@@ -5,14 +5,12 @@ import { setting } from '../store/drift.ts'
 import { logged, loggedSince } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { planById, planRows, terminal } from '../store/plans.ts'
-import { maybe } from './workspace.ts'
 
 const LARGE = 5 * 1024 * 1024
 const BULK = new Set(['node_modules', '.git'])
 const KEEP = 5
 const AGE = 14 * 86_400_000
 const STALE = 7 * 86_400_000
-const SPARED = new Set(['measure', 'pay-skills-desk'])
 
 interface Cut {
   name: string
@@ -52,21 +50,18 @@ export function scratch(db: Db, root: string, now: Date): string[] {
   // Only the live store knows which plans are open, and a tick on a test store runs with the real home.
   if (setting(db, 'scratch.prune') !== '1' || !existsSync(work) || !existsSync(join(root, 'cf.db'))
     || loggedSince(db, 'scratch_prune', now.toISOString().slice(0, 10))) return []
-  const plans = planRows(db)
-  const shut = (p: Record<string, unknown>): boolean => p.state === 'done' || p.state === 'refused'
-  const named = plans.filter((p) => !shut(p))
-    .flatMap((p) => [p.held_why, maybe(root, Number(p.id), 'ask.md'), maybe(root, Number(p.id), 'rulings.md')]).join('\n')
+  const shut = new Set(planRows(db).filter((p) => p.state === 'done' || p.state === 'refused').map((p) => String(p.id)))
   const since = now.getTime() - STALE
-  const cuts = [...tops(work, named, since), ...measures(work, new Set(plans.filter(shut).map((p) => String(p.id))), since)]
+  const cuts = [...outs(work, shut, since), ...measures(work, shut, since)]
   const names = cuts.map((c) => c.name).sort()
   const freed = cuts.reduce((n, c) => n + c.bytes, 0)
   logged(db, { plan: null, kind: 'scratch_prune', actor: 'tick', outcome: 'pass', message: `removed ${String(names.length)} folders, ${String(freed)} bytes freed: ${names.join(' ')}`, pointer: work, run: null }, now.toISOString())
   return names
 }
 
-function tops(work: string, named: string, since: number): Cut[] {
+function outs(work: string, shut: Set<string>, since: number): Cut[] {
   return entries(work)
-    .filter((d) => d.isDirectory() && !SPARED.has(d.name) && !/^out-\d+$/.test(d.name) && !named.includes(`cf_work/${d.name}`) && !recent(join(work, d.name), since))
+    .filter((d) => d.isDirectory() && shut.has(/^out-(\d+)$/.exec(d.name)?.[1] ?? '') && !recent(join(work, d.name), since))
     .map((d) => ({ name: d.name, bytes: removed(join(work, d.name)) }))
 }
 

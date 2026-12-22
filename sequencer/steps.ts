@@ -7,6 +7,7 @@ import { vouched } from '../precedents/openings.ts'
 import { parse } from '../rails/diff.ts'
 import { building, filesOf, listed as list, recorded, sharing, strays as recordStrays } from '../store/files.ts'
 import { eventsOf } from '../store/events.ts'
+import { refiledFrom } from '../store/refiled.ts'
 import { stands } from '../store/stands.ts'
 import type { Db } from '../store/index.ts'
 import { holder, waitsFor } from '../store/slot.ts'
@@ -169,10 +170,11 @@ export function heldOn(db: Db, plan: PlanRow): number | null {
 function after(db: Db, root: string, plan: PlanRow, read?: Read): Outcome | null {
   const ref = originRef(plan)
   if (ref === null) return null
-  for (const row of afters(db, ref.repo, ref.no, named(root, plan))) {
-    const planless = newestOfOrigin(db, `https://github.com/${ref.repo}/issues/${String(row.n)}`) === undefined
-    if (row.open && read !== undefined && planless) add(db, root, `${ref.repo}#${String(row.n)}`, 'after', undefined, read)
-    const gate = unmet(db, ref.repo, row)
+  const on = against(db, plan, ref.repo)
+  for (const row of afters(db, ref.repo, ref.no, named(root, plan), on)) {
+    const planless = newestOfOrigin(db, `https://github.com/${on}/issues/${String(row.n)}`) === undefined
+    if (row.open && read !== undefined && planless) add(db, root, `${on}#${String(row.n)}`, 'after', undefined, read)
+    const gate = unmet(db, on, row)
     if (gate === null) continue
     if (gate.on !== null) hold(db, root, plan.id, gate.why, new Date(), gate.on)
     else {
@@ -188,13 +190,19 @@ function after(db: Db, root: string, plan: PlanRow, read?: Read): Outcome | null
 export function early(db: Db, root: string, plan: PlanRow): Outcome | null {
   const ref = originRef(plan)
   if (ref === null) return null
-  for (const row of afters(db, ref.repo, ref.no, named(root, plan))) {
-    const gate = unmet(db, ref.repo, row)
+  const on = against(db, plan, ref.repo)
+  for (const row of afters(db, ref.repo, ref.no, named(root, plan), on)) {
+    const gate = unmet(db, on, row)
     if (gate === null) continue
     restart(root, plan.id, 0)
     return { outcome: 'pass', spans: [gate.issue], note: gate.why, rewind: 0 }
   }
   return null
+}
+
+/** A refiled issue's body is copied verbatim, so its bare `#n` still names an issue in the repo it was moved from. */
+function against(db: Db, plan: PlanRow, repo: string): string {
+  return originRef({ origin: refiledFrom(db, plan.origin ?? '') })?.repo ?? repo
 }
 
 function named(root: string, plan: PlanRow): number[] {

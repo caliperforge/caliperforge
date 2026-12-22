@@ -37,12 +37,12 @@ export function afterOf(body: string): number[] {
   return [...body.matchAll(AFTER)].flatMap((m) => (m[1] ?? '').split(', ').map((n) => Number(n.slice(1))))
 }
 
-export function afters(db: Db, repo: string, no: number, named: number[] = []): { n: number; closed_at: string | null; open: boolean }[] {
+export function afters(db: Db, repo: string, no: number, named: number[] = [], against = repo): { n: number; closed_at: string | null; open: boolean }[] {
   const own = db.prepare('SELECT after FROM tickets WHERE repo = ? AND number = ?').get(repo, no) as { after: string | null } | undefined
   const ns = [...new Set([...JSON.parse(own?.after ?? '[]') as number[], ...named])]
   const rows = db.prepare(`SELECT a.value AS n, c.closed_at, c.number IS NOT NULL AND c.closed_at IS NULL AS open
     FROM json_each(?) a LEFT JOIN tickets c ON c.repo = ? AND c.number = a.value ORDER BY a.key`)
-    .all(JSON.stringify(ns), repo) as { n: number; closed_at: string | null; open: number }[]
+    .all(JSON.stringify(ns), against) as { n: number; closed_at: string | null; open: number }[]
   return rows.map((r) => ({ ...r, open: r.open === 1 }))
 }
 

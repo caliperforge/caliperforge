@@ -23,7 +23,7 @@ import { disk, memory } from '../memory.ts'
 import { route } from '../next.ts'
 import { PARKS } from '../parks.ts'
 import type { Wire } from '../push.ts'
-import { blocked, mapOf, measure } from '../steps.ts'
+import { blocked, early, mapOf, measure } from '../steps.ts'
 import { maybe } from '../workspace.ts'
 import { issues, plan as planOf, stub, world, type World } from './world.ts'
 
@@ -137,6 +137,48 @@ test('D4 a halted second issue holds the After for the COO', () => {
   const { db, root, b, c, row } = both('halted')
   expect(measure(db, root, planById(db, b)).held).toBe(true)
   expect(row()).toMatchObject({ state: 'blocked_on_ceo', waits_on: null, held_by: 'coo', held_why: `#6's plan ${String(c)} ended halted` })
+})
+
+const SITE = 'https://github.com/caliperforge/site/issues/38'
+
+function moved(first: PlanRow['state'], refiled = true) {
+  const { db, root, plan } = listed('#1')
+  recordListing(db, 'caliperforge/site', [{ number: 38, title: 't38', body: 'b\n\nAfter: #1\n', url: SITE,
+    labels: [{ name: 'lane:machine' }], createdAt: '2026-10-03', closedAt: null, stateReason: null }], false)
+  const a = plan(1, first)
+  if (first === 'done') pushed(db, a)
+  const from = plan(2, 'done')
+  if (refiled) logged(db, { plan: from, kind: 'refiled', actor: 'refile', outcome: 'pass', message: SITE, pointer: null, run: null })
+  const b = addPlan(db, { pipe_id: 1, target_id: null, template: 'pr_path', state: 'running',
+    queued_at: '2026-10-04', lane: 'machine', seat: 'typescript_specialist', origin: SITE, step: 0 })
+  return { db, root, a, b, row: () => planRows(db).find((r) => r.id === b) }
+}
+
+test('a refiled After passes once the old repo issue lands', () => {
+  const { db, root, b, row } = moved('done')
+  const done = measure(db, root, planById(db, b))
+  expect(done.outcome).toBe('pass')
+  expect(done.held).toBeUndefined()
+  expect(row()).toMatchObject({ state: 'running', waits_on: null })
+})
+
+test('a refiled After waits on the old repo issue plan', () => {
+  const { db, root, a, b, row } = moved('running')
+  expect(measure(db, root, planById(db, b))).toMatchObject({ outcome: 'pass', held: true, spans: ['#1'] })
+  expect(row()).toMatchObject({ state: 'blocked_on_ceo', waits_on: a })
+})
+
+test('an unrefiled After reads its own repo', () => {
+  const { db, root, b, row } = moved('done', false)
+  expect(measure(db, root, planById(db, b))).toMatchObject({ outcome: 'pass', held: true, spans: ['#1'] })
+  expect(row()).toMatchObject({ state: 'blocked_on_ceo', waits_on: null, held_by: 'coo', held_why: '#1 has no plan' })
+})
+
+test('early rewinds a refiled plan until the old repo issue lands', () => {
+  const waiting = moved('running')
+  expect(early(waiting.db, waiting.root, planById(waiting.db, waiting.b))).toMatchObject({ rewind: 0, spans: ['#1'] })
+  const landed = moved('done')
+  expect(early(landed.db, landed.root, planById(landed.db, landed.b))).toBeNull()
 })
 
 test('a step no map has throws; fire has none, research is fire', () => {

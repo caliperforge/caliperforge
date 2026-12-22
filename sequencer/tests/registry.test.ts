@@ -6,7 +6,6 @@ import { expect, test } from 'vitest'
 import { registered } from '../../runner/rules.ts'
 import { addRun } from '../../store/brief.ts'
 import { decided } from '../../store/decisions.ts'
-import { proofed } from '../../store/desk.ts'
 import { addSetting } from '../../store/drift.ts'
 import { logged, runAt } from '../../store/events.ts'
 import { addRule, type Db } from '../../store/index.ts'
@@ -373,9 +372,12 @@ test('catchupRangeClearsSilent D4', () => {
   putPlan(d, { id: 2, pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'fire', state: 'queued', queued_at: '2026-10-01', step: 0, retries: 0 })
   d.exec("UPDATE plans SET template = 'comms' WHERE id = 2")
   briefed(d, 2, { title: 'catchup 2026-09-26 2026-10-02', what: null, why: null, ends: null })
-  const post = { kind: 'catchup', dest: 'site', title: 't', dek: 'd', body: 'b', sources: '[]', checks: '[]', written_date: '2026-10-02' } as const
-  proofed(d, { ...post, id: 3_000_002, work_date: '2026-09-26' })
+  const post = (id: number, work: string): void => {
+    d.exec(`INSERT INTO desk_posts (id, kind, dest, status, title, dek, body, sources, checks, work_date, written_date, proof_at)
+      VALUES (${String(id)}, 'catchup', 'site', 'proof', 't', 'd', 'b', '[]', '[]', '${work}', '2026-10-02', datetime('now'))`)
+  }
+  post(3_000_002, '2026-09-26')
   expect(drift(d, catchup, NOW)).toMatchObject([{ name: 'writer_catchup', state: 'silent' }])
-  proofed(d, { ...post, id: 4_000_002, work_date: '2026-09-27–2026-10-02' })
+  post(4_000_002, '2026-09-27–2026-10-02')
   expect(drift(d, catchup, NOW)).toEqual([])
 })

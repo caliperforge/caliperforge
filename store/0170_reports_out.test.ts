@@ -17,7 +17,7 @@ it('drops both report settings from a cut and a fresh store', () => {
   const db = open(':memory:')
   migrate(db, old)
   expect(KEYS.map((k) => setting(db, k))).toEqual(['~/Documents/Claude/Projects/HQ/science', '2026-01-01'])
-  expect(migrate(db, schema)).toEqual(['0170_reports_out.sql'])
+  expect(migrate(db, schema)).toEqual(['0170_reports_out.sql', '0171_site_pipe_dropped.sql'])
   for (const store of [db, fresh(schema)]) {
     expect(KEYS.map((k) => setting(store, k))).toEqual([undefined, undefined])
     expect(() => { set(store, 'science.at', '2026-12-21', 'pr', '2026-12-21') }).toThrow('no settings row')

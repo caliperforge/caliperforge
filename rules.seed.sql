@@ -97,7 +97,6 @@ VALUES
   ('rules/registry/55-capture_swallowed_once.yaml', 'card', 'rules/registry/55-capture_swallowed_once.yaml', 'e69b94e18f0b9c182252aea14c2595d032ced88ddb2818c446f4788f43ce092f', '2026-10-10'),
   ('rules/registry/56-design_lead.yaml', 'card', 'rules/registry/56-design_lead.yaml', '8b32d08c48df0c064a0021ec80aee40d48c95fefe224a4d025c971e756f1ae61', '2026-10-11'),
   ('rules/registry/57-daily_live.yaml', 'card', 'rules/registry/57-daily_live.yaml', '32d3fff1b77e87e49191fafd6a197ec546197f40763a5159f589556b57456f3f', '2026-10-11'),
-  ('rules/registry/58-site_pipe.yaml', 'card', 'rules/registry/58-site_pipe.yaml', '3f52e414c5d41296cbe229112dfc2db343fb0f8867803c70e6ed2d9105cf6e13', '2026-10-14'),
   ('rules/registry/60-lane_back_on.yaml', 'card', 'rules/registry/60-lane_back_on.yaml', 'e66057b5db69fef0ef02a6ef62f3d6bc3d92466a3013e7b71fb8829e97416457', '2026-10-16'),
   ('rules/registry/61-house_generator.yaml', 'card', 'rules/registry/61-house_generator.yaml', 'f0f205cb02cc5ff52f5148b6dde254e6cfccd8dff6809c9ddc387e0bf338f0ba', '2026-10-16'),
   ('rules/registry/62-design_on_main.yaml', 'card', 'rules/registry/62-design_on_main.yaml', '70c5b6cd3c7a15ff1a87a2d0cb7fb2d5a5a76b9eb78bd1b6d0dffc61a298c005', '2026-10-16'),

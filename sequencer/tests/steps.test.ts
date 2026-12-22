@@ -11,15 +11,12 @@ import { returnToLane } from '../../store/holds.ts'
 import { dial } from '../../store/lanes.ts'
 import { addPart } from '../../store/parts.ts'
 import { profile } from '../../store/profile.ts'
-import type { Provider } from '../../providers/kind.ts'
-import { eventsOf, logged, runRows } from '../../store/events.ts'
-import { addPipe, addPlan, briefed, dropPlan, end, pipeNamed, planById, planRows, putPlan, requeue, type PlanRow } from '../../store/plans.ts'
+import { eventsOf, logged } from '../../store/events.ts'
+import { addPipe, addPlan, end, pipeNamed, planById, planRows, putPlan, type PlanRow } from '../../store/plans.ts'
 import { addAccount, targetRow } from '../../store/targets.ts'
 import { afterOf, allTickets, recordListing } from '../../store/tickets.ts'
-import { steps as comms, draft } from '../../templates/comms.ts'
 import { at, steps } from '../../templates/pr-path.ts'
 import { woke } from '../director.ts'
-import { drift } from '../drift.ts'
 import { released } from '../fixer.ts'
 import { dry, tick } from '../index.ts'
 import { disk, memory } from '../memory.ts'
@@ -27,8 +24,7 @@ import { route } from '../next.ts'
 import { PARKS } from '../parks.ts'
 import type { Wire } from '../push.ts'
 import { blocked, mapOf, measure } from '../steps.ts'
-import { maybe, put } from '../workspace.ts'
-import { REGISTRY } from './drifting.ts'
+import { maybe } from '../workspace.ts'
 import { issues, plan as planOf, stub, world, type World } from './world.ts'
 
 beforeEach(() => {
@@ -143,59 +139,11 @@ test('D4 a halted second issue holds the After for the COO', () => {
   expect(row()).toMatchObject({ state: 'blocked_on_ceo', waits_on: null, held_by: 'coo', held_why: `#6's plan ${String(c)} ended halted` })
 })
 
-test('a comms plan steps through templates/comms.ts', () => {
-  for (const n of [0, 1, 2, 3, 4, 5]) expect(mapOf('comms').at(n)).toEqual(comms[n])
-  expect(mapOf('comms').steps.map((s) => [s.step, s.name])).toEqual(
-    ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish'].map((name, i) => [i, name]))
-  expect(() => mapOf('comms').at(6)).toThrow('comms has no step 6')
-  expect(mapOf('comms').steps.filter((s) => s.fires !== 'kernel')).toMatchObject([
-    { step: 1, name: 'draft', fires: 'seat', runs: 'writer' }, { step: 3, name: 'text_review', fires: 'seat', runs: 'text_review' }])
-})
-
 test('a step no map has throws; fire has none, research is fire', () => {
-  expect(() => mapOf('comms').at(9)).toThrow('comms has no step 9')
+  expect(mapOf('comms').steps).toEqual([])
   expect(() => mapOf('fire').at(0)).toThrow('fire has no step 0')
   expect(mapOf('fire').steps).toEqual([])
   expect(mapOf('research')).toBe(mapOf('fire'))
-})
-
-const POST = 'Post: AI finds bugs faster than people fix them'
-const NOTE = `not a post plan: "${POST}" starts with none of daily, ship, weekly, catchup`
-const never: Provider = { name: 'claude-agent-sdk', fire: () => { throw new Error('no seat fires') } }
-
-const posting = (title: string): World => {
-  const w = world()
-  const { queued_at } = planOf(w.db, 1)
-  dropPlan(w.db, 1)
-  putPlan(w.db, { id: 1, pipe_id: 1, target_id: 1, template: 'fire', state: 'queued', queued_at, step: 0, retries: 0 })
-  w.db.exec("UPDATE plans SET template = 'comms' WHERE id = 1")
-  briefed(w.db, 1, { title, what: null, why: null, ends: null })
-  requeue(w.db, 1, 1)
-  put(w.root, 1, 'packet.json', JSON.stringify({ landed: [], refusals: [] }))
-  return w
-}
-
-test('D1 a Post: title refuses at draft, naming the prefixes', async () => {
-  const w = posting(POST)
-  expect(await draft(w.db, w.root, planOf(w.db, 1), mapOf('comms').at(1), never)).toEqual({ outcome: 'refuse', spans: ['plans'], note: NOTE })
-})
-
-test('D2 D5 a Post: plan stops for the COO, not done', async () => {
-  const w = posting(POST)
-  expect(drift(w.db, REGISTRY.filter((e) => e.name === 'comms_not_a_post'), new Date())).toEqual([])
-  const coo: Provider = { name: 'claude-agent-sdk', fire: (p) => p.prompt.includes('# writer') ? never.fire(p) : stub('').fire(p) }
-  for (let n = 0; n < 2; n += 1) await tick(w.db, w.root, coo)
-  expect(eventsOf(w.db, 1, 'draft').map((e) => e.outcome)).toEqual(['refuse', 'refuse'])
-  expect(planRows(w.db).find((r) => r.id === 1)).toMatchObject({ state: 'blocked_on_ceo', held_by: 'coo', held_why: NOTE })
-  expect(runRows(w.db).map((r) => r.seat)).not.toContain('writer')
-  expect(drift(w.db, REGISTRY.filter((e) => e.name === 'comms_not_a_post'), new Date())).toMatchObject([{ state: 'seen' }])
-})
-
-test('D3 a daily plan still fires the writer', async () => {
-  const w = posting('daily 2026-10-23')
-  const got = await draft(w.db, w.root, planOf(w.db, 1), mapOf('comms').at(1), stub('no fence'))
-  expect(got.note).not.toMatch(/^not a post plan/)
-  expect(runRows(w.db).map((r) => r.seat)).toEqual(['writer'])
 })
 
 test('a pr_path plan steps as templates/pr-path.ts does', () => {

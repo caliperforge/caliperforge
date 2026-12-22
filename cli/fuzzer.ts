@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { shift } from '../sequencer/weekly.ts'
+import { shift } from './bench-runs.ts'
 import { setting } from '../store/drift.ts'
 import type { Db } from '../store/index.ts'
 

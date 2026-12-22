@@ -615,20 +615,20 @@ async function unbuiltStop() {
 }
 
 async function named() {
-  for (const [at, step] of [['gather', 0], ['publish', 5], ['grow', 5]] as const) {
+  for (const [at, step] of [['read', 0], ['log', 4], ['grow', 4]] as const) {
     const { db, home } = seeded('1')
-    db.exec("DELETE FROM runs; UPDATE plans SET template = 'comms', step = 5 WHERE id = 7")
-    put(home, 7, 'refusal.md', 'step 5 publish refused by typescript_specialist\n')
+    db.exec("DELETE FROM runs; UPDATE plans SET template = 'account', step = 4 WHERE id = 7")
+    put(home, 7, 'refusal.md', 'step 4 log refused by typescript_specialist\n')
     await run(db, home, (REPLY.rule ?? '').replace('resume at: step 2', `resume at: ${at}`))
     expect(plan7(db)).toMatchObject({ step, held_by: null })
     expect(row(db).state).not.toBe('blocked_on_ceo')
-    if (step === 0) expect(eventsOf(db, 7, 'return').at(-1)).toMatchObject({ actor: 'director', message: 'step 5 → 0' })
+    if (step === 0) expect(eventsOf(db, 7, 'return').at(-1)).toMatchObject({ actor: 'director', message: 'step 4 → 0' })
   }
 }
 
 describe('rule', () => {
   test('a rule goes in issue.md when built, in ask.md when not', landed)
-  test('a rule naming an earlier comms step by name resumes there', named)
+  test('a rule naming an earlier step by name resumes there', named)
   test('an unbuilt rule clears refusals and resumes below its step', unbuiltStop)
   test('a rule carries its fields into issue.md', carries)
   test('a rule or waive with no instruction or resume at is fenced', LONG, unfielded)

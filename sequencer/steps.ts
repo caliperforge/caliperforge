@@ -14,7 +14,6 @@ import { builderRan, held, internal, needsCeo, newestOfOrigin, originIssue, orig
 import { setTargetState, targetRef } from '../store/targets.ts'
 import { afterOf, afters } from '../store/tickets.ts'
 import { ideas, log, reading, steps as account } from '../templates/account.ts'
-import { desk, facts, gather, steps as comms } from '../templates/comms.ts'
 import { at, last, steps, type Step } from '../templates/pr-path.ts'
 import { approved, approvedPlan, batch, ceoApproved } from './approve.ts'
 import type { Outcome } from './kind.ts'
@@ -53,8 +52,8 @@ function listed(name: string, list: Step[]): StepMap {
 
 const MAPS: Record<Exclude<PlanRow['template'], 'research'>, StepMap> = {
   pr_path: { steps, at, last },
-  /** templates/comms.ts and templates/account.ts import back into this module through sequencer/seat.ts, so their steps may not exist yet when this one loads. */
-  get comms() { return listed('comms', comms) },
+  /** templates/account.ts import back into this module through sequencer/seat.ts, so their steps may not exist yet when this one loads. */
+  comms: listed('comms', []),
   fire: listed('fire', []),
   bench: listed('bench', []),
   get account() { return listed('account', account) },
@@ -126,9 +125,6 @@ export function kernel(db: Db, root: string, plan: PlanRow, wire?: Wire, read?: 
   if (step.name === 'ready') return readyGate(db, root, plan, wire)
   if (step.name === 'batch') return batch(db, root, plan, wire)
   if (step.name === 'push') return push(db, root, plan, wire)
-  if (step.name === 'gather') return gather(db, root, plan)
-  if (step.name === 'facts') return facts(root, plan)
-  if (step.name === 'desk') return desk(db, root, plan)
   if (step.name === 'publish') return publish(db, root, plan, step)
   if (step.name === 'read') return reading(db, root, plan)
   if (step.name === 'ideas') return ideas(db, root, plan)

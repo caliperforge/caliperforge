@@ -8,7 +8,6 @@ import { held, holder, take } from '../../store/leases.ts'
 import { addPipe, addPlan, pipeNamed, planRows, putPlan, WAIT, type PlanRow } from '../../store/plans.ts'
 import { at } from '../../templates/pr-path.ts'
 import { lanes, route, type Route } from '../next.ts'
-import { mapOf } from '../steps.ts'
 import { approve, internalPlan, plan, world, type World } from './world.ts'
 
 const NOW = new Date()
@@ -65,7 +64,7 @@ const TABLE: Record<string, Row> = {
       amend(w.db, 1, { template: 'comms' })
       return w
     },
-    want: { fire: mapOf('comms').at(0) },
+    want: { wait: 'no_step_map', on: null },
   },
   'a target not yet approved': { state: () => stepTo(world(), 1, 1), want: { wait: 'target_approval', on: null } },
   'an outside ready step with no proof': { state: () => stepTo(world(), 1, 6), want: { fire: at(6) } },

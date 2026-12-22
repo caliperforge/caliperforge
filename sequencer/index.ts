@@ -18,7 +18,6 @@ import { started } from './signals.ts'
 import { accounts } from './accounts.ts'
 import { WIRE, type Wire } from './push.ts'
 import { due, type Entry, stuck } from './drift.ts'
-import { sunday } from '../cli/science.ts'
 import { lanes as opened, offered, route, working, type Route } from './next.ts'
 import { reap } from './workspace.ts'
 import { compact, prune, scratch } from './cleanup.ts'
@@ -83,7 +82,6 @@ function watched(db: Db, root: string, registry: Entry[], now: Date, read: (repo
   labels?: Read): void {
   due(db, registry, now, read, labels)
   stuck(db, root, registry, now)
-  sunday(db, root, now)
   if (registry.some((e) => e.name === 'site_data')) sitedata(db, root, now)
 }
 

@@ -15,7 +15,7 @@ import { allPlans, pipeNamed, planById } from './plans.ts'
 
 const schema = join(import.meta.dirname, '../schema')
 
-const SCIENCE = [['rubin', 'vo-conformance']] as const
+const LANED = [['rubin', 'vo-conformance']] as const
 
 const issue = (repo: string): string => `https://github.com/${FORK}/${repo}/issues/1`
 
@@ -76,7 +76,7 @@ it('reads no retired lane label and refuses a lane:bio issue', () => {
 })
 
 it('1437 D1 rubin builds its home on its own pipe', () => {
-  for (const [lane, repo] of SCIENCE) {
+  for (const [lane, repo] of LANED) {
     expect(LANE[lane]).toEqual({ template: 'pr_path', seat: 'python_specialist', home: `${FORK}/${repo}`, pipe: lane })
     expect(laneOf([{ name: `lane:${lane}` }])).toBe(lane)
   }
@@ -84,22 +84,22 @@ it('1437 D1 rubin builds its home on its own pipe', () => {
 
 it('1437 D2 the rubin pipe ships on, all day, 2 wide', () => {
   const db = fresh(schema)
-  for (const [lane] of SCIENCE) {
+  for (const [lane] of LANED) {
     expect(pipeNamed(db, lane)).toMatchObject({ enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 2 })
   }
 })
 
 it('1437 D3 plans take rubin and no unlisted lane', () => {
   const db = fresh(schema)
-  for (const [lane, repo] of SCIENCE) expect(rejects(db, row(lane, repo))).toBe(false)
+  for (const [lane, repo] of LANED) expect(rejects(db, row(lane, repo))).toBe(false)
   expect(planById(db, 1).lane).toBe('rubin')
   expect(rejects(fresh(schema), row('solana', 'vo-conformance'))).toBe(true)
 })
 
 it('1437 D4 a rubin issue queues on its pipe', () => {
-  for (const [lane, repo] of SCIENCE) {
+  for (const [lane, repo] of LANED) {
     const db = fresh(schema)
-    const filed = add(db, mkdtempSync(join(tmpdir(), 'cf-science-')), `${FORK}/${repo}#1`, 'ceo', undefined, canned(lane, repo))
+    const filed = add(db, mkdtempSync(join(tmpdir(), 'cf-rubin-')), `${FORK}/${repo}#1`, 'ceo', undefined, canned(lane, repo))
     expect(filed).toMatchObject({ state: 'queued', lane, seat: 'python_specialist' })
     expect(planById(db, Number(filed.plan)).pipe_id).toBe(pipeNamed(db, lane)?.id)
   }

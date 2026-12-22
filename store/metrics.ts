@@ -1,7 +1,8 @@
 import Database from 'better-sqlite3'
 import { FORK } from '../sequencer/workspace.ts'
 import type { Db } from './index.ts'
-import type { Cell } from './science.ts'
+
+export type Cell = string | number | null
 
 const INPUT = 'input_tokens - coalesce(cache_write_tokens, 0)'
 

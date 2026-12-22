@@ -26,8 +26,8 @@ it('0152 indexes each rules reference and keeps every row', () => {
       target_warm, evidence) VALUES (1, 2, 'seat', printf('%064d', 0), 'built', 0, 0, 0, 0, 0, 'https://x');`)
   const rows = () => indexed.map(([table]) => db.prepare(`SELECT * FROM ${table}`).all())
   const before = rows()
-  expect(migrate(db, join(root, 'schema'))).toEqual(['0152_rule_refs_indexed.sql', '0153_health_readings.sql', '0154_keychaindiff_lane.sql', '0155_memory_floor.sql', '0156_ci_private_actions.sql', '0157_paydesk_lane.sql', '0158_fuzzer_runs_path.sql', '0159_board_retired.sql', '0160_paydesk_runs_path.sql', '0161_retired_lanes.sql', '0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql', '0166_research_retired.sql', '0167_disk_floor.sql', '0168_scratch_prune_on.sql', '0169_comms_retired.sql'])
-  expect(db.pragma('user_version', { simple: true })).toBe(169)
+  expect(migrate(db, join(root, 'schema'))).toEqual(['0152_rule_refs_indexed.sql', '0153_health_readings.sql', '0154_keychaindiff_lane.sql', '0155_memory_floor.sql', '0156_ci_private_actions.sql', '0157_paydesk_lane.sql', '0158_fuzzer_runs_path.sql', '0159_board_retired.sql', '0160_paydesk_runs_path.sql', '0161_retired_lanes.sql', '0162_long_job_retired.sql', '0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql', '0166_research_retired.sql', '0167_disk_floor.sql', '0168_scratch_prune_on.sql', '0169_comms_retired.sql', '0170_reports_out.sql'])
+  expect(db.pragma('user_version', { simple: true })).toBe(170)
   expect(migrate(db, join(root, 'schema'))).toEqual([])
   expect(rows()).toEqual(before)
   for (const [table, index, column] of indexed) {

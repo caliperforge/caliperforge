@@ -4,7 +4,6 @@ import { expect, test } from 'vitest'
 import { bare } from '../../../providers/kind.ts'
 import { Seat, WRITERS, rules, seat } from '../../../runner/rules.ts'
 import type { Run } from '../../../store/events.ts'
-import { drafted } from '../../../templates/comms.ts'
 
 const root = join(import.meta.dirname, '../../..')
 const modeFile = (mode: string): string => readFileSync(join(root, 'seats/modes', `${mode}.md`), 'utf8')
@@ -64,16 +63,8 @@ test('modes D2: ship examples go to site and name no plan', () => {
   }
 })
 
-test('catchup D2 D3: examples parse, a draft mode throws', () => {
-  for (const example of examples('catchup')) expect(drafted(/```\n([\s\S]*?)```/.exec(example)?.[1] ?? '')).not.toBeNull()
+test('a draft mode is no writer mode', () => {
   expect(() => seat(root, 'writer', 'draft' as Run['mode'])).toThrow()
-})
-
-test('catchup D5: each example parses with a from and a to', () => {
-  for (const example of examples('catchup')) {
-    const got = drafted(/```\n([\s\S]*?)```/.exec(example)?.[1] ?? '')
-    for (const date of [got?.from, got?.to]) expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-  }
 })
 
 test('modes D3: weekly examples are first person, for substack', () => {

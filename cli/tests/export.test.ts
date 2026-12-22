@@ -165,11 +165,12 @@ const json =(name: string): { columns: string[]; rows: (string | number | null)[
 
 const direct = (sql: string): string[] => metric(store, sql, '').rows.map((r) => JSON.stringify(r)).sort()
 
-test('D1 writes the twelve files with the seven keys', () => {
+test('D1 writes the twelve files with the eight keys', () => {
   expect(exported(seeded(), site, now)).toEqual(ORDER.map((n) => join(site, 'data', `${n}.json`)))
   expect(readdirSync(join(site, 'data')).sort()).toEqual(NAMES)
   for (const name of ORDER) {
-    expect(Object.keys(json(name))).toEqual(['metric', 'title', 'unit', 'columns', 'rows', 'definition', 'caveat'])
+    expect(Object.keys(json(name))).toEqual(['metric', 'title', 'unit', 'columns', 'rows', 'definition', 'caveat', 'written_at'])
+    expect(json(name).written_at).toBe('2026-10-04T12:00:00.000Z')
   }
 })
 

@@ -119,9 +119,9 @@ function listed(read: Read, fields: Record<string, string>): { columns: string[]
   return { columns: ['repo', 'number', 'title', 'url', 'state', 'opened', 'merged', 'field', 'repo_description'], rows }
 }
 
-function file(dir: string, name: keyof typeof PROSE, table: { columns: string[]; rows: unknown[][] }, verbatim: string[] = []): { path: string; body: string } {
+function file(dir: string, name: keyof typeof PROSE, table: { columns: string[]; rows: unknown[][] }, written: string, verbatim: string[] = []): { path: string; body: string } {
   const { title, unit, definition, caveat } = PROSE[name]
-  const data = { metric: name, title, unit, ...table, definition, caveat }
+  const data = { metric: name, title, unit, ...table, definition, caveat, written_at: written }
   const blank = verbatim.map((column) => table.columns.indexOf(column))
   const leak = leaked({ ...data, rows: table.rows.map((row) => row.map((cell, i) => blank.includes(i) ? null : cell)) })
   if (leak !== undefined) throw new Error(`${name}.json: ${leak}`)
@@ -131,15 +131,16 @@ function file(dir: string, name: keyof typeof PROSE, table: { columns: string[];
 export function exported(path: string, dir: string, now: Date, read: Read = gh): string[] {
   const db = reader(path)
   try {
-    const today = now.toISOString().slice(0, 10)
+    const written = now.toISOString()
+    const today = written.slice(0, 10)
     const { classes, fields } = Maps.parse(parse(readFileSync(join(import.meta.dirname, '../rules/repo-classes.yaml'), 'utf8')))
-    const files = (Object.keys(METRICS) as (keyof typeof METRICS)[]).map((name) => file(dir, name, metric(db, METRICS[name], today)))
+    const files = (Object.keys(METRICS) as (keyof typeof METRICS)[]).map((name) => file(dir, name, metric(db, METRICS[name], today), written))
     const local = Date.parse(new Date(now.getTime() + zone(db) * 60000).toISOString().slice(0, 10))
     const days = [...Array(14).keys()].map((n) => new Date(local - (13 - n) * 86_400_000).toISOString().slice(0, 10))
     files.push(file(dir, 'activity', { columns: ['day', 'learned', 'merged', 'drift', 'decisions', 'landed', 'refusals'],
-      rows: days.map((d) => Object.values(dayOf(db, d))) }))
-    files.push(file(dir, 'outside_prs', outside(read, classes)))
-    files.push(file(dir, 'outside_pr_list', listed(read, fields), ['title', 'repo_description']))
+      rows: days.map((d) => Object.values(dayOf(db, d))) }, written))
+    files.push(file(dir, 'outside_prs', outside(read, classes), written))
+    files.push(file(dir, 'outside_pr_list', listed(read, fields), written, ['title', 'repo_description']))
     mkdirSync(join(dir, 'data'), { recursive: true })
     for (const f of files) writeFileSync(`${f.path}.tmp`, f.body)
     for (const f of files) renameSync(`${f.path}.tmp`, f.path)

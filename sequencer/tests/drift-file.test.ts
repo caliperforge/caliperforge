@@ -3,13 +3,13 @@ import { closeFinding, findings, setting } from '../../store/drift.ts'
 import { due } from '../drift.ts'
 import { db, none, unread } from './drifting.ts'
 
-const DESK = [{ name: 'desk', switch: { key: 'comms.site_dir' } }]
+const DESK = [{ name: 'desk', switch: { key: 'hq.path' } }]
 
 test('D1-D3 a gap keeps one open finding until it is closed', () => {
   const d = db()
   const day = (dd: string): Date => new Date(`2026-10-${dd}T11:30:00Z`)
   expect(due(d, DESK, day('03'), unread, none)).toEqual([1])
-  expect(findings(d)).toEqual([{ id: 1, name: 'desk', state: 'off', detail: "comms.site_dir is ''", found_at: '2026-10-03T11:30:00.000Z',
+  expect(findings(d)).toEqual([{ id: 1, name: 'desk', state: 'off', detail: "hq.path is ''", found_at: '2026-10-03T11:30:00.000Z',
     outcome: null, why: null, ref: null, closed_at: null }])
   expect(due(d, DESK, day('04'), unread, none)).toEqual([])
   expect(findings(d)).toHaveLength(1)
@@ -20,7 +20,7 @@ test('D1-D3 a gap keeps one open finding until it is closed', () => {
 
 test('dailyOnce', () => {
   const d = db()
-  const hq = [{ name: 'hq', switch: { key: 'comms.site_dir' } }]
+  const hq = [{ name: 'hq', switch: { key: 'hq.path' } }]
   expect(due(d, DESK, new Date('2026-10-03T11:29:00Z'), unread, none)).toEqual([])
   expect(due(d, DESK, new Date('2026-10-03T11:30:00Z'), unread, none)).toEqual([1])
   expect(due(d, hq, new Date('2026-10-04T05:00:00Z'), unread, none)).toEqual([])

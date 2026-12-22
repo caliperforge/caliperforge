@@ -29,7 +29,7 @@ function row(name: string, step: number): Step {
 }
 
 /** A merge signal opens one of these. P7 fills the write-up and its voice fixtures. */
-export const steps: Step[] = ['gather', 'draft', 'facts', 'text_review', 'desk', 'publish'].map((name, i) => row(name, i))
+export const steps: Step[] = ['gather', 'draft', 'facts', 'text_review', 'desk'].map((name, i) => row(name, i))
 
 export function gather(db: Db, root: string, plan: PlanRow): Outcome {
   const week = titled(db, plan, 'weekly')

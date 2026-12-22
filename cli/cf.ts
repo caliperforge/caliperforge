@@ -33,7 +33,6 @@ import { registerRefile } from './refile.ts'
 import { registerPrecedents } from './cf-precedents.ts'
 import { registerProbe } from './probe.ts'
 import { registerRestore } from './restore.ts'
-import { registerSite } from './site.ts'
 import { desk, fileIssue, gh } from './gh.ts'
 import { health } from './health.ts'
 import { crashed, events, notify, record as keep } from './inbox.ts'
@@ -61,7 +60,6 @@ registerApprovals(cf, cli)
 registerSession(cf, cli)
 registerAdopt(cf, cli)
 registerLook(cf, cli)
-registerSite(cf, cli)
 registerRefile(cf, cli)
 registerRestore(cf, cli)
 registerExport(cf, cli)

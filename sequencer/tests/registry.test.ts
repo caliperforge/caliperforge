@@ -188,27 +188,6 @@ test('a waive after review passes with no build after it is seen', () => {
   expect(drift(waived('2026-10-02 09:00:00', null, 'c'), entry, NOW)).toEqual([])
 })
 
-test('sitePushSeen D5', () => {
-  const sitePush = REGISTRY.filter((e) => e.name === 'site_push')
-  const push = (d: Db, outcome: 'pass' | 'refuse', at: string | null): void => {
-    logged(d, { plan: null, kind: 'site_push', actor: 'tick', outcome, message: 'm', pointer: null, run: null }, at)
-  }
-  const d = db()
-  push(d, 'refuse', '2026-10-02 10:00:00')
-  expect(drift(d, sitePush, NOW)).toMatchObject([{ name: 'site_push', state: 'seen', newest: '2026-10-02 10:00:00' }])
-  push(d, 'pass', '2026-10-02 11:00:00')
-  expect(drift(d, sitePush, NOW)).toEqual([])
-  const now = db()
-  push(now, 'refuse', null)
-  expect(drift(now, sitePush, new Date())).toEqual([])
-})
-
-test('sitePushSeen D4: a needs_coo push is seen', () => {
-  const d = db()
-  logged(d, { plan: null, kind: 'site_push', actor: 'tick', outcome: 'needs_coo', message: 'm', pointer: null, run: null }, '2026-10-02 10:00:00')
-  expect(drift(d, REGISTRY.filter((e) => e.name === 'site_push'), NOW)).toMatchObject([{ name: 'site_push', state: 'seen' }])
-})
-
 test('directorToFixerSeen D7', () => {
   const entry = REGISTRY.filter((e) => e.name === 'director_to_fixer')
   const at = '2026-10-02 10:00:00'

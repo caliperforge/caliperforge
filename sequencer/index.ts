@@ -27,7 +27,6 @@ import { ahead } from '../store/files.ts'
 import { slack } from '../cli/flow.ts'
 import { ceilinged, stepped } from './settle.ts'
 import { closing } from './wave.ts'
-import { ripe, sitedata } from './site.ts'
 import { relane } from './relane.ts'
 import { evict, noting } from './evict.ts'
 import { landless } from './landless.ts'
@@ -45,7 +44,6 @@ export async function tick(db: Db, root: string, provider: Provider, now: Date =
   apart?: Apart, lines?: string[], registry?: Entry[]): Promise<Fired[]> {
   for (const signal of capture(db, read, root, labels)) started(db, signal, root, wire)
   accounts(db, root, now)
-  ripe(db, now)
   relane(db)
   if (registry !== undefined) watched(db, root, registry, now, read, labels)
   if (labels !== undefined) { (lines ?? []).push(...landless(db, root, labels), ...intake(db, root, labels), ...refill(db, root, labels, now)); await harvested(db, root, provider, now, labels) }
@@ -82,7 +80,6 @@ function watched(db: Db, root: string, registry: Entry[], now: Date, read: (repo
   labels?: Read): void {
   due(db, registry, now, read, labels)
   stuck(db, root, registry, now)
-  if (registry.some((e) => e.name === 'site_data')) sitedata(db, root, now)
 }
 
 /**

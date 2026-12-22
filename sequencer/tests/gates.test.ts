@@ -271,6 +271,14 @@ test('1342b D3 sushi runs after go gates, before regenerate', () => {
   expect(go({ ...workflow, 'sushi-config.yaml': '' })).toEqual([...own, SUSHI, ...go(workflow).slice(3)])
 })
 
+test('a Go Justfile lint gate alone carries the base given', () => {
+  const src = nested({ 'go/go.mod': 'module x\n', 'go/main.go': '', 'go/Justfile': 'lint:\n    staticcheck ./...\n\ntest:\n    go test ./...\n' })
+  const at = (base?: string): ReturnType<typeof gates> => gates(src, { language: 'go', files: ['go/main.go'], ...(base === undefined ? {} : { base }) })
+  const [lint, tested] = (['lint', 'test'] as const).map((script) => ({ script, bin: 'just', args: ['--justfile', 'Justfile', script], dir: 'go' }))
+  expect(at('a'.repeat(40))).toEqual([{ ...lint, base: 'a'.repeat(40) }, tested])
+  expect(at()).toEqual([lint, tested])
+})
+
 const HARNESS = { 'pyproject.toml': '', 'harness/keychain/Cargo.toml': '[package]\nname = "keychain"\n', 'harness/keychain/src/main.rs': '' }
 
 const RS: Outside = { language: 'python', files: ['harness/keychain/src/main.rs'] }

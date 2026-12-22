@@ -120,7 +120,7 @@ const JUSTFILE = 'Justfile'
 
 /** What step 3 runs on an outside plan: install, then the gates upstream runs, in the language's own folder, then cargo's on a crate the diff touches, then on our own repos the Go and Kotlin gates of touched files in those other languages and on other owners' repos the Go gates of touched `.go` files, then SUSHI and its workflows' regenerate-and-diff steps at the root. */
 export function gates(src: string, outside: Outside, excused: string[] = [], touched: string[] = []): Gate[] {
-  return [...own(src, outside, excused), ...harnessed(src, outside, touched), ...polyglot(src, outside, touched), ...sushi(src, outside.base), ...regenerated(src)]
+  return [...own(src, outside, excused).map((g) => (outside.language !== 'rust' && outside.base !== undefined && g.script.endsWith('lint') ? { ...g, base: outside.base } : g)), ...harnessed(src, outside, touched), ...polyglot(src, outside, touched), ...sushi(src, outside.base), ...regenerated(src)]
 }
 
 const SUSHI = 'fsh-sushi@3.12.0'

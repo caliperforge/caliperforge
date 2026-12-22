@@ -30,7 +30,14 @@ const PROJECT = [
 /** Our own repo's gates in each folder short of the root whose `pyproject.toml` is nearest a touched `.py`. */
 export function subprojects(src: string, touched: string[]): Gate[] {
   const dirs = new Set(touched.filter((f) => f.endsWith('.py') && existsSync(join(src, f))).flatMap((f) => project(src, f) ?? []))
-  return [...dirs].flatMap((dir) => PROJECT.map((g) => ({ ...g, dir })))
+  return [...dirs].flatMap((dir) => PROJECT.flatMap((g) => [{ ...g, dir }, ...(g.script === 'install' ? browsers(src, dir) : [])]))
+}
+
+/** `uv sync` installs a locked playwright but not the browser it launches. */
+export function browsers(src: string, dir: string): Gate[] {
+  const lock = join(src, dir, 'uv.lock')
+  if (!existsSync(lock) || !/^name = "playwright"$/m.test(readFileSync(lock, 'utf8'))) return []
+  return [{ script: 'install', bin: 'uv', args: ['run', '--no-sync', 'playwright', 'install', 'chromium'], dir }]
 }
 
 /** Every touched path, Markdown outside `rules/` and `schema/` aside, sits in a folder `subprojects()` gates. */

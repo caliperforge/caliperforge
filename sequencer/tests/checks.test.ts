@@ -463,6 +463,23 @@ test('1854 D2 a red pyright refuses before any npm script', () => {
   expect(shell.bins).toEqual(['uv', 'uv', 'uv'])
 })
 
+const BROWSER = { ...SUBPROJECT, 'tools/x/uv.lock': '[[package]]\nname = "playwright"\n' }
+
+const CHROMIUM = 'run --no-sync playwright install chromium'
+
+test('a playwright lock installs chromium between uv sync and lint', () => {
+  const shell = binned()
+  expect(checks(nested(BROWSER), OWN, shell.run, [], null, ['tools/x/a.py'])).toBeNull()
+  expect(shell.seen.slice(0, 5)).toEqual([UV[0], CHROMIUM, ...UV.slice(1)])
+})
+
+test('a red browser install refuses as install before pytest', () => {
+  const shell = binned(`uv ${CHROMIUM}`)
+  expect(checks(nested(BROWSER), OWN, shell.run, [], null, ['tools/x/a.py']))
+    .toMatchObject({ script: 'install', command: `uv ${CHROMIUM} (in tools/x/)`, code: '1' })
+  expect(shell.seen).toEqual([UV[0], CHROMIUM])
+})
+
 test('1854 D3 no uv gate without a subproject or the file', () => {
   for (const files of [{ 'tools/x/a.py': '' }, { 'pyproject.toml': '', 'tools/x/a.py': '' }, { 'tools/x/pyproject.toml': '' }]) {
     const shell = binned()

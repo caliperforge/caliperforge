@@ -86,6 +86,22 @@ test('a hand-off with no step-2 build within a day is seen', () => {
   expect(state(2, 'typescript_specialist', '2026-10-03 11:00:00')).toBe('seen')
 })
 
+test('build_cap skips a build a director waive let past the cap', () => {
+  const cap = REGISTRY.filter((e) => e.name === 'build_cap')
+  const states = (waived: boolean): string[] => {
+    const d = db()
+    addRule(d, { id: 'typescript_specialist', kind: 'card', path: 'rules/roster.yaml', content_hash: '0'.repeat(64), loaded_at: '2026-09-22' })
+    const build = (): number => logged(d, { plan: 1, kind: 'build', actor: 'typescript_specialist', outcome: 'pass', message: '', pointer: null,
+      run: runAt(d, 1, 2, 'typescript_specialist', '2026-10-02 10:00:00') })
+    for (let n = 0; n < 5; n += 1) build()
+    if (waived) logged(d, { plan: 1, kind: 'director', actor: 'director', outcome: 'pass', message: 'waive: x', pointer: null, run: null })
+    build()
+    return drift(d, cap, NOW).map((r) => r.state)
+  }
+  expect(states(false)).toEqual(['silent'])
+  expect(states(true)).toEqual([])
+})
+
 test('a director run speaks if its event lands before other seats', () => {
   const silent = REGISTRY.filter((e) => e.name === 'director_silent_run')
   const states = (runs: [string, string][], events: [number, string, string][]): string[] => {

@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { staffed, staffing } from '../../sequencer/staffing.ts'
-import { steps as comms } from '../../templates/comms.ts'
 import { at, steps } from '../../templates/pr-path.ts'
 
 const root = join(import.meta.dirname, '../..')
@@ -14,10 +13,6 @@ test('every pr_path step and key is staffed as at() picks it', () => {
     const { seat, mode } = at(step, key)
     expect(staffed(root, 'pr_path', step, key)).toEqual({ seat, mode })
   }
-})
-
-test('every comms step is staffed by its seat with no mode', () => {
-  for (const s of comms) expect(staffed(root, 'comms', s.step, null)).toEqual({ seat: s.seat })
 })
 
 test('a bench template row is refused', () => {

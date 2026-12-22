@@ -12,14 +12,12 @@ import { advance, back, end, finish, internal, needsCeo, rewind, type PipeRow, t
 import { blipped, type Green, peer, refused, sinceSent } from '../store/refusals.ts'
 import { newestVerdict, reviewSince } from '../store/reviewed.ts'
 import { brief, check } from '../templates/account.ts'
-import { draft, review } from '../templates/comms.ts'
 import type { Step } from '../templates/pr-path.ts'
 import type { Fired, Outcome } from './kind.ts'
 import { breaker } from './breaker.ts'
 import { parted } from './split.ts'
 import { founded } from './founded.ts'
 import { executed } from './command.ts'
-import { subject } from './daily.ts'
 import { refilled } from './refill.ts'
 import { headed } from './guard.ts'
 import { WIRE, type Wire } from './push.ts'
@@ -135,7 +133,7 @@ function workspace(db: Db, root: string, plan: PlanRow, wire: Wire): { language:
   const { fires, name } = mapOf(plan.template).at(plan.step)
   const bare = name === 'rails' && unbuilt(root, plan.id)
   const lost = name === 'ready' && internal(plan) && !cloned(srcDir(root, plan.id))
-  const tree = plan.template !== 'comms' && (fires === 'brief' || fires === 'seat' || fires === 'review' || bare || lost) ? treeOf(db, root, plan) : null
+  const tree = (fires === 'brief' || fires === 'seat' || fires === 'review' || bare || lost) ? treeOf(db, root, plan) : null
   if (tree === null) return { language: null, failed: null }
   try {
     if (bare) rebranched(root, plan.id)
@@ -235,12 +233,11 @@ function fire(db: Db, root: string, plan: PlanRow, step: Step, provider: Provide
   return Promise.resolve(kernel(db, root, plan, wire, read))
 }
 
-const SEATS: Partial<Record<PlanRow['template'], Record<string, typeof draft>>> = {
-  comms: { draft, text_review: review },
+const SEATS: Partial<Record<PlanRow['template'], Record<string, typeof brief>>> = {
   account: { brief },
 }
 
-function seated(plan: PlanRow, step: Step): typeof draft {
+function seated(plan: PlanRow, step: Step): typeof brief {
   const handler = SEATS[plan.template]?.[step.name]
   if (handler === undefined) throw new Error(`${plan.template} has no handler for seat step ${step.name}`)
   return handler
@@ -299,7 +296,7 @@ function repeated(root: string, plan: PlanRow, step: Step): boolean {
 
 function digests(root: string, plan: PlanRow, step: Step): { diff: string | null; ticket: string } {
   return {
-    diff: step.step >= 3 ? digestOf(plan.template === 'comms' ? subject(root, plan.id)[1] ?? '' : diffOf(root, plan.id)) : null,
+    diff: step.step >= 3 ? digestOf(diffOf(root, plan.id)) : null,
     ticket: digestOf(`${maybe(root, plan.id, 'issue.md') ?? maybe(root, plan.id, 'ask.md') ?? ''}${ruled(root, plan.id) ?? ''}${maybe(root, plan.id, 'rulings.md') ?? ''}`),
   }
 }

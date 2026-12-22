@@ -29,7 +29,7 @@ const all = (db: Db, table: string): unknown[] => db.prepare(`SELECT * FROM ${ta
 it('turns comms off, drops story_dir, keeps past comms rows', () => {
   const db = seeded()
   const before = ['plans', 'events'].map((t) => all(db, t))
-  expect(migrate(db, schema)).toEqual(['0169_comms_retired.sql'])
+  expect(migrate(db, schema)).toEqual(['0169_comms_retired.sql', '0170_reports_out.sql'])
   expect(['plans', 'events'].map((t) => all(db, t))).toEqual(before)
   for (const store of [db, fresh(schema)]) {
     expect(pipeNamed(store, 'comms')).toMatchObject({ enabled: 0 })

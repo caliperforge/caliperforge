@@ -9,7 +9,6 @@ test('D2 director_look is silent until a look, stale after 7d', () => {
     d.prepare("INSERT INTO events (plan, at, kind, actor, outcome, message) VALUES (NULL, ?, ?, 'coo_lite', 'pass', 'm')").run(at, kind)
   }
   looked('2026-10-02 10:00:00', 'coo_lite')
-  looked('2026-10-02 10:00:00', 'science_pull')
   expect(drift(d, look, NOW)).toEqual([{ name: 'director_look', state: 'silent', detail: "no row in events WHERE kind = 'look'" }])
   looked('2026-09-25 10:00:00')
   expect(drift(d, look, NOW).map((r) => r.state)).toEqual(['stale'])

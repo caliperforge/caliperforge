@@ -16,7 +16,7 @@ it('turns a switched-off scratch prune back on, once', () => {
   const db = open(':memory:')
   migrate(db, old)
   set(db, 'scratch.prune', '0', 'ceo', '2026-12-20')
-  expect(migrate(db, schema)).toEqual(['0168_scratch_prune_on.sql', '0169_comms_retired.sql'])
+  expect(migrate(db, schema)).toEqual(['0168_scratch_prune_on.sql', '0169_comms_retired.sql', '0170_reports_out.sql'])
   expect(setting(db, 'scratch.prune')).toBe('1')
   expect(setting(fresh(schema), 'scratch.prune')).toBe('1')
 })

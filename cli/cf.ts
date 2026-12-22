@@ -37,7 +37,6 @@ import { registerSite } from './site.ts'
 import { desk, fileIssue, gh } from './gh.ts'
 import { health } from './health.ts'
 import { crashed, events, notify, record as keep } from './inbox.ts'
-import { pull } from './science.ts'
 import { alerter, down, livenessLine, watch } from './watch.ts'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -77,11 +76,6 @@ cf.command('limit').argument('<reading>').argument('<value>').requiredOption('--
   .description('record the limit a health reading must stay at or below')
   .action((reading: string, value: string, options: { evidence: string }) => {
     setLimit(db(), reading, Number(value), options.evidence, new Date().toISOString())
-  })
-
-cf.command('science').command('pull').option('--since <date>', 'the first local day, YYYY-MM-DD')
-  .action((options: { since?: string }) => {
-    for (const path of pull(db(), root, new Date(), options.since)) out(`${path}\n`)
   })
 
 cf.command('tick').option('--dry', 'read what a tick would do, fire nothing, call no network')

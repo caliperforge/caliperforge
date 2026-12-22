@@ -520,11 +520,6 @@
   where: kind = 'daily' AND published_at IS NOT NULL
   gap: 30h
   while: EXISTS (SELECT 1 FROM pipes WHERE name = 'comms' AND enabled = 1)
-- name: site_data
-  table: events
-  column: at
-  where: kind = 'site_data' AND outcome = 'pass'
-  gap: 2d
 # cf pipe on site / cf pipe off site switches the site lane: pipes.enabled on the 'site' row
 - name: site_pipe
 - name: lane_back_on
@@ -558,12 +553,6 @@
   where: staffed = 'web_specialist' AND plan IN (SELECT id FROM plans WHERE origin GLOB 'https://github.com/caliperforge/earth-lodge-site/*')
   gap: 2d
   while: EXISTS (SELECT 1 FROM plans WHERE origin GLOB 'https://github.com/caliperforge/earth-lodge-site/*' AND state IN ('queued', 'running', 'blocked_on_ceo') AND queued_at >= $since)
-- name: site_push
-  table: events
-  column: at
-  where: "kind = 'site_push' AND outcome IN ('refuse', 'needs_coo') AND julianday(events.at) < julianday('now', '-1 hour') AND NOT EXISTS (SELECT 1 FROM events p WHERE p.kind = 'site_push' AND p.outcome = 'pass' AND p.id > events.id)"
-  gap: 7d
-  expected: 0
 - name: director_design_waive
   table: events
   column: at

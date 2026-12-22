@@ -7,7 +7,7 @@ import { db, none, REGISTRY, unread } from './drifting.ts'
 
 const REACH = REGISTRY.filter((e) => e.name === 'director_fix_reach')
 const REFILE = REGISTRY.filter((e) => e.name === 'drift_refile')
-const DESK = [{ name: 'desk', switch: { key: 'comms.site_dir' } }]
+const DESK = [{ name: 'desk', switch: { key: 'hq.path' } }]
 const day = (dd: string): Date => new Date(`2026-10-${dd}T11:30:00Z`)
 
 function failed(d: Db, at: string): void {

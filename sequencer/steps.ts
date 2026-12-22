@@ -30,7 +30,6 @@ import { homeOf } from './home.ts'
 import { freshBase } from './merge.ts'
 import { hold, restart } from './hold.ts'
 import { raised } from './parks.ts'
-import { publish } from './site.ts'
 import { unmet } from './unmet.ts'
 
 interface StepMap {
@@ -126,7 +125,6 @@ export function kernel(db: Db, root: string, plan: PlanRow, wire?: Wire, read?: 
   if (step.name === 'ready') return readyGate(db, root, plan, wire)
   if (step.name === 'batch') return batch(db, root, plan, wire)
   if (step.name === 'push') return push(db, root, plan, wire)
-  if (step.name === 'publish') return publish(db, root, plan, step)
   if (step.name === 'read') return reading(db, root, plan)
   if (step.name === 'ideas') return ideas(db, root, plan)
   if (step.name === 'log') return log(db, root, plan)

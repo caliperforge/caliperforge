@@ -281,6 +281,24 @@ const UV = [
   { script: 'test', bin: 'uv', args: ['run', '--no-sync', 'pytest'], dir: '' },
 ]
 
+const CHROMIUM = { script: 'install', bin: 'uv', args: ['run', '--no-sync', 'playwright', 'install', 'chromium'], dir: '' }
+
+const PLAYWRIGHT = { 'uv.lock': '[[package]]\nname = "playwright"\nversion = "1.66.1"\n' }
+
+const PROJECT = { 'pyproject.toml': '', 'smoke/check_leak.py': '', 'tests/test_smoke_leak.py': '' }
+
+test('a lock naming playwright installs chromium after uv sync', () => {
+  expect(py({ ...PROJECT, ...PLAYWRIGHT })).toEqual([UV[0], CHROMIUM, ...UV.slice(1)])
+  for (const lock of [{ 'uv.lock': '[[package]]\nname = "pytest-playwright"\n' }, { 'uv.lock': '[[package]]\nname = "pytest"\n' }, {}]) {
+    expect(py({ ...PROJECT, ...lock })).toEqual(UV)
+  }
+})
+
+test('a Justfile home installs chromium right after just install', () => {
+  const justfile = 'install:\n    uv sync\n\nlint:\n    l\n\ntest:\n    t\n'
+  expect(py({ ...PROJECT, ...PLAYWRIGHT, Justfile: justfile })).toEqual([just('install'), CHROMIUM, just('lint'), just('test')])
+})
+
 const cargo = (script: string, args: string[]): ReturnType<typeof gates>[number] => ({ script, bin: 'cargo', args, dir: 'harness/keychain', language: 'rust' })
 
 const CARGO = [cargo('format', ['fmt', '--all', '--', '--check']), cargo('lint', ['clippy', '--all-targets', '--', '-D', 'warnings']), cargo('build', ['build'])]

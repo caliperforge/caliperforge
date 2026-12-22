@@ -55,7 +55,7 @@ function judge(file: FileDiff, named: string, listed: string[]): string[] {
     const asserted = TEST_FILE.test(file.path) || file.removed.some((l) => assert.test(l.text))
     return asserted && !named.includes(file.path) ? [gone(file, assert)] : []
   }
-  const spared = exempt(file.removed, named)
+  const spared = exempt(file.removed, named, listed)
   const removed = file.removed.filter((l) => assert.test(l.text) && !spared.has(l))
   const added = file.added.filter((l) => assert.test(l.text))
   const loose = file.added.filter((l) => LOOSE.test(l.text))
@@ -68,13 +68,13 @@ function judge(file: FileDiff, named: string, listed: string[]): string[] {
 }
 
 /** `parse` does not advance the cursor on `-` lines, so one run of removed lines shares one `line`. */
-function exempt(removed: Line[], named: string): Set<Line> {
+function exempt(removed: Line[], named: string, listed: string[]): Set<Line> {
   const spared = new Set<Line>()
   let title: string | undefined
   removed.forEach((l, i) => {
     if (removed[i - 1]?.line !== l.line) title = undefined
     title = titleOf(l.text, TITLE) ?? title
-    if (title !== undefined && named.includes(title)) spared.add(l)
+    if ((title !== undefined && named.includes(title)) || listed.includes(l.text.trim())) spared.add(l)
   })
   return spared
 }

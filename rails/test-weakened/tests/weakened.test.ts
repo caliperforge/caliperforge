@@ -114,6 +114,23 @@ test('D4 lines off the shape and a titleless file judge as today', () => {
   expect(weakened(titleless, 'green', '', stays).spans).toEqual(['t/b.test.ts:2 test.weakened.removed'])
 })
 
+const lost = `${header}-  expect(keep()).toBe(1)\n })\n`
+const line = (text: string, path = 't/b.test.ts', why = " | why: retired by brief line 'drop it'"): string => `- removed: ${text} | file: ${path}${why}`
+
+test('passes a kept test\'s removed assertion whose line is listed', () => {
+  expect(weakened(lost, 'green', '', line('expect(keep()).toBe(1)'))).toMatchObject({ outcome: 'pass', spans: [] })
+  for (const listing of ['', line('expect(other()).toBe(1)'), line('expect(keep()).toBe(1)', 't/c.test.ts'), line('expect(keep()).toBe(1)', 't/b.test.ts', ''), line('expect(keep()).toBe(1)', 't/b.test.ts', ' | why: dropped')]) {
+    expect(weakened(lost, 'green', '', listing).spans).toEqual(['t/b.test.ts:2 test.weakened.removed'])
+  }
+})
+
+test('spares only the listed line, never an added skip', () => {
+  const two = `${header}-  expect(keep()).toBe(1)\n   expect(mid()).toBe(0)\n-  expect(other()).toBe(2)\n })\n`
+  expect(weakened(two, 'green', '', line('expect(keep()).toBe(1)')).spans).toEqual(['t/b.test.ts:3 test.weakened.removed'])
+  const skipped = `${header}-  expect(keep()).toBe(1)\n+${['test', 'skip'].join('.')}('later', () => {})\n })\n`
+  expect(weakened(skipped, 'green', '', line('expect(keep()).toBe(1)')).spans).toEqual(['t/b.test.ts:2 test.weakened.skipped'])
+})
+
 test('D5 the refuse names removed-tests.md and the line shape', () => {
   expect(weakened(shaped, 'green').message).toContain('removed-tests.md as `- removed: <exact test title> | file: <path> | why: replaced by \'<new title>\'`')
 })

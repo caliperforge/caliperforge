@@ -1,6 +1,5 @@
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { log } from './desk.ts'
 import { logged } from './events.ts'
 import { migrate, open, type Db } from './index.ts'
 import { landedIn, spanOf } from './packet.ts'
@@ -21,7 +20,6 @@ function week(): Db {
     logged(db, { plan: 1, kind: 'hold', actor: 'director', outcome: 'pass', message: `${String(n)} ${'w'.repeat(2000)}`, pointer: null, run: null }, AT)
   }
   for (let n = 0; n < 200; n += 1) refusalAt(db, 2, 0, AT)
-  log(db, '2026-11-08', [{ title: 'a'.repeat(1000), what: 'b', lesson: 'c'.repeat(700), fix: '', status: 'noted' }])
   return db
 }
 
@@ -31,7 +29,7 @@ test('a span keeps the newest 60 decisions and refusals, cut', () => {
   expect(span.decisions.map((d) => d.why.length)).toEqual(Array(60).fill(400))
   expect(span.refusals.map((r) => [r.id, r.title?.length])).toEqual([...Array(60).keys()].map((i) => [141 + i, 400]))
   expect([span.decisions_total, span.refusals_total]).toEqual([500, 200])
-  expect(span.learnings).toEqual([{ date: '2026-11-08', items: [{ title: 'a'.repeat(600), what: 'b', lesson: 'c'.repeat(600), fix: '', status: 'noted' }] }])
+  expect(span).not.toHaveProperty('learnings')
 })
 
 test('a full span fits 120,000 bytes with landed and drift whole', () => {

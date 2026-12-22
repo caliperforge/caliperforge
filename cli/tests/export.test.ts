@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { parse } from 'yaml'
 import { addRun } from '../../store/brief.ts'
-import { log } from '../../store/desk.ts'
 import { logged } from '../../store/events.ts'
 import { migrate, open, type Db } from '../../store/index.ts'
 import { metric, reader } from '../../store/metrics.ts'
@@ -316,25 +315,21 @@ test('activity holds 14 local days of merges, landings, refusals', () => {
   const refused = refusalAt(store, 11, 0, '2026-10-04 03:00:00')
   exported(path, site, now)
   const file = json('activity')
-  expect(file.columns).toEqual(['day', 'learned', 'merged', 'drift', 'decisions', 'landed', 'refusals'])
+  expect(file.columns).toEqual(['day', 'merged', 'drift', 'decisions', 'landed', 'refusals'])
   expect(file.rows.map((r) => r[0])).toEqual([...Array(14).keys()].map((n) => new Date(Date.UTC(2026, 8, 21 + n)).toISOString().slice(0, 10)))
   const on = (day: string): unknown[] => file.rows.find((r) => r[0] === day)?.slice(1) ?? []
   const origin = 'https://github.com/o/r/issues/11'
-  expect(on('2026-10-02')).toEqual([[], [], [], [],
+  expect(on('2026-10-02')).toEqual([[], [], [],
     [{ plan: 11, origin, digest: '0'.repeat(64), title: 'widen the parser', at: '2026-10-02 06:00:00' }], []])
-  expect(on('2026-10-03')).toEqual([[], ['o/r#5'], [], [], [],
+  expect(on('2026-10-03')).toEqual([['o/r#5'], [], [], [],
     [{ id: refused, plan: 11, step: 0, title: 'widen the parser', at: '2026-10-03 21:00:00' }]])
-  expect(on('2026-10-04')).toEqual([[], [], [], [], [], []])
+  expect(on('2026-10-04')).toEqual([[], [], [], [], []])
 })
 
-test('a cost title or login lesson throws before activity.json', () => {
+test('a cost title throws before activity.json', () => {
   const path = active('Show the cost')
   refusalAt(store, 11, 0, '2026-10-03 12:00:00')
   expect(() => exported(path, site, now)).toThrow(/activity\.json: Show the cost/)
-  expect(existsSync(join(site, 'data'))).toBe(false)
-  store.exec("UPDATE plans SET title = 'widen the parser' WHERE id = 11")
-  log(store, '2026-10-03', [{ title: 'reset the login', what: 'b', lesson: 'c', fix: '', status: 'noted' }])
-  expect(() => exported(path, site, now)).toThrow(/activity\.json: reset the login/)
   expect(existsSync(join(site, 'data'))).toBe(false)
 })
 

@@ -1,9 +1,8 @@
-import { learningsIn } from './desk.ts'
 import type { Db } from './index.ts'
 import { zone } from './lanes.ts'
 import { refusedIn } from './refusals.ts'
 
-/** What was learned, drifted, decided, landed and refused on the local day `plan`'s title ends in, or today. */
+/** What was drifted, decided, landed and refused on the local day `plan`'s title ends in, or today. */
 export function packetOf(db: Db, plan: number) {
   const minutes = zone(db)
   const { title } = db.prepare('SELECT title FROM plans WHERE id = ?').get(plan) as { title: string | null }
@@ -11,22 +10,19 @@ export function packetOf(db: Db, plan: number) {
   return dayOf(db, day)
 }
 
-/** What was learned, merged, drifted, decided, landed and refused on the local date `day`. */
+/** What was merged, drifted, decided, landed and refused on the local date `day`. */
 export function dayOf(db: Db, day: string) {
   const minutes = zone(db)
-  const learned = db.prepare('SELECT items FROM desk_learnings WHERE date = ?').get(day) as { items: string } | undefined
   const merged = db.prepare(`SELECT s.repo || '#' || s.pr FROM signals s JOIN plans p ON p.id = s.plan
     WHERE s.kind = 'merge' AND p.origin IS NULL AND date(s.at, ?) = ? ORDER BY s.id`).pluck().all(`${String(minutes)} minutes`, day) as string[]
-  return { day, learned: JSON.parse(learned?.items ?? '[]') as unknown[], merged, ...between(db, day, day) }
+  return { day, merged, ...between(db, day, day) }
 }
 
-/** What was learned, drifted, decided, landed and refused on the local dates from `from` to `to`, the newest 60 decisions and refusals kept. */
+/** What was drifted, decided, landed and refused on the local dates from `from` to `to`, the newest 60 decisions and refusals kept. */
 export function spanOf(db: Db, from: string, to: string) {
   const { drift, decisions, landed, refusals } = between(db, from, to)
-  const learnings = learningsIn(db, from, to).map(({ date, items }) => ({ date, items: items.map((item) =>
-    Object.fromEntries(Object.entries(item as Record<string, unknown>).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 600) : v]))) }))
   return {
-    from, to, learnings, drift,
+    from, to, drift,
     decisions: (decisions as { why: string }[]).slice(-60).map((d) => ({ ...d, why: d.why.slice(0, 400) })), decisions_total: decisions.length,
     landed,
     refusals: refusals.slice(-60).map((r) => ({ ...r, title: r.title?.slice(0, 400) ?? null })), refusals_total: refusals.length,

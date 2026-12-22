@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { shift } from '../sequencer/weekly.ts'
 import { setting } from '../store/drift.ts'
 import type { Db } from '../store/index.ts'
 
@@ -23,6 +22,8 @@ const Summary = z.discriminatedUnion('status', [
 type Run = z.infer<typeof Summary> & { date: string; rest: string }
 
 const DATED = /^(\d{4}-\d{2}-\d{2})-(.+)$/
+
+export const shift = (day: string, days: number): string => new Date(Date.parse(day) + days * 86400000).toISOString().slice(0, 10)
 
 export function benchRuns(db: Db): string | undefined {
   return setting(db, 'bench.runs')?.replace(/^~(?=\/|$)/, homedir())

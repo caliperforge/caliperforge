@@ -604,9 +604,10 @@ test('D3 the fix lands on asm/1 alone, parent at senior, PR kept', async () => {
   expect(deliverablesOf(a.w.db, 1).findLast((d) => d.state === 'pushed')).toMatchObject({ evidence: PR })
 })
 
-/** A commit of `file` on a new fork branch `branch` cut from `from`; its sha. */
-function cutOn(a: Assembly, branch: string, from: string, file: string): string {
+/** A commit of `file` on a new fork branch `branch` cut from `from`, holding `tree`'s files when named; its sha. */
+function cutOn(a: Assembly, branch: string, from: string, file: string, tree?: string): string {
   git(a.fork, ['checkout', '-q', '-b', branch, from])
+  if (tree !== undefined) git(a.fork, ['checkout', tree, '--', '.'])
   writeFileSync(join(a.fork, file), `export const at = '${branch}'\n`)
   git(a.fork, ['add', '-A'])
   git(a.fork, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', branch])
@@ -614,11 +615,11 @@ function cutOn(a: Assembly, branch: string, from: string, file: string): string 
   return git(a.fork, ['rev-parse', branch])
 }
 
-/** The parent's pull request open from fork branch asm/1-2, one commit past asm/1, and its checkout there; that commit. */
+/** The parent's pull request open from fork branch asm/1-2, squash()'s one commit over base.sha holding asm/1's tree, and its checkout there; that commit. */
 function forked(a: Assembly): string {
   opened(a)
   put(a.w.root, 1, 'fork.branch', 'asm/1-2\n')
-  const cut = cutOn(a, 'asm/1-2', 'asm/1', 'src/two.ts'), src = srcDir(a.w.root, 1)
+  const cut = cutOn(a, 'asm/1-2', get(a.w.root, ID, 'base.sha').trim(), 'src/two.ts', 'asm/1'), src = srcDir(a.w.root, 1)
   put(a.w.root, 1, PR_HEAD, `${cut} ${cut}\n`)
   git(src, ['fetch', '-q', 'origin', 'asm/1-2'])
   git(src, ['reset', '-q', '--hard', cut])
@@ -642,6 +643,7 @@ test('a fix lands on asm/1-2-fix, seeded at the PR head', async () => {
   built(a.w.root, id, 'export const fixed = true')
   for (let at = 0; at < 8 && plan(a.w.db, 1).step !== 5; at += 1) await lap()
   expect(plan(a.w.db, 1).step).toBe(5)
+  expect(newest(a.w.db, ID)?.state).toBe('pushed')
   expect(git(a.fork, ['rev-parse', 'asm/1-2-fix'])).toBe(git(src, ['rev-parse', 'HEAD']))
   expect(git(a.fork, ['rev-parse', 'asm/1-2'])).toBe(cut)
   expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(old)
@@ -666,14 +668,21 @@ async function fixing(fix: (a: Assembly) => void): Promise<{ a: Assembly; src: s
 test('a parent fast-forwards over asm/1-2 to asm/1-2-fix', async () => {
   const { a, src, fired } = await fixing((b) => void cutOn(b,'asm/1-2-fix', 'asm/1-2', 'src/fix.ts'))
   expect(fired.flatMap((f) => f.spans)).not.toContain('base:unassembled')
+  expect(newest(a.w.db, ID)?.state).toBe('pushed')
   expect(git(src, ['rev-parse', 'HEAD'])).toBe(git(a.fork, ['rev-parse', 'asm/1-2-fix']))
 })
 
-test('a parent whose asm/1-2-fix lacks a landing sends it back', async () => {
-  const { a, fired } = await fixing((b) => void git(b.fork, ['branch', 'asm/1-2-fix', get(b.w.root, ID, 'base.sha').trim()]))
-  expect(fired).toContainEqual(expect.objectContaining({ plan: 1, step: 3, outcome: 'needs_ceo', spans: ['base:unassembled', 'plan 2'],
-    note: expect.stringMatching(/^asm\/1-2-fix lacks the landed commit of plan 2;/) as unknown }))
-  expect(plan(a.w.db, ID)).toMatchObject({ step: 3, retries: 0 })
+test('a parent whose asm/1-2-fix lacks a fix part sends it back', async () => {
+  const { a, fired } = await fixing((b) => {
+    const fix = cutOn(b, 'lost', 'asm/1-2', 'src/fix.ts'), digest = '0'.repeat(64)
+    git(b.fork, ['branch', 'asm/1-2-fix', 'asm/1-2'])
+    part(b.w, 3, 1, 'done', null)
+    pushedRow(b.w.db, { plan: 3, step: 8, seat: 'typescript_specialist', diff_digest: digest, evidence: fix }, decide(b.w.db, 'plan', 3, digest, null))
+  })
+  expect(fired).toContainEqual(expect.objectContaining({ plan: 1, step: 3, outcome: 'needs_ceo', spans: ['base:unassembled', 'plan 3'],
+    note: expect.stringMatching(/^asm\/1-2-fix lacks the landed commit of plan 3;/) as unknown }))
+  expect(plan(a.w.db, 3)).toMatchObject({ step: 3 })
+  expect(newest(a.w.db, ID)?.state).toBe('pushed')
 })
 
 test('D4 D5 a comment rewinds to 1; a failed filing adds no part', async () => {

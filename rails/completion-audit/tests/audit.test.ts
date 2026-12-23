@@ -158,6 +158,34 @@ test('undone passes a cannot-be-done G row', () => {
   expect(undone(cannot('G1'), false).outcome).toBe('pass')
 })
 
+test('a disputed finding row the director overruled passes', () => {
+  for (const heading of ['## Answer from the director (2026-12-23)', '## Ruling']) {
+    expect(audit(fixture('handback-disputed.md'), ['D1', 'G1'], '', '', `# Ask\n\n${heading}\n\nG1 is overruled.\n`).outcome).toBe('pass')
+  }
+  expect(audit(fixture('handback-disputed.md'), ['D1', 'G1'], '', '', '', 'G1 is overruled.').outcome).toBe('pass')
+})
+
+test('a disputed finding row nobody overruled is refused and named', () => {
+  for (const issue of ['', ruling('G2'), '# Ask\n\n- G1 the finding\n']) {
+    const verdict = audit(fixture('handback-disputed.md'), ['D1', 'G1'], '', '', issue)
+    expect([verdict.outcome, verdict.spans, verdict.message]).toEqual(['refuse', ['G1'], 'G1 expected by the ticket, absent from the handback or carried with no pointer'])
+  }
+})
+
+test('a disputed D row is refused under a ruling', () => {
+  const verdict = audit(fixture('handback-disputed.md').replace('id: G1', 'id: D2'), ['D1', 'D2'], '', '', ruling('D2'))
+  expect([verdict.outcome, verdict.spans]).toEqual(['refuse', ['D2']])
+})
+
+test('a disputed row with no pointer is refused', () => {
+  const verdict = audit(fixture('handback-disputed.md').replace('    pointer: a.ts:2\n', ''), ['D1', 'G1'], '', '', ruling('G1'))
+  expect([verdict.outcome, verdict.spans]).toEqual(['refuse', ['G1']])
+})
+
+test('undone passes a disputed row', () => {
+  expect(undone(fixture('handback-disputed.md'), false).outcome).toBe('pass')
+})
+
 const ci = (pointer: string): string => `---\ndone:\n  - id: D1\n    status: ci\n${pointer}---\n`
 
 test('a ci row at a workflow file passes audit and undone', () => {
@@ -204,7 +232,7 @@ test('refuses a done: map or string list as a shape error', () => {
 
 test('drops only the row whose status is off the list', () => {
   const row = (id: string, status: string, line: number): string => `  - id: ${id}\n    status: ${status}\n    pointer: a.ts:${String(line)}\n`
-  const fence = `---\ndone:\n${row('D1', 'done', 1)}${row('D2', 'done', 2)}${row('D3', 'done', 3)}${row('G1', 'disputed', 4)}---\n`
+  const fence = `---\ndone:\n${row('D1', 'done', 1)}${row('D2', 'done', 2)}${row('D3', 'done', 3)}${row('G1', 'partial', 4)}---\n`
   expect(audit(fence, ['D1', 'D2', 'D3']).outcome).toBe('pass')
   const verdict = audit(fence, ['D1', 'D2', 'D3', 'G1'])
   expect([verdict.outcome, verdict.spans, verdict.message]).toEqual(['refuse', ['G1'], 'G1 expected by the ticket, absent from the handback or carried with no pointer'])

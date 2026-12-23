@@ -95,7 +95,7 @@ function completed(db: Db, root: string, plan: PlanRow, handback: string, diff: 
   if (held !== null) return held
   const prev = maybe(root, plan.id, 'step-2.handback.prev.md') ?? ''
   const ids = [...(maybe(root, plan.id, 'findings.md') ?? '').matchAll(/^- (G\d+) /gm)].map((m) => m[1] ?? '')
-  const first = audit(handback, [...doneIds(get(root, plan.id, 'issue.md')), ...ids], prev, diff)
+  const first = audit(handback, [...doneIds(get(root, plan.id, 'issue.md')), ...ids], prev, diff, `${maybe(root, plan.id, 'ask.md') ?? ''}\n${get(root, plan.id, 'issue.md')}`, maybe(root, plan.id, 'rulings.md') ?? '')
   record(db, plan.id, first, 0)
   if (first.outcome !== 'pass') return unfinishedFirst(root, plan.id, named('completion-audit', first))
   const open = [...(maybe(root, plan.id, 'findings.open.md') ?? '').matchAll(/^- (F\d+) /gm)].map((m) => m[1] ?? '')

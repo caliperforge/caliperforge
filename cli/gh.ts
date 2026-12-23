@@ -284,10 +284,12 @@ export function openPr(repo: string, head: string, title: string, bodyFile: stri
     '--title', title, '--body-file', bodyFile]).trim()
 }
 
+export function bodyOf(repo: string, no: number, read: Read = gh): string {
+  return z.object({ body: z.string().nullable() }).parse(read(['api', `repos/${repo}/pulls/${String(no)}`])).body ?? ''
+}
+
 export function describePr(repo: string, no: number, body: string, read: Read = gh, exec: Run = run): void {
-  const path = `repos/${repo}/pulls/${String(no)}`
-  const live = z.object({ body: z.string().nullable() }).parse(read(['api', path])).body ?? ''
-  if (live.trim() !== body.trim()) exec(['api', '-X', 'PATCH', path, '-f', `body=${body}`])
+  if (bodyOf(repo, no, read).trim() !== body.trim()) exec(['api', '-X', 'PATCH', `repos/${repo}/pulls/${String(no)}`, '-f', `body=${body}`])
 }
 
 /** An internal plan is closed by the commit that landed it on `main`, not by a pull request. */

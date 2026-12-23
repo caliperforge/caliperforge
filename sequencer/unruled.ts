@@ -8,7 +8,7 @@ import { diffOf, maybe, srcDir } from './workspace.ts'
 
 export { listed }
 
-const OVERRULED = /\b((?:[GB]\d+[ \t,]*)+)overruled:(?=[ \t]*\S)(.*?)(?=\b(?:[GB]\d+[ \t,]*)+overruled:|$)/gm
+const OVERRULED = /\b((?:[GBRr]\d+[ \t,]*)+)overruled:(?=[ \t]*\S)(.*?)(?=\b(?:[GBRr]\d+[ \t,]*)+overruled:|$)/gm
 
 /** A finding with no `P<n>` badge stays open, so a change to Greptile's format holds plans rather than passing them. */
 export function unruled(root: string, plan: number, sha: string, summary = '', of = /^[GB]/): { found: number; ruled: string[]; open: string[]; refused: string[]; severe: string[] } {
@@ -38,10 +38,10 @@ export const field = (body: string, key: string): string => new RegExp(`^[ \\t]+
 
 export function accepted(rulings: string): Map<string, string> {
   return new Map([...rulings.matchAll(BLOCK)].flatMap(([, body = '']) => /^[0-9a-f]{7,40}$/.test(field(body, 'head')) && field(body, 'reason') !== ''
-    ? (field(body, 'ids').match(/[GB]\d+/g) ?? []).map((id) => [id, field(body, 'reason')] as const) : []))
+    ? (field(body, 'ids').match(/[GBRr]\d+/g) ?? []).map((id) => [id, field(body, 'reason')] as const) : []))
 }
 
 export function overruled(root: string, plan: number): { id: string; reason: string; line: string }[] {
   return [maybe(root, plan, 'rulings.md') ?? '', maybe(root, plan, 'issue.md') ?? ''].flatMap((text) => text.split('\n')).flatMap((line) =>
-    [...line.matchAll(OVERRULED)].flatMap(([, ids = '', reason = '']) => (ids.match(/[GB]\d+/g) ?? []).map((id) => ({ id, reason, line: line.trim() }))))
+    [...line.matchAll(OVERRULED)].flatMap(([, ids = '', reason = '']) => (ids.match(/[GBRr]\d+/g) ?? []).map((id) => ({ id, reason, line: line.trim() }))))
 }

@@ -21,6 +21,7 @@ import type { Step } from '../templates/pr-path.ts'
 import { writable } from './brief.ts'
 import { npm } from './checks.ts'
 import { cycle } from './cycle.ts'
+import { unsummed } from './summed.ts'
 import type { Outcome } from './kind.ts'
 import { prBody, refOf } from './pr.ts'
 import { forkCi, GRADES, headOf, holding, rehearsalBranch, title, WIRE, type Wire } from './push.ts'
@@ -31,6 +32,7 @@ import { awaited } from './awaited.ts'
 import { learned } from './learn.ts'
 import { baseMoved } from './merge.ts'
 import { stacked } from './stacked.ts'
+import { outstanding } from './outstanding.ts'
 import { overruled, unruled } from './unruled.ts'
 import { silent, waived } from './waived.ts'
 
@@ -62,6 +64,8 @@ export function readyGate(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   if (row.state === 'built' || row.diff_digest !== digestOf(diffOf(root, plan.id))) {
     return { outcome: 'pass', spans: ['ready.unproven'], rewind: 3, note: 'the head\'s bytes are not the ones senior passed; back to the rails' }
   }
+  const unsaid = internal(plan) || opened(db, plan.id) === null ? null : unsummed(root, plan.id)
+  if (unsaid !== null) return { outcome: 'refuse', spans: ['ready.summary'], to: 2, note: unsaid }
   const bare = (internal(plan) ? null : awaited(db, root, plan, row)) ?? unsigned(root, plan, repo)
   if (bare !== null) return bare
   const stack = stacked(root, plan, repo, (wire ?? WIRE).merged)
@@ -71,6 +75,8 @@ export function readyGate(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   if (waiting !== null) return waiting
   const bot = internal(plan) ? '' : unhandled(root, plan.id, greptile(db, root, plan, repo, wire ?? WIRE, row.diff_digest))
   if (typeof bot !== 'string') return bot
+  const open = internal(plan) ? null : unsettled(db, root, plan.id)
+  if (open !== null) return open
   const tested = live(db, root, plan, repo)
   if (typeof tested !== 'string') return tested
   const fresh = clean(db, root, plan)
@@ -78,6 +84,12 @@ export function readyGate(db: Db, root: string, plan: PlanRow, wire?: Wire): Out
   const verdict = readyRail(proofOf(db, root, plan, repo, { ...row, bot_clean: Number(fresh) }))
   recordRail(db, join(root, 'rails/ready'), plan.id, verdict, 0)
   return { outcome: verdict.outcome, spans: verdict.spans, note: `ready: ${verdict.message}${bot}${tested}${fork === null ? '' : `; ${lastCi(db, plan.id)?.message ?? ''}`}` }
+}
+
+function unsettled(db: Db, root: string, plan: number): Outcome | null {
+  const sha = headOf(root, plan).sha
+  const { open } = outstanding(db, root, plan, sha)
+  return open.length === 0 ? null : { outcome: 'needs_coo', spans: ['ready.unanswered'], note: `unanswered at ${sha.slice(0, 12)}: ${open.join(', ')}` }
 }
 
 /** Upstream's commits and those our fork already shows are never judged: neither can be re-signed without a force push. */

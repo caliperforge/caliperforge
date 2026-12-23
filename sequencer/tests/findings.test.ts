@@ -137,7 +137,7 @@ async function atReady(handback: string, blind = BLIND): Promise<World> {
 
 const UNANSWERED = once(() => atReady(CARRIED))
 
-const FIXED = CARRIED.replace('- F1 fixed: hello takes a name\n', '$&- B1 fixed: hello keeps the name\n')
+const FIXED = CARRIED.replace('- F1 fixed: hello takes a name\n', '$&- B1 fixed: src/hello.ts:1 hello keeps the name\n')
 
 const ANSWERED = once(() => atReady(FIXED, ''))
 
@@ -149,7 +149,11 @@ test('an unanswered blind B P2 at the head holds ready', async () => {
 
 test('a B1 fixed: row in the hand-back lets ready pass', async () => {
   const w = await ANSWERED()
+  worked(w.root, 1, 'export const kept = "name"')
+  for (let at = 2; at < 6; at += 1) await lap(w, FIXED)
+  expect(plan(w.db, 1).step).toBe(6)
   put(w.root, 1, `findings-${treeOf(w)}.md`, BLIND)
+  put(w.root, 1, 'rulings.md', 'B2 overruled: a nit the maintainer does not hold to\n')
   expect(await lap(w, FIXED)).toMatchObject({ step: 6, name: 'ready', outcome: 'pass' })
   expect(plan(w.db, 1).step).toBe(7)
 })

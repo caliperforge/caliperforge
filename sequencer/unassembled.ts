@@ -3,6 +3,7 @@ import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
 import { partOf, partsOf, type Part } from '../store/parts.ts'
 import { rewind, type PlanRow } from '../store/plans.ts'
+import { openedRow } from '../store/pulled.ts'
 import { landedSha } from './approve.ts'
 import { sideOf } from './forked.ts'
 import { assembling, assembly, onto } from './home.ts'
@@ -20,7 +21,7 @@ export function unassembled(db: Db, root: string, plan: PlanRow): Outcome | null
   const fetched = tried(src, ['fetch', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`]) !== null
   if (!fetched) logged(db, { plan: plan.id, kind: 'unassembled', actor: 'pre_review', outcome: 'pass', message: `fetching ${branch} from our fork failed: judging the checkout's own origin/${branch}`, pointer: null, run: null })
   tried(src, ['merge', '--ff-only', `origin/${branch}`])
-  return unlanded(db, src, `origin/${branch}`, branch, sided(db, src, plan.id, branch, partsOf(db, plan.id)), fetched ? '' : `; the fetch failed, so this is the checkout's own origin/${branch}`)
+  return unlanded(db, src, `origin/${branch}`, branch, sided(db, plan.id, branch, partsOf(db, plan.id)), fetched ? '' : `; the fetch failed, so this is the checkout's own origin/${branch}`)
 }
 
 /** A part whose checkout's MAIN, the fork branch `onto` names that `fetchMain` wrote, lacks a sibling's landed commit; any other plan, `unassembled`. */
@@ -28,17 +29,14 @@ export function stranded(db: Db, root: string, plan: PlanRow): Outcome | null {
   const home = assembly(db, plan), part = partOf(db, plan.id)
   if (home === null || part === undefined) return unassembled(db, root, plan)
   const dir = srcDir(root, plan.id), branch = onto(db, root, plan)
-  return unlanded(db, dir, MAIN, branch, sided(db, dir, home.parent, branch, partsOf(db, part.parent).filter((p) => p.plan !== plan.id)), '')
+  return unlanded(db, dir, MAIN, branch, sided(db, home.parent, branch, partsOf(db, part.parent).filter((p) => p.plan !== plan.id)), '')
 }
 
-/** On a side branch, seeded at a pull request head that `squash` built over `base.sha`, the parts landed on `asm/<parent>` arrive by content, not ancestry: every part but those. */
-function sided(db: Db, dir: string, parent: number, branch: string, parts: Part[]): Part[] {
-  const asm = `asm/${String(parent)}`
-  if (branch === asm) return parts
-  if (tried(dir, ['fetch', '--no-tags', 'origin', `+refs/heads/${asm}:refs/remotes/origin/${asm}`]) === null)
-    logged(db, { plan: parent, kind: 'unassembled', actor: 'pre_review', outcome: 'pass', message: `fetching ${asm} from our fork failed: judging the checkout's own origin/${asm}`, pointer: null, run: null })
-  return parts.filter((p) => p.plan === null || newest(db, p.plan)?.state !== 'pushed'
-    || tried(dir, ['merge-base', '--is-ancestor', landedSha(db, p.plan), `origin/${asm}`]) === null)
+/** On a side branch, seeded at a pull request head that `squash` built over `base.sha`, the parts landed before that pull request opened arrive by content, not ancestry: every part but those. */
+function sided(db: Db, parent: number, branch: string, parts: Part[]): Part[] {
+  const pull = openedRow(db, parent)
+  if (branch === `asm/${String(parent)}` || pull === null) return parts
+  return parts.filter((p) => p.plan === null || (newest(db, p.plan)?.id ?? 0) > pull)
 }
 
 function unlanded(db: Db, dir: string, ref: string, branch: string, parts: Part[], after: string): Outcome | null {

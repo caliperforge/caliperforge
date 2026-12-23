@@ -355,7 +355,7 @@ export const PR_HEAD = 'pr.head'
 export const PR_BRANCH = 'pr.branch'
 
 /**
- * The fork branch holding the commit the first push sent, apart from `main`, the rehearsal `-next` and the fix parts' side branch `-fix`.
+ * The fork branch holding the commit the first push sent, apart from `main`, the rehearsal `-next` and the fix parts' side branch `<branch>-fix` seeded at it.
  * A throw removes `dir`: a clone left on `main` would be reused on the next tick as the plan's branch.
  */
 function prBranch(root: string, plan: number, dir: string): string | null {
@@ -363,8 +363,9 @@ function prBranch(root: string, plan: number, dir: string): string | null {
   if (head === null) return null
   const sha = head.trim().split(' ')[0] ?? ''
   try {
-    const names = git(dir, ['for-each-ref', '--contains', sha, '--format=%(refname:lstrip=3)', 'refs/remotes/origin/'])
-      .split('\n').filter((name) => name !== '' && name !== 'HEAD' && name !== 'main' && !/-(?:next|fix)$/.test(name))
+    const found = git(dir, ['for-each-ref', '--contains', sha, '--format=%(refname:lstrip=3)', 'refs/remotes/origin/'])
+      .split('\n').filter((name) => name !== '' && name !== 'HEAD' && name !== 'main' && !name.endsWith('-next'))
+    const names = found.filter((name) => !(name.endsWith('-fix') && found.includes(name.slice(0, -4))))
     const [name, ...rest] = names
     if (name !== undefined && rest.length === 0) return name
     throw new Error(`pr.head ${sha.slice(0, 12)} is on ${String(names.length)} fork branches: ${names.join(', ')}`)

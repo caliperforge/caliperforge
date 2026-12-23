@@ -666,23 +666,23 @@ async function fixing(fix: (a: Assembly) => void): Promise<{ a: Assembly; src: s
 }
 
 test('a parent fast-forwards over asm/1-2 to asm/1-2-fix', async () => {
-  const { a, src, fired } = await fixing((b) => void cutOn(b,'asm/1-2-fix', 'asm/1-2', 'src/fix.ts'))
+  const { a, src, fired } = await fixing((b) => void cutOn(b, 'asm/1-2-fix', 'asm/1-2', 'src/fix.ts'))
   expect(fired.flatMap((f) => f.spans)).not.toContain('base:unassembled')
   expect(newest(a.w.db, ID)?.state).toBe('pushed')
   expect(git(src, ['rev-parse', 'HEAD'])).toBe(git(a.fork, ['rev-parse', 'asm/1-2-fix']))
 })
 
-test('a parent whose asm/1-2-fix lacks a fix part sends it back', async () => {
+test('a part landed on asm/1 past the PR head sends it back', async () => {
   const { a, fired } = await fixing((b) => {
-    const fix = cutOn(b, 'lost', 'asm/1-2', 'src/fix.ts'), digest = '0'.repeat(64)
+    const late = cutOn(b, 'late', 'asm/1', 'src/fix.ts'), digest = '0'.repeat(64)
+    git(b.fork, ['branch', '-f', 'asm/1', late])
     git(b.fork, ['branch', 'asm/1-2-fix', 'asm/1-2'])
-    part(b.w, 3, 1, 'done', null)
-    pushedRow(b.w.db, { plan: 3, step: 8, seat: 'typescript_specialist', diff_digest: digest, evidence: fix }, decide(b.w.db, 'plan', 3, digest, null))
+    pushedRow(b.w.db, { plan: ID, step: 8, seat: 'typescript_specialist', diff_digest: digest, evidence: late }, decide(b.w.db, 'plan', ID, digest, null))
   })
-  expect(fired).toContainEqual(expect.objectContaining({ plan: 1, step: 3, outcome: 'needs_ceo', spans: ['base:unassembled', 'plan 3'],
-    note: expect.stringMatching(/^asm\/1-2-fix lacks the landed commit of plan 3;/) as unknown }))
-  expect(plan(a.w.db, 3)).toMatchObject({ step: 3 })
-  expect(newest(a.w.db, ID)?.state).toBe('pushed')
+  expect(fired).toContainEqual(expect.objectContaining({ plan: 1, step: 3, outcome: 'needs_ceo', spans: ['base:unassembled', 'plan 2'],
+    note: expect.stringMatching(/^asm\/1-2-fix lacks the landed commit of plan 2;/) as unknown }))
+  expect(newest(a.w.db, ID)?.state).toBe('approved')
+  expect(plan(a.w.db, ID)).toMatchObject({ step: 3 })
 })
 
 test('D4 D5 a comment rewinds to 1; a failed filing adds no part', async () => {

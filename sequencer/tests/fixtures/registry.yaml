@@ -329,6 +329,14 @@
   where: "kind = 'disk_wait'"
   gap: 6h
   expected: 0
+- name: refiling_after_landing
+  switch: { key: director.apply, value: '1' }
+  evidence: a repeat hold for the coo with no refusal on the plan after the director's ticket landed; expected none
+  table: events
+  column: at
+  where: "kind = 'covered' AND actor = 'refiling' AND outcome = 'refuse' AND NOT EXISTS (SELECT 1 FROM refusals f JOIN plans t ON t.id = (SELECT max(id) FROM plans WHERE origin = events.pointer) WHERE f.plan = events.plan AND f.blip = 0 AND julianday(f.at) <= julianday(events.at) AND julianday(f.at) > (SELECT max(julianday(x.at)) FROM events x WHERE x.kind = 'push' AND x.outcome = 'pass' AND (x.plan = t.id OR x.plan IN (SELECT plan FROM parts WHERE parent = t.id))))"
+  gap: 7d
+  expected: 0
 - name: base_branch_merged
   evidence: "workspace swallowed events where fetchMain threw couldn't find remote ref, one per lap on a deleted Base: branch; expected none after landing"
   table: events

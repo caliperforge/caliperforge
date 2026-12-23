@@ -1252,6 +1252,7 @@ function filedTicket(db: Db, at: number, done: boolean) {
     db.exec(`UPDATE plans SET state = 'done' WHERE id = ${String(ticket)}`)
     pushedRow(db, { plan: ticket, step: 6, seat: 'typescript_specialist', diff_digest: 'c'.repeat(64),
       evidence: 'https://github.com/caliperforge/caliperforge/commit/9885dc03' }, gates(db, ticket, 'c'.repeat(64)))
+    logged(db, { plan: ticket, kind: 'push', actor: 'push', outcome: 'pass', message: 'pushed', pointer: null, run: null }, hoursAgo(2))
   }
 }
 

@@ -147,16 +147,19 @@ export function diffAt(db: Db, plan: number, step: number): string | null {
   return row?.diff ?? null
 }
 
-/** The director's `file` moves on the plan within 2 days of `now`, newest first, whose refusal is again the plan's newest after them, with the run that newest refusal judged. */
-export function refusedAgain(db: Db, plan: number, now: Date): { url: string; run: number | null }[] {
+const LANDED = `(SELECT max(julianday(x.at)) FROM events x WHERE x.kind = 'push' AND x.outcome = 'pass' AND (x.plan = t.id OR x.plan IN (SELECT plan FROM parts WHERE parent = t.id)))`
+
+/** The director's `file` moves on the plan within 2 days of `now`, newest first, whose refusal is again the plan's newest after the ticket landed, with the run that newest refusal judged. */
+export function refusedAgain(db: Db, plan: number, now: Date): { url: string; run: number | null; ticket: number; landed: string }[] {
   return db.prepare(`SELECT e.pointer AS url, (SELECT max(r.id) FROM runs r WHERE r.plan = f.plan AND r.step = f.step
-      AND julianday(r.at) <= julianday(f.at)) AS run
+      AND julianday(r.at) <= julianday(f.at)) AS run, t.id AS ticket, strftime('%Y-%m-%dT%H:%M:%SZ', ${LANDED}) AS landed
     FROM events e JOIN refusals f ON f.id = (SELECT max(id) FROM refusals WHERE plan = e.plan AND blip = 0)
+      JOIN plans t ON t.id = (SELECT max(id) FROM plans WHERE origin = e.pointer)
     WHERE e.plan = ? AND e.kind = 'director' AND e.outcome = 'pass' AND e.message GLOB 'file: *' AND e.pointer IS NOT NULL
-      AND julianday(e.at) > julianday(?, '-2 days') AND julianday(f.at) > julianday(e.at)
+      AND julianday(e.at) > julianday(?, '-2 days') AND julianday(f.at) > ${LANDED}
       AND f.fingerprint = (SELECT g.fingerprint FROM refusals g WHERE g.plan = e.plan AND g.blip = 0
         AND julianday(g.at) <= julianday(e.at) ORDER BY g.id DESC LIMIT 1)
-    ORDER BY e.id DESC`).all(plan, now.toISOString()) as { url: string; run: number | null }[]
+    ORDER BY e.id DESC`).all(plan, now.toISOString()) as { url: string; run: number | null; ticket: number; landed: string }[]
 }
 
 /** When the plan's current stop began, its first refusal alike to its newest, cleared or not, and the director's landed-cover resumes since, oldest first. */

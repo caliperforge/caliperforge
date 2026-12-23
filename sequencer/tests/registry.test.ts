@@ -12,6 +12,7 @@ import { addRule, type Db } from '../../store/index.ts'
 import { enable } from '../../store/lanes.ts'
 import { addPart } from '../../store/parts.ts'
 import { addPlan, advance, briefed, planById, putPlan } from '../../store/plans.ts'
+import { refusalAt } from '../../store/refusals.ts'
 import { addReview, type Verdict } from '../../store/verdict.ts'
 import { drift, type Drifted, Entry, mechanisms } from '../drift.ts'
 import { registry } from '../registry.ts'
@@ -373,6 +374,20 @@ test('a held pr_path measure part is seen; a fire one not', () => {
   expect(held('pr_path')).toMatchObject([{ name: 'split_measure_only', state: 'seen', newest: '2026-10-02 10:00:00' }])
   expect(held('fire')).toEqual([])
   expect(held('pr_path', '**What:** w\n\n## Parent ticket\n\n**Measure:** the parent counts')).toEqual([])
+})
+
+test('a repeat hold with no refusal after the landing is seen', () => {
+  const entry = REGISTRY.filter((e) => e.name === 'refiling_after_landing')
+  const d = db()
+  const origin = 'https://github.com/a/b/issues/5'
+  const ticket = addPlan(d, { pipe_id: planById(d, 1).pipe_id, target_id: null, template: 'pr_path', state: 'done', queued_at: '2026-10-01',
+    lane: 'machine', seat: 'typescript_specialist', origin, step: 0 })
+  logged(d, { plan: ticket, kind: 'push', actor: 'push', outcome: 'pass', message: 'pushed', pointer: null, run: null }, '2026-10-02 08:00:00')
+  refusalAt(d, 1, 0, '2026-10-02 07:00:00')
+  logged(d, { plan: 1, kind: 'covered', actor: 'refiling', outcome: 'refuse', message: 'repeat: x', pointer: origin, run: null }, '2026-10-02 10:00:00')
+  expect(drift(d, entry, NOW)).toMatchObject([{ name: 'refiling_after_landing', state: 'seen', newest: '2026-10-02 10:00:00' }])
+  refusalAt(d, 1, 0, '2026-10-02 09:00:00')
+  expect(drift(d, entry, NOW)).toEqual([])
 })
 
 test('catchupRangeClearsSilent D4', () => {

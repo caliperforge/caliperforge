@@ -110,7 +110,7 @@ test.each([
   ['fix', 1, 'the import is restored'],
   ['park', 0, 'waits on plan 9'],
   ['split', 0, '2 jobs, not one'],
-])('a director %s at the cap lets %i build run', async (move, n, said) => {
+])('a director %s at the cap lets %i build run', async (move, built, said) => {
   const w = world()
   approve(w.db, w.target)
   let fired = 0
@@ -132,10 +132,10 @@ test.each([
   const caps = pointers(w.db, 'build_cap').length
   retry(w.db, plan(w.db, 1))
   await tick(w.db, w.root, provider)
-  expect(fired).toBe(before + n)
+  expect(fired).toBe(before + built)
   retry(w.db, plan(w.db, 1))
   await tick(w.db, w.root, provider)
-  expect(fired).toBe(before + n)
+  expect(fired).toBe(before + built)
   expect(pointers(w.db, 'build_cap')).toHaveLength(caps + 1)
 })
 

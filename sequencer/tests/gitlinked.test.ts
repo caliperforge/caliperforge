@@ -19,3 +19,7 @@ test('a path after submodule at needs its own row by .gitmodules', () => {
   expect(gitlinked(rows('- `vendor/lib` (new)'), ask)?.span).toBe('.gitmodules')
   expect(gitlinked(rows('- `.gitmodules` (new)', '- `vendor/lib` (new)'), ask)).toBeNull()
 })
+
+test('a dash-led word after init update is not a submodule path', () => {
+  expect(gitlinked(rows('- `sequencer/gitlinked.ts`'), 'Run git submodule update --init --recursive.')).toBeNull()
+})

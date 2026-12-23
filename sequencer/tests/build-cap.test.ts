@@ -104,7 +104,13 @@ test('D3 a director event makes the next cap stop a new one', async () => {
   expect(pointers(w.db, 'build_cap')).toEqual(Array<string>(3).fill('director.md'))
 })
 
-test('a director rule at the cap gets exactly one build', async () => {
+test.each([
+  ['rule', 1, 'the retirement stands'],
+  ['waive', 1, 'the rail is wrong here'],
+  ['fix', 1, 'the import is restored'],
+  ['park', 0, 'waits on plan 9'],
+  ['split', 0, '2 jobs, not one'],
+])('a director %s at the cap lets %i build run', async (move, built, said) => {
   const w = world()
   approve(w.db, w.target)
   let fired = 0
@@ -122,14 +128,14 @@ test('a director rule at the cap gets exactly one build', async () => {
     await tick(w.db, w.root, provider)
     expect(fired).toBe(before)
   }
-  logged(w.db, { plan: 1, kind: 'director', actor: 'director', outcome: 'pass', message: 'rule: the retirement stands', pointer: null, run: null })
-  retry(w.db, plan(w.db, 1))
-  await tick(w.db, w.root, provider)
-  expect(fired).toBe(before + 1)
+  logged(w.db, { plan: 1, kind: 'director', actor: 'director', outcome: 'pass', message: `${move}: ${said}`, pointer: null, run: null })
   const caps = pointers(w.db, 'build_cap').length
   retry(w.db, plan(w.db, 1))
   await tick(w.db, w.root, provider)
-  expect(fired).toBe(before + 1)
+  expect(fired).toBe(before + built)
+  retry(w.db, plan(w.db, 1))
+  await tick(w.db, w.root, provider)
+  expect(fired).toBe(before + built)
   expect(pointers(w.db, 'build_cap')).toHaveLength(caps + 1)
 })
 

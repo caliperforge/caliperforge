@@ -42,5 +42,11 @@ test('a round with no summary line commits messageOf, logged once', () => {
 test('a G row listed only at an older sha commits messageOf', () => {
   const { w, head } = forked(`built\n\n---\nsummary: Guide signs\ndone:\n${row('G1')}---\n`)
   expect(roundMessage(w.db, w.root, 1)).toBe(messageOf(w.root, 1))
-  expect(eventsOf(w.db, 1, 'push.message_fallback')).toEqual([{ actor: 'push', outcome: 'pass', message: `no done G row listed at ${head.slice(0, 12)}` }])
+  expect(eventsOf(w.db, 1, 'push.message_fallback')).toEqual([{ actor: 'push', outcome: 'pass', message: `no done G or R row listed at ${head.slice(0, 12)}` }])
+})
+
+test('an R-only round names its summary and no Greptile ids', () => {
+  const { w } = forked(`built\n\n---\nsummary: Guide signs with signTransaction. The Mu tests share one helper\ndone:\n${row('R7')}---\n`)
+  expect(roundMessage(w.db, w.root, 1)).toBe('docs(ts): Guide signs with signTransaction\n\nThe Mu tests share one helper')
+  expect(eventsOf(w.db, 1, 'push.message_fallback')).toEqual([])
 })

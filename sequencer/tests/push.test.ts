@@ -191,7 +191,7 @@ test('a round with no done G row commits messageOf, logged once', { timeout: 90_
   sent(w.db, w.root, plan(w.db, 1), 'acme/widget', wire)
   sent(w.db, w.root, plan(w.db, 1), 'acme/widget', wire)
   expect(git(['log', '-1', '--format=%B'])).toBe(messageOf(w.root, 1, profile(w.root, 'acme/widget')))
-  expect(eventsOf(w.db, 1, 'push.message_fallback')).toEqual([{ actor: 'push', outcome: 'pass', message: 'no done G row in step-2.handback.md' }])
+  expect(eventsOf(w.db, 1, 'push.message_fallback')).toEqual([{ actor: 'push', outcome: 'pass', message: 'no done G or R row in step-2.handback.md' }])
 })
 
 /** Laps plan `id` until step 6 fires, its wire's `actions` answering `on`: that firing, and each ask. */

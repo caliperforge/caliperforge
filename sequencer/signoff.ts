@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { basename } from 'node:path'
 import { parse } from '../rails/diff.ts'
 import { approve, batch, refuse, type Card } from '../cli/batch.ts'
-import type { Answer, Desk, Read, Seen } from '../cli/gh.ts'
+import { bodyOf, prNumber, type Answer, type Desk, type Read, type Seen } from '../cli/gh.ts'
 import { notify, record, type Event, type Kind } from '../cli/inbox.ts'
 import { planSigned } from '../store/approvals.ts'
 import { decision } from '../store/ask.ts'
@@ -26,7 +26,8 @@ import { checked } from './seat.ts'
 import { work, type Hit } from './theirs.ts'
 import { UNRUN } from './triggers.ts'
 import { tried } from './unread.ts'
-import { listed, settled, unruled } from './unruled.ts'
+import { outstanding } from './outstanding.ts'
+import { listed, settled } from './unruled.ts'
 import { railWaivers, waived } from './waived.ts'
 import { diffOf, drop, FORK, get, maybe, put, repoName, srcDir } from './workspace.ts'
 
@@ -147,7 +148,7 @@ function opening(db: Db, root: string, card: Card, desk: Desk, read: Read, now: 
   const sheeted = body.startsWith('**Fact sheet**')
   logged(db, { plan: card.id, kind: 'card_facts', actor: 'signoff', outcome: sheeted ? 'pass' : 'refuse',
     message: sheeted ? 'with fact sheet' : 'without fact sheet', pointer: made.url, run: null })
-  const flagged = [['open_findings', unruled(root, card.id, headOf(root, card.id).sha).open], ['skipped_tests', tested(diffOf(root, card.id)).skipped]] as const
+  const flagged = [['open_findings', outstanding(db, root, card.id, headOf(root, card.id).sha).open], ['skipped_tests', tested(diffOf(root, card.id)).skipped]] as const
   for (const [kind, all] of flagged) if (all.length > 0) logged(db, { plan: card.id, kind, actor: 'signoff', outcome: 'refuse', message: all.join(' '), pointer: made.url, run: null })
   save(root, card.id, { no: made.no, digest: card.digest, url: made.url, shut: false })
   drop(root, card.id, FILING)
@@ -219,7 +220,7 @@ function bodyFor(db: Db, root: string, card: Card, desk: Desk, read: Read): stri
     fence,
     '',
     ...fenced('**The commit it goes out as**', open === null ? outgoing(root, card.id, s.repo, card.text) : null), ...unsaid(root, card.id, open === null ? text : null),
-    ...answers(db, root, card.id), ...found(handled(root, card.id, head.sha)),
+    ...described(root, card.id, s.repo, open, read), ...answers(db, root, card.id), ...found(handled(root, card.id, head.sha)), ...ruledFindings(outstanding(db, root, card.id, head.sha).ruled),
     ...fenced('**The decision asked of you**', asked(db, card.id)),
     '**Answer with one label.** `go` sends it. `no` refuses it: comment on the card or on a line of the diff first and the builder reworks against your words. `talk` hands it to the COO.',
     '',
@@ -274,6 +275,12 @@ function unsaid(root: string, plan: number, text: string | null): string[] {
   return left.length === 0 ? [] : [`**Not in the PR text:** ${left.map((p) => code(p)).join(', ')}`, '']
 }
 
+function described(root: string, plan: number, repo: string, open: string | null, read: Read): string[] {
+  const md = maybe(root, plan, 'pr.md')
+  if (open === null || md === null || bodyOf(repo, prNumber(open), read).trim() === md.trim()) return []
+  return ['**The pull request description is not pr.md:** sending this replaces it with pr.md.', '']
+}
+
 /** Each reviewer ask with the hand-back's `R` row that answers it; with no row, no pointer or no readable fence, the ask is open. */
 function answers(db: Db, root: string, plan: number): string[] {
   const all = asks(db, plan)
@@ -288,6 +295,10 @@ function answers(db: Db, root: string, plan: number): string[] {
 
 function found(all: { id: string; text: string; how: string | null }[]): string[] {
   return all.length === 0 ? [] : ['**Bot findings on the pull request**', '', ...all.map((f) => `- \`${f.id}\` ${code(flat(f.text.replace(`- ${f.id} `, '').trim()))} — ${f.how === null ? 'open' : code(f.how)}`), '']
+}
+
+function ruledFindings(all: { id: string; reason: string }[]): string[] {
+  return all.length === 0 ? [] : ['**Ruled findings**', '', ...all.map((f) => `- \`${f.id}\` ${code(f.reason)}`), '']
 }
 
 /** The valid decision block on the plan's newest `director` event; null when that event is anything but `needs_coo` or `needs_ceo`. */

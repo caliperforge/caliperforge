@@ -31,7 +31,7 @@ it('0163 nulls bench waits and keeps bench rows', () => {
   const scores = db.prepare('SELECT * FROM bench_scorecard').all()
   expect(plans.map((p) => p.wait_reason)).toEqual(reasons)
 
-  expect(migrate(db, join(root, 'schema'))).toEqual(['0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql', '0166_research_retired.sql', '0167_disk_floor.sql', '0168_scratch_prune_on.sql', '0169_comms_retired.sql', '0170_reports_out.sql'])
+  expect(migrate(db, join(root, 'schema'))).toEqual(['0163_bench_waits_dropped.sql', '0164_refuzz_retired.sql', '0165_bench_runs_path.sql', '0166_research_retired.sql', '0167_disk_floor.sql', '0168_scratch_prune_on.sql', '0169_comms_retired.sql', '0170_reports_out.sql', '0171_site_pipe_dropped.sql'])
   expect(db.prepare('SELECT * FROM plans ORDER BY id').all()).toEqual(plans.map((p) => ({ ...p, wait_reason: null })))
   expect(db.prepare('SELECT * FROM decisions ORDER BY id').all())
     .toEqual(decisions.map((d) => ({ ...d, wait_reason: d.wait_reason === 'file_overlap' ? 'file_overlap' : 'over_cap' })))

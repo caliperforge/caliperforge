@@ -6,6 +6,7 @@ import { addSetting } from '../../store/drift.ts'
 import { eventsOf } from '../../store/events.ts'
 import { rewind } from '../../store/plans.ts'
 import { refusalsOf } from '../../store/refusals.ts'
+import { record, since } from '../../store/signals.ts'
 import { setEvidence } from '../../store/targets.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { tick } from '../index.ts'
@@ -15,7 +16,7 @@ import { cycle } from '../cycle.ts'
 import { ASKED, CREDITS, proved, readyGate, SKIPPED } from '../ready.ts'
 import { mapOf } from '../steps.ts'
 import { SILENT, waive, WAIVED } from '../waived.ts'
-import { cloned, get, headSha, maybe, put, srcDir } from '../workspace.ts'
+import { cloned, get, git, headSha, maybe, put, srcDir } from '../workspace.ts'
 import { TEMPLATED } from './bases.ts'
 import { approve, built, CARRIED, plan, scored, stub, TYPESCRIPT, watched, world, type World } from './world.ts'
 
@@ -142,6 +143,22 @@ test('an open PR is judged only on the pr.md step 8 posts', async () => {
   put(w.root, 1, 'issue.md', brief)
   put(w.root, 1, 'pr.md', '## Linked issue\n\nFixes #12.\n\n## Testing\n\n<!-- commands run -->\n')
   expect(await lap()).toMatchObject({ step: 6, outcome: 'refuse', spans: ['body:5 ready.template_empty'] })
+})
+
+test('an open-PR round answering R7 with no summary is refused', async () => {
+  const [w] = await atReady([])
+  const gate = (): unknown => readyGate(w.db, w.root, plan(w.db, 1), watched([], w.root, 1))
+  const answered = (summary: string): void => {
+    put(w.root, 1, 'step-2.handback.md', `built\n\n---\n${summary}done:\n  - id: R7\n    status: done\n    pointer: src/hello.ts:1\n---\n`)
+  }
+  answered('')
+  expect(gate()).not.toMatchObject({ spans: ['ready.summary'] })
+  setEvidence(w.db, w.target, 'https://github.com/acme/widget/pull/7')
+  expect(gate()).toEqual({ outcome: 'refuse', spans: ['ready.summary'], to: 2, note: 'step-2.handback.md answers R7 with no summary: line' })
+  answered('summary: Hello takes a name\n')
+  expect(gate()).not.toMatchObject({ spans: ['ready.summary'] })
+  put(w.root, 1, 'step-2.handback.md', CARRIED)
+  expect(gate()).not.toMatchObject({ spans: ['ready.summary'] })
 })
 
 test('a repo with no template is not held to one', async () => {
@@ -410,6 +427,63 @@ test('an unmapped diff or a switch off runs nothing', async () => {
   expect(plan(w.db, 1).step).toBe(7)
   expect(existsSync(mark)).toBe(false)
   expect(maybe(w.root, 1, 'live.json')).toBeNull()
+})
+
+const atGate = (w: World): unknown => readyGate(w.db, w.root, plan(w.db, 1), watched([], w.root, 1))
+
+const unanswered = (ids: string): unknown => ({ outcome: 'needs_coo', spans: ['ready.unanswered'],
+  note: expect.stringMatching(new RegExp(`^unanswered at [0-9a-f]{12}: ${ids}$`)) as unknown })
+
+const handback = (w: World, answers: string, rows: string): void =>
+  void put(w.root, 1, 'step-2.handback.md', CARRIED.replace('- F1 fixed: hello takes a name\n', `$&${answers}`).replace(/---\n$/, `${rows}---\n`))
+
+const blind = (w: World, rows: string): void => {
+  const { dir, sha } = headOf(w.root, 1)
+  put(w.root, 1, `findings-${git(dir, ['rev-parse', `${sha}^{tree}`]).trim()}.md`, rows)
+}
+
+test('a disputed blind B P2 is needs_coo, no ready verdict', async () => {
+  const [w] = await edited()
+  blind(w, '- B1 P2 src/hello.ts:1 the name is lost\n')
+  handback(w, '- B1 disputed: the name is kept\n', '')
+  expect(atGate(w)).toEqual(unanswered('B1'))
+  expect(readyVerdicts(w)).toBe(0)
+})
+
+test('an unruled blind B P3 is needs_coo until overruled', async () => {
+  const [w] = await edited()
+  blind(w, '- B2 P3 src/hello.ts:2 a nit\n')
+  expect(atGate(w)).toEqual(unanswered('B2'))
+  put(w.root, 1, 'rulings.md', 'B2 overruled: the maintainer does not hold to it\n')
+  expect(atGate(w)).toMatchObject({ outcome: 'pass', spans: [] })
+})
+
+test('an inline comment needs a done pointer inside the diff', async () => {
+  const [w] = await edited()
+  put(w.root, 1, 'ask.md', `${get(w.root, 1, 'ask.md')}\ninline:\n- r11 maintainer src/hello.ts:3 rename\n`)
+  expect(atGate(w)).toEqual(unanswered('r11'))
+  handback(w, '', '  - id: r11\n    status: done\n    pointer: src/untouched.ts:1\n')
+  expect(atGate(w)).toEqual(unanswered('r11'))
+  handback(w, '', '  - id: r11\n    status: done\n    pointer: src/hello.ts:1\n')
+  expect(atGate(w)).toMatchObject({ outcome: 'pass', spans: [] })
+})
+
+test('a B fixed: line outside the diff is needs_coo', async () => {
+  const [w] = await edited()
+  blind(w, '- B1 P2 src/hello.ts:1 the name is lost\n')
+  handback(w, '- B1 fixed: src/untouched.ts:1 the name is kept\n', '')
+  expect(atGate(w)).toEqual(unanswered('B1'))
+  handback(w, '- B1 fixed: `src/hello.ts:1` the name is kept\n', '')
+  expect(atGate(w)).toMatchObject({ outcome: 'pass', spans: [] })
+})
+
+test('a reviewer ask marked cannot-be-done is needs_coo', async () => {
+  const [w] = await edited()
+  record(w.db, { repo: 'acme/widget', pr: 7, kind: 'review', author: 'maintainer', at: new Date().toISOString(),
+    external_id: 'r1', score: null, plan: 1, body: 'Name it greet.', state: 'CHANGES_REQUESTED' })
+  const id = `R${String(since(w.db, 1).find((s) => s.kind === 'review')?.id)}`
+  handback(w, '', `  - id: ${id}\n    status: cannot-be-done\n    pointer: src/hello.ts:1\n`)
+  expect(atGate(w)).toEqual(unanswered(id))
 })
 
 test('a waiver at the head passes on a spent month', async () => {

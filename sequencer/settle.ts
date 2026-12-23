@@ -120,7 +120,7 @@ function stillCapped(db: Db, plan: number): boolean {
 
 function ruledPast(db: Db, plan: number): boolean {
   return kindsOf(db, plan).filter((e) => ['build', 'build_cap', 'director'].includes(e.kind)).slice(-1).some((e) => e.kind === 'director' && e.outcome === 'pass')
-    && eventsOf(db, plan, 'director').at(-1)?.message.startsWith('rule: ') === true
+    && /^(?:rule|waive|fix): /.test(eventsOf(db, plan, 'director').at(-1)?.message ?? '')
 }
 
 /**

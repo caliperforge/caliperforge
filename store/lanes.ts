@@ -21,7 +21,7 @@ export const LANE: Record<Lane, { template: 'pr_path'; seat: string; home: strin
   machine: { template: 'pr_path', seat: 'typescript_specialist', home: 'caliperforge/caliperforge', pipe: 'internal' },
   comms: { template: 'pr_path', seat: 'typescript_specialist', home: 'caliperforge/comms', pipe: 'internal' },
   bench: { template: 'pr_path', seat: 'solidity_specialist', home: 'caliperforge/fuzz-bench', pipe: 'bench' },
-  site: { template: 'pr_path', seat: 'web_specialist', home: 'caliperforge/site', pipe: 'site' },
+  site: { template: 'pr_path', seat: 'web_specialist', home: 'caliperforge/site', pipe: 'internal' },
   loupe: { template: 'pr_path', seat: 'web_specialist', home: 'caliperforge/atelier-web', pipe: 'loupe' },
   rubin: { template: 'pr_path', seat: 'python_specialist', home: 'caliperforge/vo-conformance', pipe: 'rubin' },
   fuzzrig: { template: 'pr_path', seat: 'typescript_specialist', home: 'caliperforge/fuzz-rig', pipe: 'fuzzrig' },

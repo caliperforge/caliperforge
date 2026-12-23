@@ -18,17 +18,18 @@ const Manifest = z.object({
 
 const Row = z.object({
   id: z.string(),
-  status: z.enum(['done', 'cannot-be-done', 'they-said-dont', 'brief-wrong', 'ci']),
+  status: z.enum(['done', 'cannot-be-done', 'they-said-dont', 'brief-wrong', 'ci', 'disputed']),
   pointer: z.string().nullish(),
   why: z.string().nullish(),
 })
 const Envelope = z.object({ done: z.array(z.record(z.string(), z.unknown())).min(1) })
 
-export function audit(handback: string, expected: string[], prev = '', diff = ''): Verdict {
+export function audit(handback: string, expected: string[], prev = '', diff = '', issue = '', rulings = ''): Verdict {
   const rows = carried(handback)
   const subject = createHash('sha256').update(handback).digest('hex')
   if (typeof rows === 'string') return refuse(subject, ['step-2.handback.md'], rows)
-  const absent = expected.filter((id) => !(rows.get(id)?.status === 'ci' ? /^\.github\/workflows\// : /\S/).test((rows.get(id)?.pointer ?? '').trim()))
+  const kept = (id: string): boolean => rows.get(id)?.status !== 'disputed' || (/^[GB]\d+$/.test(id) && (accepted(issue, id) || new RegExp(`\\b${id}\\b`).test(rulings)))
+  const absent = expected.filter((id) => !kept(id) || !(rows.get(id)?.status === 'ci' ? /^\.github\/workflows\// : /\S/).test((rows.get(id)?.pointer ?? '').trim()))
   const stands = untouched(prev, diff)
   const forward = absent.filter(stands)
   const spans = absent.filter((id) => !stands(id))

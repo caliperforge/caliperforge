@@ -202,6 +202,16 @@ test('refuses a done: map or string list as a shape error', () => {
   }
 })
 
+test('drops only the row whose status is off the list', () => {
+  const row = (id: string, status: string, line: number): string => `  - id: ${id}\n    status: ${status}\n    pointer: a.ts:${String(line)}\n`
+  const fence = `---\ndone:\n${row('D1', 'done', 1)}${row('D2', 'done', 2)}${row('D3', 'done', 3)}${row('G1', 'disputed', 4)}---\n`
+  expect(audit(fence, ['D1', 'D2', 'D3']).outcome).toBe('pass')
+  const verdict = audit(fence, ['D1', 'D2', 'D3', 'G1'])
+  expect([verdict.outcome, verdict.spans, verdict.message]).toEqual(['refuse', ['G1'], 'G1 expected by the ticket, absent from the handback or carried with no pointer'])
+  const rows = carried(fence)
+  expect(typeof rows === 'string' ? rows : [...rows.keys()]).toEqual(['D1', 'D2', 'D3'])
+})
+
 test('an unparsable previous handback carries and refuses nothing', () => {
   expect(audit(fixture('handback-carried.md'), ['D1', 'D2'], fixture('handback-unparsed.md'), '').outcome).toBe('pass')
 })

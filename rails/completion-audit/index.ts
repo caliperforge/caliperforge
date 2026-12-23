@@ -16,14 +16,13 @@ const Manifest = z.object({
   defect_class: z.string(),
 })
 
-const Envelope = z.object({
-  done: z.array(z.object({
-    id: z.string(),
-    status: z.enum(['done', 'cannot-be-done', 'they-said-dont', 'brief-wrong', 'ci']),
-    pointer: z.string().nullish(),
-    why: z.string().nullish(),
-  })).min(1),
+const Row = z.object({
+  id: z.string(),
+  status: z.enum(['done', 'cannot-be-done', 'they-said-dont', 'brief-wrong', 'ci']),
+  pointer: z.string().nullish(),
+  why: z.string().nullish(),
 })
+const Envelope = z.object({ done: z.array(z.record(z.string(), z.unknown())).min(1) })
 
 export function audit(handback: string, expected: string[], prev = '', diff = ''): Verdict {
   const rows = carried(handback)
@@ -89,7 +88,7 @@ function also(forward: string[]): string {
   return forward.length === 0 ? '' : `, ${forward.join(', ')} carried forward from the previous handback`
 }
 
-export function carried(handback: string): Map<string, z.infer<typeof Envelope>['done'][number]> | string {
+export function carried(handback: string): Map<string, z.infer<typeof Row>> | string {
   const body = fenceOf(handback)
   if (body === null) return new Map()
   const whole = yaml(body)
@@ -99,8 +98,9 @@ export function carried(handback: string): Map<string, z.infer<typeof Envelope>[
     if (whole instanceof Error) return `the handback fence is not YAML: ${whole.message}`
     return misshapen(whole) ? 'the done: rows are not in the standard shape (a list of id / status / pointer rows)' : new Map()
   }
-  const blank = rows.data.done.find((row) => row.status === 'brief-wrong' && (row.why ?? '').trim() === '')
-  return blank === undefined ? new Map(rows.data.done.map((row) => [row.id, row])) : `${blank.id} is brief-wrong with no why: line`
+  const done = rows.data.done.flatMap((row) => { const r = Row.safeParse(row); return r.success ? [r.data] : [] })
+  const blank = done.find((row) => row.status === 'brief-wrong' && (row.why ?? '').trim() === '')
+  return blank === undefined ? new Map(done.map((row) => [row.id, row])) : `${blank.id} is brief-wrong with no why: line`
 }
 
 function misshapen(whole: unknown): boolean {

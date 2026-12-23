@@ -4,18 +4,18 @@ import type { Db } from '../store/index.ts'
 import { partOf, partsOf, type Part } from '../store/parts.ts'
 import { rewind, type PlanRow } from '../store/plans.ts'
 import { landedSha } from './approve.ts'
-import { joined } from './forked.ts'
+import { sideOf } from './forked.ts'
 import { assembling, assembly, onto } from './home.ts'
 import type { Outcome } from './kind.ts'
 import { MAIN, srcDir, tried } from './workspace.ts'
 
 /**
- * An assembling parent whose pull request's branch, else `asm/<id>`, fetched from our fork first, lacks a part's landed commit: each such part loses its landing
+ * An assembling parent whose `sideOf`, fetched from our fork first and fast-forwarded onto, lacks a part's landed commit: each such part loses its landing
  * and goes back to step 3. Not HEAD, which the send squashes onto upstream's main.
  */
 export function unassembled(db: Db, root: string, plan: PlanRow): Outcome | null {
   if (assembling(db, plan) === null) return null
-  const branch = joined(db, root, plan.id)
+  const branch = sideOf(db, root, plan.id)
   const src = srcDir(root, plan.id)
   const fetched = tried(src, ['fetch', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`]) !== null
   if (!fetched) logged(db, { plan: plan.id, kind: 'unassembled', actor: 'pre_review', outcome: 'pass', message: `fetching ${branch} from our fork failed: judging the checkout's own origin/${branch}`, pointer: null, run: null })

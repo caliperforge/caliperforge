@@ -4,7 +4,7 @@ import { ceoHead, headDigest } from '../store/approvals.ts'
 import type { Db } from '../store/index.ts'
 import type { PlanRow } from '../store/plans.ts'
 import { signedAt } from './folded.ts'
-import { assembly, onto } from './home.ts'
+import { onto } from './home.ts'
 import type { Outcome } from './kind.ts'
 import type { Wire } from './push.ts'
 import { cloned, FORK, git, srcDir } from './workspace.ts'
@@ -32,9 +32,8 @@ export function guard(db: Db, root: string, plan: number, dir: string, ref: stri
   return { outcome: 'needs_coo', spans: ['pr_head_guard'], note: `${branch} is the head of ${urls.join(', ')}; no ceo approval row for ${sha.slice(0, 12)}` }
 }
 
-/** Step 1: an internal ask whose `Base:` branch is a live upstream PR head waits for the ceo before any brief is written; a part of an outside plan meets `guard` at its landing instead. */
+/** Step 1: an internal ask whose `Base:` branch is a live upstream PR head waits for the ceo before any brief is written. */
 export function headed(db: Db, root: string, plan: PlanRow, wire: Wire): Outcome | null {
-  if (assembly(db, plan) !== null) return null
   const branch = onto(db, root, plan)
   const dir = srcDir(root, plan.id)
   if (branch === 'main' || !cloned(dir)) return null

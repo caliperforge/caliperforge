@@ -64,7 +64,7 @@ function ruledAt(root: string, signal: SignalRow): boolean {
   return found > 0 && ruled.length === found
 }
 
-/** The fix part lands on the branch the pull request runs from; a part that cannot be filed leaves the words waiting on the parent for a person. */
+/** The fix part lands on the side branch `<fork.branch>-fix`, else `asm/<parent>`; a part that cannot be filed leaves the words waiting on the parent for a person. */
 function fix(db: Db, signal: SignalRow, parent: PlanRow, root: string, wire: Wire): Started {
   try {
     return { signal: signal.id, template: 'pr_path', plan: fixed(db, root, parent, signal, wire), step: 0 }

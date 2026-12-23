@@ -2,7 +2,7 @@ import type { Db } from '../store/index.ts'
 import { partOf, partsOf } from '../store/parts.ts'
 import { internal, originRef, planById, type PlanRow } from '../store/plans.ts'
 import { targetRef } from '../store/targets.ts'
-import { joined } from './forked.ts'
+import { sideOf } from './forked.ts'
 import { homed } from './homed.ts'
 import { FORK, maybe, repoName, SELF } from './workspace.ts'
 
@@ -26,10 +26,9 @@ export function assembly(db: Db, plan: PlanRow): { branch: string; fork: string;
   return parent === null ? null : internal(parent) ? assembly(db, parent) : target === null ? null : { branch: `asm/${String(parent.id)}`, fork: `${FORK}/${repoName(target.repo)}`, parent: parent.id, repo: target.repo }
 }
 
-/** The branch a plan is cut from and lands on: its nearest outside plan's `joined` branch, else the one its ask's `Base:` or `**Base:**` line names, else `main`. */
+/** The branch a plan is cut from and lands on: a part's nearest outside plan's `sideOf`, else the one its ask's `Base:` or `**Base:**` line names, else `main`. */
 export function onto(db: Db, root: string, plan: PlanRow): string {
-  const asm = assembly(db, plan)
-  return asm === null ? /^(?:Base:|\*\*Base:\*\*) (?![0-9a-f]{7,40}(?: |$))([\w./-]+)(?: at [0-9a-f]{7,40})?$/m.exec(maybe(root, plan.id, 'ask.md') ?? '')?.[1] ?? 'main' : joined(db, root, asm.parent)
+  return sideOf(db, root, assembly(db, plan)?.parent) ?? /^(?:Base:|\*\*Base:\*\*) (?![0-9a-f]{7,40}(?: |$))([\w./-]+)(?: at [0-9a-f]{7,40})?$/m.exec(maybe(root, plan.id, 'ask.md') ?? '')?.[1] ?? 'main'
 }
 
 const FORKED = new RegExp(`^Fork: (${FORK}/[\\w.-]+)(?: from ([\\w.-]+/[\\w.-]+))?$`, 'm')
@@ -42,6 +41,5 @@ export const upstreamOf = (root: string, plan: PlanRow): string | null => FORKED
 
 /** The branch an outside plan split into parts is checked, reviewed and sent upstream from, or null for any other plan. */
 export function assembling(db: Db, plan: PlanRow): string | null {
-  if (internal(plan)) return null
-  return partsOf(db, plan.id).length === 0 ? null : `asm/${String(plan.id)}`
+  return internal(plan) || partsOf(db, plan.id).length === 0 ? null : `asm/${String(plan.id)}`
 }

@@ -14,7 +14,7 @@ import { languageOfPath, TEST } from './route.ts'
 import { said as stated, WIRE, type Wire } from './push.ts'
 import { doneIds, drop, FORK, get, maybe, put, srcDir } from './workspace.ts'
 import { bequeathed, inheritedBy } from './bequeathed.ts'
-import { joined } from './forked.ts'
+import { seedSide, sideOf } from './forked.ts'
 import { laid } from './founded.ts'
 import { homeOf } from './home.ts'
 import { approved } from './approve.ts'
@@ -123,9 +123,9 @@ export function following(db: Db, root: string, plan: PlanRow, sha: string, wire
   return up === null ? closed : `${closed}; ${up}`
 }
 
-/** An outside parent goes back to senior on its checkout of the branch its pull request runs from, else `asm/<id>`, to be sent upstream as one change. */
+/** An outside parent goes back to senior on its checkout of the branch its parts landed on, `sideOf`, to be sent upstream as one change. */
 function assemble(db: Db, root: string, parent: PlanRow): string {
-  const branch = joined(db, root, parent.id)
+  const branch = sideOf(db, root, parent.id)
   const parts = partsOf(db, parent.id)
   const files = parts.flatMap((p) => p.plan === null ? [] : filesOf(db, p.plan)).filter((f, at, all) => all.findIndex((g) => g.path === f.path) === at)
   const lines = ['**What:**', '**Why:**'].map((key) => [key, [...new Set(parts.flatMap((p) => p.plan === null ? [] : stated(maybe(root, p.plan, 'issue.md') ?? '', [key])))].join(' ')] as const)
@@ -207,12 +207,12 @@ function labels(plan: PlanRow): string[] {
   return [...(plan.lane === null ? [] : [`lane:${plan.lane}`]), `P${String(plan.priority)}`]
 }
 
-/** A requested change on an assembled pull request, filed and queued as one more internal part on the branch that pull request runs from; returns its plan. */
+/** A requested change on an assembled pull request, filed and queued as one more internal part on `seedSide`'s branch; returns its plan. */
 export function fixed(db: Db, root: string, parent: PlanRow, signal: SignalRow, wire: Wire): number {
   const n = partsOf(db, parent.id).length
   const id = String(parent.id)
   const title = `p${id}${letter(n)}: address ${signal.author}'s review on ${signal.repo}#${String(signal.pr)}`
-  const body = `${words(signal)}\nInternal only: a fix of plan ${id}; it builds against ${joined(db, root, parent.id)} on our fork and opens no pull request upstream.\n`
+  const body = `${words(signal)}\nInternal only: a fix of plan ${id}; it builds against ${seedSide(db, root, parent.id, wire)} on our fork and opens no pull request upstream.\n`
   // Not through covered() in ticket.ts: a part names its parent's files, so the open parent would cover it.
   const url = wire.file(homeOf(parent), title, body, labels(parent))
   addPart(db, { parent: parent.id, n, url, title, body, after: null })

@@ -11,6 +11,9 @@ to break it:
   complete.
 - How do the sibling implementations of the same thing in this repo (other languages, other recipes)
   validate the same input? Name the file:line where they differ.
+- Does the diff add a signer, adapter or client? Open the nearest existing one in this repo and compare
+  the two file by file: each method, export, test and build or package entry the sibling has and the new
+  one lacks or does differently is a finding that names the sibling's file:line.
 - Does every new recipe, script or CI step do what its name says? Read the command it runs.
 - Are tools left unpinned (a version not fixed in the build file or workflow), and does the change add
   new dependencies?

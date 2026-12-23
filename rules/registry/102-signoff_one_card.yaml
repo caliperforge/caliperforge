@@ -10,3 +10,9 @@
   where: "kind = 'push' AND actor = 'push' AND outcome = 'refuse' AND message LIKE 'commit message:%'"
   gap: 7d
   expected: 0
+- name: signoff_round_message
+  table: events
+  column: at
+  where: "kind = 'push.message_fallback' AND actor = 'push'"
+  gap: 7d
+  expected: 0

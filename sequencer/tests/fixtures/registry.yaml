@@ -106,6 +106,12 @@
   where: "kind = 'push' AND actor = 'push' AND outcome = 'refuse' AND message LIKE 'commit message:%'"
   gap: 7d
   expected: 0
+- name: signoff_round_message
+  table: events
+  column: at
+  where: "kind = 'push.message_fallback' AND actor = 'push'"
+  gap: 7d
+  expected: 0
 - name: file_overlap_cross_repo
   table: events
   column: at
@@ -452,7 +458,7 @@
   table: events
   column: at
   where: kind = 'build_cap'
-  when: SELECT 1 FROM events e WHERE e.kind = 'build' AND e.run IS NOT NULL AND julianday(e.at) > julianday('now', '-1 day') AND (SELECT count(*) FROM events b WHERE b.plan = e.plan AND b.kind = 'build' AND b.run IS NOT NULL AND b.id < e.id) >= 5
+  when: "SELECT 1 FROM events e WHERE e.kind = 'build' AND e.run IS NOT NULL AND julianday(e.at) > julianday('now', '-1 day') AND (SELECT count(*) FROM events b WHERE b.plan = e.plan AND b.kind = 'build' AND b.run IS NOT NULL AND b.id < e.id) >= 5 AND NOT EXISTS (SELECT 1 FROM events d WHERE d.id = (SELECT max(p.id) FROM events p WHERE p.plan = e.plan AND p.kind IN ('build', 'build_cap', 'director') AND p.id < e.id) AND d.kind = 'director' AND d.outcome = 'pass' AND (d.message LIKE 'rule: %' OR d.message LIKE 'waive: %' OR d.message LIKE 'fix: %'))"
 - name: ready_proof_stuck
   table: events
   column: at
@@ -520,8 +526,6 @@
   where: kind = 'daily' AND published_at IS NOT NULL
   gap: 30h
   while: EXISTS (SELECT 1 FROM pipes WHERE name = 'comms' AND enabled = 1)
-# cf pipe on site / cf pipe off site switches the site lane: pipes.enabled on the 'site' row
-- name: site_pipe
 - name: lane_back_on
   table: events
   column: at

@@ -189,13 +189,39 @@ test('a new pull request card shows the commit it goes out as', async () => {
   expect(desk.cards.get(100)?.body).toContain('Addresses #12.\n```\n\n**The commit it goes out as**\n\n```\nhello\n\nthe ask asks for it.\n```\n\n')
 })
 
+/** Their tracker as `none`, with pull request 9's description `body`. */
+const described = (body: string): ((args: string[]) => unknown) => (args) => args[1] === 'repos/acme/widget/pulls/9' ? { body } : []
+
+const STALE = '**The pull request description is not pr.md:**'
+
 test('a follow-up card shows no second commit block', async () => {
   const w = await AT_BATCH()
   setEvidence(w.db, w.target, 'https://github.com/acme/widget/pull/9')
+  put(w.root, 1, 'pr.md', 'Adds hello.\n')
   const desk = fake()
-  signoffs(w.db, w.root, desk, none)
+  signoffs(w.db, w.root, desk, described('Adds hello.'))
   expect(desk.cards.get(100)?.body).toContain('**The commit message the maintainer reads**')
   expect(desk.cards.get(100)?.body).not.toContain('**The commit it goes out as**')
+  expect(desk.cards.get(100)?.body).not.toContain(STALE)
+})
+
+test('a follow-up card names a live body that is not pr.md', async () => {
+  const w = await AT_BATCH()
+  setEvidence(w.db, w.target, 'https://github.com/acme/widget/pull/9')
+  put(w.root, 1, 'pr.md', 'Adds hello.\n')
+  const desk = fake()
+  signoffs(w.db, w.root, desk, described('Adds hi.'))
+  expect(desk.cards.get(100)?.body).toContain(`\n\`\`\`\n\n${STALE} sending this replaces it with pr.md.\n\n`)
+})
+
+test('a new pull request card reads no pull request body', async () => {
+  const w = await AT_BATCH()
+  put(w.root, 1, 'pr.md', 'Adds hello.\n')
+  const reads: string[] = []
+  const desk = fake()
+  signoffs(w.db, w.root, desk, (args) => { reads.push(args.join(' ')); return [] })
+  expect(reads.filter((r) => r.includes('/pulls/'))).toEqual([])
+  expect(desk.cards.get(100)?.body).not.toContain(STALE)
 })
 
 test('a rehearsal PR card links its files view, not their thread', async () => {
@@ -799,8 +825,17 @@ test('a card opened over an open finding logs open_findings', async () => {
     cardWith(w, handback)
     return eventsOf(w.db, 1, 'open_findings').slice(before)
   }
-  expect(logs(CARRIED.replace('- F1 fixed: hello takes a name\n', '$&- B1 fixed: hello keeps the name\n'))).toEqual([])
+  expect(logs(CARRIED.replace('- F1 fixed: hello takes a name\n', '$&- B1 fixed: src/hello.ts:1 hello keeps the name\n'))).toEqual([])
   expect(logs(CARRIED)).toEqual([{ actor: 'signoff', outcome: 'refuse', message: 'B1' }])
+})
+
+test('the card lists each ruled finding with its reason', async () => {
+  const w = await AT_BATCH()
+  const { dir, sha } = headOf(w.root, 1)
+  put(w.root, 1, `findings-${git(dir, ['rev-parse', `${sha}^{tree}`]).trim()}.md`, '- B2 P3 src/hello.ts:2 a nit\n')
+  expect(cardWith(w, CARRIED)).not.toContain('**Ruled findings**')
+  put(w.root, 1, 'rulings.md', 'B2 overruled: the maintainer does not hold to it\n')
+  expect(cardWith(w, CARRIED)).toContain('**Ruled findings**\n\n- `B2` `B2 overruled: the maintainer does not hold to it`\n\n')
 })
 
 const SKIPPING = atBatch(true, TYPESCRIPT, { 'src/hello.test.ts': "console.log('skipping: KMS_KEY is not set')\n", 'src/plain.test.ts': 'export {}\n' })

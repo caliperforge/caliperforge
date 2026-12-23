@@ -248,6 +248,7 @@ test('D5: the tick lists issues only when handed a reader', async () => {
   expect(log).toEqual([`issue list --repo ${REPO} --state open --limit ${String(WINDOW)} --json number,title,body,url,labels,createdAt,closedAt,stateReason`,
     `issue list --repo caliperforge/ledger-rig --state open --limit ${String(WINDOW)} --json number,title,body,url,labels,createdAt,closedAt,stateReason`,
     `issue list --repo caliperforge/comms --state open --limit ${String(WINDOW)} --json number,title,body,url,labels,createdAt,closedAt,stateReason`,
+    `issue list --repo caliperforge/site --state open --limit ${String(WINDOW)} --json number,title,body,url,labels,createdAt,closedAt,stateReason`,
     'search issues --owner caliperforge --state open --limit 100 --json number,title,url,repository,labels'])
   const sink: string[] = []
   await tick(db, root, stub(CARRIED), now, undefined, undefined, 0, () => { throw new Error('gh is down') }, undefined, undefined, sink)

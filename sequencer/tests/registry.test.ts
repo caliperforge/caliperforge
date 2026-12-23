@@ -337,6 +337,15 @@ test('a commit-message refusal at step 8 is seen', () => {
   expect(drift(d, entry, NOW)).toMatchObject([{ name: 'signoff_commit_message', state: 'seen', newest: '2026-10-02 10:00:00' }])
 })
 
+test('a round-message fallback is seen', () => {
+  const entry = REGISTRY.filter((e) => e.name === 'signoff_round_message')
+  const d = db()
+  expect(drift(d, entry, NOW)).toEqual([])
+  logged(d, { plan: 1, kind: 'push.message_fallback', actor: 'push', outcome: 'pass', message: 'no done G or R row in step-2.handback.md', pointer: null, run: null },
+    '2026-10-02 10:00:00')
+  expect(drift(d, entry, NOW)).toMatchObject([{ name: 'signoff_round_message', state: 'seen', newest: '2026-10-02 10:00:00' }])
+})
+
 test('openFindingsAtSignoffSeen', () => {
   const entry = REGISTRY.filter((e) => e.name === 'open_findings_at_signoff')
   expect(entry).toMatchObject([{ name: 'open_findings_at_signoff', gap: '7d', expected: 0 }])

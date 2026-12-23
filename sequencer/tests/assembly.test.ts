@@ -18,6 +18,7 @@ import { record, type SignalRow } from '../../store/signals.ts'
 import { verdictRows } from '../../store/verdict.ts'
 import { approve as approvePublish } from '../card.ts'
 import { tick } from '../index.ts'
+import { headed } from '../guard.ts'
 import { kernelPlan, onto } from '../home.ts'
 import type { Fired } from '../kind.ts'
 import { prBody } from '../pr.ts'
@@ -25,7 +26,7 @@ import { land, type Wire } from '../push.ts'
 import { repoOf } from '../ready.ts'
 import { started } from '../signals.ts'
 import { following } from '../split.ts'
-import { CARRY, checkout, diffOf, doneIds, fetchMain, FORK, get, maybe, put, SELF, srcDir } from '../workspace.ts'
+import { CARRY, checkout, cloned, diffOf, doneIds, fetchMain, FORK, get, maybe, PR_HEAD, put, SELF, srcDir } from '../workspace.ts'
 import { built, CARRIED, plan, PR, REFUSE, stub, tip, watched, world, type World } from './world.ts'
 
 const ID = 2
@@ -601,6 +602,87 @@ test('D3 the fix lands on asm/1 alone, parent at senior, PR kept', async () => {
   expect(git(a.upstream, ['branch', '--list'])).toBe(branches)
   expect(log.filter((l) => /^(send|open) /.test(l))).toEqual(['send src main:refs/heads/asm/1'])
   expect(deliverablesOf(a.w.db, 1).findLast((d) => d.state === 'pushed')).toMatchObject({ evidence: PR })
+})
+
+/** A commit of `file` on a new fork branch `branch` cut from `from`, holding `tree`'s files when named; its sha. */
+function cutOn(a: Assembly, branch: string, from: string, file: string, tree?: string): string {
+  git(a.fork, ['checkout', '-q', '-b', branch, from])
+  if (tree !== undefined) git(a.fork, ['checkout', tree, '--', '.'])
+  writeFileSync(join(a.fork, file), `export const at = '${branch}'\n`)
+  git(a.fork, ['add', '-A'])
+  git(a.fork, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', branch])
+  git(a.fork, ['checkout', '-q', 'main'])
+  return git(a.fork, ['rev-parse', branch])
+}
+
+/** The parent's pull request open from fork branch asm/1-2, squash()'s one commit over base.sha holding asm/1's tree, and its checkout there; that commit. */
+function forked(a: Assembly): string {
+  opened(a)
+  put(a.w.root, 1, 'fork.branch', 'asm/1-2\n')
+  const cut = cutOn(a, 'asm/1-2', get(a.w.root, ID, 'base.sha').trim(), 'src/two.ts', 'asm/1'), src = srcDir(a.w.root, 1)
+  put(a.w.root, 1, PR_HEAD, `${cut} ${cut}\n`)
+  git(src, ['fetch', '-q', 'origin', 'asm/1-2'])
+  git(src, ['reset', '-q', '--hard', cut])
+  return cut
+}
+
+test('a fix lands on asm/1-2-fix, seeded at the PR head', async () => {
+  const a = await landed()
+  checkout(a.w.root, 1, 'acme/widget', 'asm/1')
+  const old = git(a.fork, ['rev-parse', 'asm/1']), cut = forked(a)
+  const log: string[] = []
+  const id = Number(started(a.w.db, said(a, 'review', 'CHANGES_REQUESTED'), a.w.root, filing(log, a))?.plan)
+  expect(git(a.fork, ['rev-parse', 'asm/1-2-fix'])).toBe(cut)
+  const wire = { ...filing(log, a, id), heads: (...[, branch]: [string, string]): string[] => branch === 'asm/1-2' ? [PR] : [] }
+  const lap = (): Promise<unknown> => tick(a.w.db, a.w.root, stub(CARRIED), undefined, quiet, wire)
+
+  for (let at = 0; at < 3; at += 1) await lap()
+  const src = srcDir(a.w.root, id)
+  expect(git(src, ['config', 'cf.base'])).toBe('asm/1-2-fix')
+  expect(headed(a.w.db, a.w.root, plan(a.w.db, id), wire)).toBeNull()
+  built(a.w.root, id, 'export const fixed = true')
+  for (let at = 0; at < 8 && plan(a.w.db, 1).step !== 5; at += 1) await lap()
+  expect(plan(a.w.db, 1).step).toBe(5)
+  expect(newest(a.w.db, ID)?.state).toBe('pushed')
+  expect(git(a.fork, ['rev-parse', 'asm/1-2-fix'])).toBe(git(src, ['rev-parse', 'HEAD']))
+  expect(git(a.fork, ['rev-parse', 'asm/1-2'])).toBe(cut)
+  expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(old)
+  expect(log.filter((l) => l.startsWith('send '))).toEqual([`send src ${cut}:refs/heads/asm/1-2-fix`, 'send src main:refs/heads/asm/1-2-fix'])
+  const parent = srcDir(a.w.root, 1)
+  for (let at = 0; at < 3 && !cloned(parent); at += 1) await lap()
+  expect(eventsOf(a.w.db, 1, 'swallowed')).toEqual([])
+  expect(git(parent, ['branch', '--show-current'])).toBe('asm/1-2')
+  expect(git(parent, ['rev-parse', 'HEAD'])).toBe(git(a.fork, ['rev-parse', 'asm/1-2-fix']))
+})
+
+/** The parent back at step 3 on its PR's asm/1-2, after `fix` puts our fork's asm/1-2-fix. */
+async function fixing(fix: (a: Assembly) => void): Promise<{ a: Assembly; src: string; fired: Fired[] }> {
+  const a = await landed()
+  await laps(a, 4, watched([], a.w.root, 1))
+  forked(a)
+  fix(a)
+  rewind(a.w.db, 1, 3)
+  return { a, src: srcDir(a.w.root, 1), fired: await tick(a.w.db, a.w.root, stub(CARRIED), undefined, undefined, watched([], a.w.root, 1)) }
+}
+
+test('a parent fast-forwards over asm/1-2 to asm/1-2-fix', async () => {
+  const { a, src, fired } = await fixing((b) => void cutOn(b, 'asm/1-2-fix', 'asm/1-2', 'src/fix.ts'))
+  expect(fired.flatMap((f) => f.spans)).not.toContain('base:unassembled')
+  expect(newest(a.w.db, ID)?.state).toBe('pushed')
+  expect(git(src, ['rev-parse', 'HEAD'])).toBe(git(a.fork, ['rev-parse', 'asm/1-2-fix']))
+})
+
+test('a part landed on asm/1 past the PR head sends it back', async () => {
+  const { a, fired } = await fixing((b) => {
+    const late = cutOn(b, 'late', 'asm/1', 'src/fix.ts'), digest = '0'.repeat(64)
+    git(b.fork, ['branch', '-f', 'asm/1', late])
+    git(b.fork, ['branch', 'asm/1-2-fix', 'asm/1-2'])
+    pushedRow(b.w.db, { plan: ID, step: 8, seat: 'typescript_specialist', diff_digest: digest, evidence: late }, decide(b.w.db, 'plan', ID, digest, null))
+  })
+  expect(fired).toContainEqual(expect.objectContaining({ plan: 1, step: 3, outcome: 'needs_ceo', spans: ['base:unassembled', 'plan 2'],
+    note: expect.stringMatching(/^asm\/1-2-fix lacks the landed commit of plan 2;/) as unknown }))
+  expect(newest(a.w.db, ID)?.state).toBe('approved')
+  expect(plan(a.w.db, ID)).toMatchObject({ step: 3 })
 })
 
 test('D4 D5 a comment rewinds to 1; a failed filing adds no part', async () => {

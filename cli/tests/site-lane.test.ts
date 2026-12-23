@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import { fresh, rejects } from '../../checks/sqlite.ts'
 import { homeOf } from '../../sequencer/home.ts'
 import { dial, lanes } from '../../store/lanes.ts'
-import { openPipes, pipeNamed, planById } from '../../store/plans.ts'
+import { pipeNamed, planById } from '../../store/plans.ts'
 import { laneLine } from '../brief.ts'
 import type { Read } from '../gh.ts'
 import { add } from '../plan.ts'
@@ -20,17 +20,15 @@ const canned = (url: string, lane = 'site'): Read => () =>
 const root = (): string => mkdtempSync(join(tmpdir(), 'cf-site-'))
 
 const row = (lane: string): string => `INSERT INTO plans (pipe_id, template, state, queued_at, lane, seat, origin)
-  VALUES ((SELECT id FROM pipes WHERE name = 'site'), 'pr_path', 'queued', '2026-10-14', '${lane}', 'web_specialist', '${SITE}')`
+  VALUES ((SELECT id FROM pipes WHERE name = 'pr-path'), 'pr_path', 'queued', '2026-10-14', '${lane}', 'web_specialist', '${SITE}')`
 
 test('D2 plans table takes the site lane and no unlisted lane', () => {
   expect(rejects(fresh(schema), row('site'))).toBe(false)
   expect(rejects(fresh(schema), row('solana'))).toBe(true)
 })
 
-test('D3 the site pipe ships on, all day, one wide', () => {
-  const d = fresh(schema)
-  expect(pipeNamed(d, 'site')).toMatchObject({ enabled: 1, window_start: '00:00', window_end: '23:59', max_concurrent: 1 })
-  expect(openPipes(d, '03:00').map((p) => p.name)).toContain('site')
+test('D3 a fresh store has no site pipe', () => {
+  expect(pipeNamed(fresh(schema), 'site')).toBeNull()
 })
 
 test('D4 site: site lane, pipe, web seat, home', () => {
@@ -38,7 +36,7 @@ test('D4 site: site lane, pipe, web seat, home', () => {
   const filed = add(d, root(), 'caliperforge/site#1', 'ceo', undefined, canned(SITE))
   expect(filed).toMatchObject({ state: 'queued', lane: 'site', seat: 'web_specialist' })
   const plan = planById(d, Number(filed.plan))
-  expect(plan.pipe_id).toBe(pipeNamed(d, 'site')?.id)
+  expect(plan.pipe_id).toBe(pipeNamed(d, 'internal')?.id)
   expect(homeOf(plan)).toBe('caliperforge/site')
 })
 
@@ -62,7 +60,7 @@ test('1456 D2 earth-lodge-site files on the site lane', () => {
   const filed = add(d, lodged(), 'caliperforge/earth-lodge-site#1', 'ceo', undefined, canned(LODGE))
   expect(filed).toMatchObject({ state: 'queued', lane: 'site', seat: 'web_specialist' })
   const plan = planById(d, Number(filed.plan))
-  expect(plan.pipe_id).toBe(pipeNamed(d, 'site')?.id)
+  expect(plan.pipe_id).toBe(pipeNamed(d, 'internal')?.id)
   expect(homeOf(plan)).toBe('caliperforge/earth-lodge-site')
 })
 
@@ -72,8 +70,8 @@ test('1456 D3 a loupe issue on earth-lodge-site is refused', () => {
   expect(filed.why).toContain('the loupe lane builds in caliperforge/atelier-web')
 })
 
-test('D6 brief counts the bench and site pipes at 03:00', () => {
+test('D6 brief counts the bench and rubin pipes at 03:00', () => {
   const d = fresh(schema)
   dial(d, 2, '2026-10-14')
-  expect(laneLine(lanes(d, '03:00'))).toMatch(/^lanes 0\/3 live\/open/)
+  expect(laneLine(lanes(d, '03:00'))).toMatch(/^lanes 0\/4 live\/open/)
 })

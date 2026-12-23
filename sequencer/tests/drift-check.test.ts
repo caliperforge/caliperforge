@@ -32,14 +32,13 @@ test('fresh', () => {
   event(d, '2026-10-02 10:00:00')
   expect(drift(d, [COO, { ...COO, name: 'six', gap: '24h' }], NOW)).toEqual([])
   expect(REGISTRY.map((e) => e.name)).toEqual(['director', 'fixer', 'swift_review', 'kotlin_review',
-    'python_review', 'ruby_review', 'rust_review', 'go_review', 'php_review', 'typescript_review', 'empty_repo_hold', 'split_measure_only', 'after_split_parent_met', 'github_read_bare_repo', 'greptile_cycle', 'maintainer_gated', 'signoff_one_card', 'signoff_commit_message','file_overlap_cross_repo', 'filed_resume_step', 'intake_swallow_once', 'brief_writer', 'seed_no_overlap', 'brief_submodule_row', 'seat_tools_names_row', 'director_no_refile', 'limits_written', 'stale_cover', 'files_row_prose', 'rulings_private', 'text_review',
+    'python_review', 'ruby_review', 'rust_review', 'go_review', 'php_review', 'typescript_review', 'empty_repo_hold', 'split_measure_only', 'after_split_parent_met', 'github_read_bare_repo', 'greptile_cycle', 'maintainer_gated', 'signoff_one_card', 'signoff_commit_message', 'signoff_round_message','file_overlap_cross_repo', 'filed_resume_step', 'intake_swallow_once', 'brief_writer', 'seed_no_overlap', 'brief_submodule_row', 'seat_tools_names_row', 'director_no_refile', 'limits_written', 'stale_cover', 'files_row_prose', 'rulings_private', 'text_review',
     'writer_catchup', 'writer_log', 'writer_ship', 'writer_weekly', 'backup_prune', 'scratch_prune', 'director_widen_lane_cap', 'outbound_pr_guard', 'director_refile_family', 'rig_output_kept', 'handback_tree_moved', 'own_gradle_gate', 'npm_ci_before_go', 'memory_wait', 'tick_overlap', 'ci_private_actions', 'unstaged_deletion', 'deleted_rows', 'director_still_sweep', 'web_specialist', 'director_coo_hand_step', 'pr_base', 'deleted_prose', 'review_no_reopen', 'disk_wait', 'go_specialist', 'php_specialist', 'ruby_specialist', 'python_specialist', 'lua_specialist', 'rust_specialist', 'gardener', 'records', 'dispositions', 'proposals',
     'ratchet_refuse', 'intake', 'stuck_plans', 'director_look', 'typescript_specialist',
     'daily_learnings', 'review_examples', 'director_fix_reach', 'tick_deps', 'watch', 'director_widen', 'target_parked_once', 'director_ceiling',
     'close_landed', 'handback_not_done', 'ruling_files', 'needs_ceo_actor', 'build_cap', 'ready_proof_stuck', 'card_facts',
-    'director_findings', 'director_rule_dropped', 'rule_to_build', 'blind_review', 'drift_recovered', 'drift_refile', 'capture_swallowed_once', 'design_lead', 'daily_live', 'site_pipe', 'lane_back_on', 'house_generator', 'design_on_main', 'earth_lodge_site', 'director_design_waive', 'gpg_lock_hold', 'fork_actions_off', 'director_repeat_return', 'fork_unrun', 'refile_carries', 'offline_hold', 'ruling_unmoved', 'director_to_fixer', 'return_at', 'director_close_unbuilt', 'waits_closed_released','outside_records', 'base_recut', 'comms_not_a_post', 'fork_ready_ci', 'waive_resumes_stop', 'brief_title_set', 'ai_stance', 'live_tree_behind', 'weakened_ruled', 'park_lost_wait', 'phase_refused_twice', 'review_fence_refused', 'lane_fix_runs','filed_covered', 'greptile_every_head', 'greptile_silent', 'open_findings_at_signoff', 'throttle_no_stuck', 'director_silent_run', 'director_repark_held', 'plan_add_landed'])
+    'director_findings', 'director_rule_dropped', 'rule_to_build', 'blind_review', 'drift_recovered', 'drift_refile', 'capture_swallowed_once', 'design_lead', 'daily_live', 'lane_back_on', 'house_generator', 'design_on_main', 'earth_lodge_site', 'director_design_waive', 'gpg_lock_hold', 'fork_actions_off', 'director_repeat_return', 'fork_unrun', 'refile_carries', 'offline_hold', 'ruling_unmoved', 'director_to_fixer', 'return_at', 'director_close_unbuilt', 'waits_closed_released','outside_records', 'base_recut', 'comms_not_a_post', 'fork_ready_ci', 'waive_resumes_stop', 'brief_title_set', 'ai_stance', 'live_tree_behind', 'weakened_ruled', 'park_lost_wait', 'phase_refused_twice', 'review_fence_refused', 'lane_fix_runs','filed_covered', 'greptile_every_head', 'greptile_silent', 'open_findings_at_signoff', 'throttle_no_stuck', 'director_silent_run', 'director_repark_held', 'plan_add_landed'])
   expect(drift(d, REGISTRY, NOW).map((r) => r.name)).not.toContain('build_cap')
-  expect(drift(d, REGISTRY, NOW).map((r) => r.name)).not.toContain('site_pipe')
   expect(drift(d, REGISTRY, NOW).map((r) => r.name)).not.toContain('director_widen')
   expect(drift(d, REGISTRY.filter((e) => e.name === 'watch'), NOW)).toEqual([])
   expect(ratchetRules(d).mode).toBe('refuse')
@@ -85,6 +84,22 @@ test('a hand-off with no step-2 build within a day is seen', () => {
   expect(state(1, 'researcher', '2026-10-02 12:00:00')).toBe('seen')
   expect(state(1, 'measurer', '2026-10-02 12:00:00')).toBe('seen')
   expect(state(2, 'typescript_specialist', '2026-10-03 11:00:00')).toBe('seen')
+})
+
+test('build_cap skips a build a director waive let past the cap', () => {
+  const cap = REGISTRY.filter((e) => e.name === 'build_cap')
+  const states = (waived: boolean): string[] => {
+    const d = db()
+    addRule(d, { id: 'typescript_specialist', kind: 'card', path: 'rules/roster.yaml', content_hash: '0'.repeat(64), loaded_at: '2026-09-22' })
+    const build = (): number => logged(d, { plan: 1, kind: 'build', actor: 'typescript_specialist', outcome: 'pass', message: '', pointer: null,
+      run: runAt(d, 1, 2, 'typescript_specialist', '2026-10-02 10:00:00') })
+    for (let n = 0; n < 5; n += 1) build()
+    if (waived) logged(d, { plan: 1, kind: 'director', actor: 'director', outcome: 'pass', message: 'waive: x', pointer: null, run: null })
+    build()
+    return drift(d, cap, NOW).map((r) => r.state)
+  }
+  expect(states(false)).toEqual(['silent'])
+  expect(states(true)).toEqual([])
 })
 
 test('a director run speaks if its event lands before other seats', () => {

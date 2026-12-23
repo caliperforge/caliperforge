@@ -1,0 +1,7 @@
+- name: base_branch_merged
+  evidence: "workspace swallowed events where fetchMain threw couldn't find remote ref, one per lap on a deleted Base: branch; expected none after landing"
+  table: events
+  column: at
+  where: "kind = 'swallowed' AND actor = 'workspace' AND message LIKE '%couldn''t find remote ref%'"
+  gap: 7d
+  expected: 0

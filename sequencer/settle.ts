@@ -31,6 +31,7 @@ import { staffedBy } from './reviewer.ts'
 import { unbuilt } from './rails.ts'
 import { branchOf, checkout, cloned, diffOf, internalBranch, maybe, put, ruled, srcDir, titleOf } from './workspace.ts'
 import { assembling, assembly, forkOf, homeOf, onto, upstreamOf } from './home.ts'
+import { outgrown } from './outgrown.ts'
 import { empty, rebranched, rehomed } from './rehomed.ts'
 import { seatless } from './seatless.ts'
 import { stranded } from './unassembled.ts'
@@ -139,13 +140,14 @@ function workspace(db: Db, root: string, plan: PlanRow, wire: Wire): { language:
     if (bare) rebranched(root, plan.id)
     rehomed(root, plan.id, tree.repo)
     if (empty(root, plan.id, tree.repo)) return { language: null, failed: { outcome: 'needs_coo', spans: ['empty_repo'], note: `${tree.repo}: repo has no commits; held for the COO` } }
+    const from = outgrown(db, root, plan, tree.repo, wire.runs)
+    if (typeof from !== 'string') return { language: null, failed: from }
     const listed = filesOf(db, plan.id).map((f) => f.path)
-    const { recut } = checkout(root, plan.id, tree.repo, tree.branch, tree.from, undefined, listed, tree.source)
-    const from = tree.from ?? 'main'
+    const { recut } = checkout(root, plan.id, tree.repo, tree.branch, from, undefined, listed, tree.source)
     if (recut !== null) logged(db, { plan: plan.id, kind: 'base_recut', actor: 'workspace', outcome: 'pass', message: `cut again from ${from}: the clone was cut from ${recut}`, pointer: from, run: null })
     if (recut !== null && plan.step > BUILD) return { language: null, failed: { outcome: 'pass', spans: ['base:recut'], note: `cut again from ${from}; back to the build to re-apply its diff`, rewind: BUILD } }
     const moved = founded(db, root, plan, wire)
-    if (moved !== null) checkout(root, plan.id, tree.repo, tree.branch, tree.from, undefined, listed, tree.source)
+    if (moved !== null) checkout(root, plan.id, tree.repo, tree.branch, from, undefined, listed, tree.source)
     if (moved !== null) logged(db, { plan: plan.id, kind: 'base_recut', actor: 'workspace', outcome: 'pass', message: `cut again from ${from}: moved to its parent's base ${moved}`, pointer: from, run: null })
     if (moved !== null && plan.step > BUILD) return { language: null, failed: { outcome: 'pass', spans: ['base:recut'], note: `cut again from ${from} at ${moved}; back to the build to re-apply its diff`, rewind: BUILD } }
     const gone = stranded(db, root, plan)

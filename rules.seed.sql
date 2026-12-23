@@ -58,6 +58,7 @@ VALUES
   ('rules/registry/142-deleted_prose.yaml', 'card', 'rules/registry/142-deleted_prose.yaml', '9ac39debb9942eeb508ac3ab0fe3c669362e190e825cda7c38bc9fbd7b615c7e', '2026-12-19'),
   ('rules/registry/143-review_no_reopen.yaml', 'card', 'rules/registry/143-review_no_reopen.yaml', 'abba6d208974309838d71ab117e64b22cbabf1cfc6a7fc6ece986c74bf174ed3', '2026-12-19'),
   ('rules/registry/144-disk_wait.yaml', 'card', 'rules/registry/144-disk_wait.yaml', '6c8371f4911d4272988890ffab03cac2f4752f885a3ac6b287296dbdc761313f', '2026-12-21'),
+  ('rules/registry/146-refiling_after_landing.yaml', 'card', 'rules/registry/146-refiling_after_landing.yaml', '4c4372d8b734ab6b29fcef5014750cd42a8a1c92b4cf4fde7b513fd0b5fdf589', '2026-12-23'),
   ('rules/registry/147-base_branch_merged.yaml', 'card', 'rules/registry/147-base_branch_merged.yaml', '508eed38f6f349477a7d9a9ad99b67a87112535889e0d79bc978c8fb9d36142f', '2026-12-23'),
   ('rules/registry/16-go_specialist.yaml', 'card', 'rules/registry/16-go_specialist.yaml', '32fc8ef01b468557067bf1257f3891070111dac4e54ccb421cb40ac68a8c47e0', '2026-10-04'),
   ('rules/registry/17-php_specialist.yaml', 'card', 'rules/registry/17-php_specialist.yaml', '210a675d79bf824f5297286fcd926021b2c6e9686bb00532c8c6fc9aa238f49e', '2026-10-04'),

@@ -2,7 +2,7 @@ import { decided } from '../store/decisions.ts'
 import { deliverablesOf } from '../store/deliverables.ts'
 import { logged } from '../store/events.ts'
 import type { Db } from '../store/index.ts'
-import { held, newestOfOrigin, type PlanRow } from '../store/plans.ts'
+import { held, type PlanRow } from '../store/plans.ts'
 import { refusedAgain } from '../store/refusals.ts'
 import { stop } from './fixed.ts'
 import { landed } from './landed.ts'
@@ -11,10 +11,10 @@ import { repeated } from './ticket.ts'
 
 /** Holds the plan for the coo when a ticket the director filed on it within 2 days landed and the refusal it was filed for came back. */
 export function refiling(db: Db, root: string, plan: PlanRow, now: Date): string | null {
-  const hit = refusedAgain(db, plan.id, now).map((r) => ({ ...r, ticket: newestOfOrigin(db, r.url)?.id })).find((r) => landed(db, r.ticket ?? null))
-  if (hit?.ticket === undefined) return null
+  const hit = refusedAgain(db, plan.id, now).find((r) => landed(db, r.ticket))
+  if (hit === undefined) return null
   const sha = /\/commit\/([0-9a-f]{7,40})$/.exec(deliverablesOf(db, hit.ticket).find((d) => d.state === 'pushed')?.evidence ?? '')?.[1]
-  const why = `repeat: ${hit.url} landed for this refusal${sha === undefined ? '' : ` as ${sha}`}, and run ${String(hit.run)} was refused the same way after it`
+  const why = `repeat: ${hit.url} landed for this refusal${sha === undefined ? '' : ` as ${sha}`}, and run ${String(hit.run)} was refused the same way after it landed at ${hit.landed}`
   db.transaction(() => {
     decided(db, { plan: plan.id, step: plan.step, wait_reason: 'blocked_on_ceo', verb: 'ask_coo', why, evidence: stop(root, plan.id), tokens: 0 })
     held(db, plan.id, 'coo', why)

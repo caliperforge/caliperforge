@@ -26,7 +26,7 @@ import { land, type Wire } from '../push.ts'
 import { repoOf } from '../ready.ts'
 import { started } from '../signals.ts'
 import { following } from '../split.ts'
-import { CARRY, checkout, diffOf, doneIds, fetchMain, FORK, get, maybe, put, SELF, srcDir } from '../workspace.ts'
+import { CARRY, checkout, cloned, diffOf, doneIds, fetchMain, FORK, get, maybe, PR_HEAD, put, SELF, srcDir } from '../workspace.ts'
 import { built, CARRIED, plan, PR, REFUSE, stub, tip, watched, world, type World } from './world.ts'
 
 const ID = 2
@@ -619,6 +619,7 @@ function forked(a: Assembly): string {
   opened(a)
   put(a.w.root, 1, 'fork.branch', 'asm/1-2\n')
   const cut = cutOn(a, 'asm/1-2', 'asm/1', 'src/two.ts'), src = srcDir(a.w.root, 1)
+  put(a.w.root, 1, PR_HEAD, `${cut} ${cut}\n`)
   git(src, ['fetch', '-q', 'origin', 'asm/1-2'])
   git(src, ['reset', '-q', '--hard', cut])
   return cut
@@ -645,6 +646,11 @@ test('a fix lands on asm/1-2-fix, seeded at the PR head', async () => {
   expect(git(a.fork, ['rev-parse', 'asm/1-2'])).toBe(cut)
   expect(git(a.fork, ['rev-parse', 'asm/1'])).toBe(old)
   expect(log.filter((l) => l.startsWith('send '))).toEqual([`send src ${cut}:refs/heads/asm/1-2-fix`, 'send src main:refs/heads/asm/1-2-fix'])
+  const parent = srcDir(a.w.root, 1)
+  for (let at = 0; at < 3 && !cloned(parent); at += 1) await lap()
+  expect(eventsOf(a.w.db, 1, 'swallowed')).toEqual([])
+  expect(git(parent, ['branch', '--show-current'])).toBe('asm/1-2')
+  expect(git(parent, ['rev-parse', 'HEAD'])).toBe(git(a.fork, ['rev-parse', 'asm/1-2-fix']))
 })
 
 /** The parent back at step 3 on its PR's asm/1-2, after `fix` puts our fork's asm/1-2-fix. */

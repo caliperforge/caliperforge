@@ -23,10 +23,10 @@ export function unassembled(db: Db, root: string, plan: PlanRow): Outcome | null
   return unlanded(db, src, `origin/${branch}`, branch, partsOf(db, plan.id), fetched ? '' : `; the fetch failed, so this is the checkout's own origin/${branch}`)
 }
 
-/** A part whose checkout's MAIN, the fork branch `onto` names that `fetchMain` wrote, lacks a sibling's landed commit. */
+/** A part whose checkout's MAIN, the fork branch `onto` names that `fetchMain` wrote, lacks a sibling's landed commit; any other plan, `unassembled`. */
 export function stranded(db: Db, root: string, plan: PlanRow): Outcome | null {
   const part = partOf(db, plan.id)
-  if (assembly(db, plan) === null || part === undefined) return null
+  if (assembly(db, plan) === null || part === undefined) return unassembled(db, root, plan)
   return unlanded(db, srcDir(root, plan.id), MAIN, onto(db, root, plan), partsOf(db, part.parent).filter((p) => p.plan !== plan.id), '')
 }
 

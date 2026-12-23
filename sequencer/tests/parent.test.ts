@@ -1,0 +1,63 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, expect, test, vi } from 'vitest'
+import { fill } from '../parent.ts'
+import { git } from './bases.ts'
+
+afterEach(() => { vi.unstubAllEnvs() })
+
+function committed(dir: string, path: string, body: string): void {
+  writeFileSync(join(dir, path), body)
+  git(dir, ['add', '-A'])
+  git(dir, ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-qm', path])
+}
+
+/** A plain clone at `<plan>/src` of an upstream holding `lib/a`, which holds `inner`, and `lib/b`; `<plan>` holds `notes`. */
+function planned(notes: Record<string, string>): string {
+  vi.stubEnv('GIT_CONFIG_COUNT', '1')
+  vi.stubEnv('GIT_CONFIG_KEY_0', 'protocol.file.allow')
+  vi.stubEnv('GIT_CONFIG_VALUE_0', 'always')
+  const root = mkdtempSync(join(tmpdir(), 'cf-fill-'))
+  for (const name of ['inner', 'a', 'b', 'upstream']) {
+    mkdirSync(join(root, name))
+    git(join(root, name), ['init', '-q'])
+    committed(join(root, name), 'README', `${name}\n`)
+  }
+  git(join(root, 'a'), ['submodule', 'add', '-q', join(root, 'inner'), 'inner'])
+  committed(join(root, 'a'), 'README', 'a holds inner\n')
+  for (const name of ['a', 'b']) git(join(root, 'upstream'), ['submodule', 'add', '-q', join(root, name), `lib/${name}`])
+  committed(join(root, 'upstream'), 'README', 'upstream holds lib\n')
+  mkdirSync(join(root, 'plan'))
+  git(join(root, 'plan'), ['clone', '-q', join(root, 'upstream'), 'src'])
+  for (const [name, body] of Object.entries(notes)) writeFileSync(join(root, 'plan', name), body)
+  return join(root, 'plan', 'src')
+}
+
+const status = (dir: string): string[] => execFileSync('git', ['submodule', 'status', '--recursive'], { cwd: dir, encoding: 'utf8' })
+  .trim().split('\n').map((line) => `${line.startsWith('-') ? 'empty' : 'fetched'} ${line.slice(1).split(' ')[1] ?? ''}`)
+
+test('a plan that names no submodule fetches none', () => {
+  const src = planned({})
+  fill(src)
+  expect(status(src)).toEqual(['empty lib/a', 'empty lib/b'])
+})
+
+test('a path issue.md names is fetched alone, first level', () => {
+  const src = planned({ 'issue.md': 'Read `lib/a`.\n' })
+  fill(src)
+  expect(status(src)).toEqual(['fetched lib/a', 'empty lib/a/inner', 'empty lib/b'])
+})
+
+test('a path only rulings.md names is fetched', () => {
+  const src = planned({ 'rulings.md': '- lib/b/ holds it\n' })
+  fill(src)
+  expect(status(src)).toEqual(['empty lib/a', 'fetched lib/b'])
+})
+
+test('a longer or deeper path does not name lib/a', () => {
+  const src = planned({ 'issue.md': 'lib/ab and x/lib/a\n' })
+  fill(src)
+  expect(status(src)).toEqual(['empty lib/a', 'empty lib/b'])
+})

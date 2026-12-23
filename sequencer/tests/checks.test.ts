@@ -892,6 +892,7 @@ function subcloned(root: string, url = join(root, 'dep')): string {
   git(upstream, ['submodule', 'add', '-q', dep, 'lib/dep'])
   commit(upstream, '.gitmodules', `[submodule "lib/dep"]\n\tpath = lib/dep\n\turl = ${url}\n`)
   git(root, ['clone', '-q', upstream, 'src'])
+  writeFileSync(join(root, 'issue.md'), '- lib/dep\n')
   return join(root, 'src')
 }
 
@@ -910,6 +911,7 @@ test('a submodule url that does not resolve throws before any gate', () => {
   const held: string[] = []
   const run: Run = (args) => { held.push(args.join(' ')); return { ok: true, output: '' } }
   expect(() => checks(src, OWN, run, [], { language: 'python', files: ['a.py'] })).toThrow(join(root, 'gone'))
+  expect(() => checks(src, OWN, run, [], { language: 'python', files: ['a.py'] })).toThrow('submodule lib/dep does not fetch')
   expect(held).toEqual([])
 })
 

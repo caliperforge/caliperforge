@@ -141,6 +141,7 @@ test('a Base: branch upstream lacks throws and writes no base', () => {
 
 test('a fresh checkout fills the submodule main carries', () => {
   const w = world()
+  put(w.root, 1, 'issue.md', '- lib/dep\n')
   submoduled(w.root)
 
   expect(readFileSync(join(again(w.root).dir, 'lib/dep/Dep.txt'), 'utf8')).toBe('two\n')
@@ -148,6 +149,7 @@ test('a fresh checkout fills the submodule main carries', () => {
 
 test('a reused checkout fills a submodule left empty', () => {
   const w = world()
+  put(w.root, 1, 'issue.md', '- lib/dep\n')
   submoduled(w.root)
   git(again(w.root).dir, ['submodule', 'deinit', '-q', '-f', 'lib/dep'])
 
@@ -156,6 +158,7 @@ test('a reused checkout fills a submodule left empty', () => {
 
 test('a submodule moved in the checkout keeps its commit', () => {
   const w = world()
+  put(w.root, 1, 'issue.md', '- lib/dep\n')
   submoduled(w.root)
   const sub = join(again(w.root).dir, 'lib/dep')
   git(sub, ['checkout', '-q', 'HEAD~1'])
@@ -167,8 +170,9 @@ test('a submodule moved in the checkout keeps its commit', () => {
 
 test('a submodule url that does not resolve throws every time', () => {
   const w = world()
+  put(w.root, 1, 'issue.md', '- lib/dep\n')
   submoduled(w.root, join(w.root, 'remotes/acme/gone'))
 
-  expect(() => again(w.root)).toThrow(/remotes\/acme\/gone/)
-  expect(() => again(w.root)).toThrow(/remotes\/acme\/gone/)
+  expect(() => again(w.root)).toThrow(/submodule lib\/dep does not fetch: [^]*remotes\/acme\/gone/)
+  expect(() => again(w.root)).toThrow(/submodule lib\/dep does not fetch: [^]*remotes\/acme\/gone/)
 })

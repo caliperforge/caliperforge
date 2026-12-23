@@ -190,7 +190,7 @@ export function overtaken(root: string, plan: number, base: string): void {
   if (tried(srcDir(root, plan), ['merge-base', '--is-ancestor', was, base]) !== null) put(root, plan, 'base.sha', `${base}\n`)
 }
 
-const COMMITTER = ['-c', 'user.email=cf@caliperforge.dev', '-c', 'user.name=caliperforge']
+export const COMMITTER = ['-c', 'user.email=cf@caliperforge.dev', '-c', 'user.name=caliperforge']
 
 export function mergeMain(dir: string): void {
   git(dir, [...COMMITTER, 'merge', '--no-edit', MAIN])

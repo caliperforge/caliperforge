@@ -9,7 +9,9 @@ import { row } from '../../precedents/lookup.ts'
 import { distilled, keep, type Precedent, type Source } from '../../precedents/store.ts'
 import type { Packet, Provider } from '../../providers/kind.ts'
 import { logged, ofKind, runRows } from '../../store/events.ts'
-import { recorded } from '../../store/files.ts'
+import { refuse } from '../../runner/index.ts'
+import { seat } from '../../runner/rules.ts'
+import { edit, filesOf, record, recorded } from '../../store/files.ts'
 import { holdOf, release, retried, returnToLane } from '../../store/holds.ts'
 import { get, priority } from '../../store/lanes.ts'
 import { advance, briefed, dropPlan, end, needsCeo, requeue, retry, titles } from '../../store/plans.ts'
@@ -25,6 +27,7 @@ import { unhold } from '../hold.ts'
 import { blocked } from '../steps.ts'
 import { UNBUILT, WHY as UNBUILT_WHY } from '../reroute.ts'
 import { WHOLE } from '../handout.ts'
+import { fenceFor } from '../fence.ts'
 import { afresh, drop, maybe, move, put, SELF, srcDir, titleOf } from '../workspace.ts'
 import { git, HANDOUT } from './bases.ts'
 import { approve, briefFor, CARRIED, internalPlan, moveMain, ours, plan, reads, stub, world, type World } from './world.ts'
@@ -1039,6 +1042,34 @@ test('D3: a built plan with ask.md and no issue.md is briefed', async () => {
   expect(fired).toMatchObject({ step: 1, outcome: 'pass', note: 'brief_writer: brief written' })
   expect(maybe(w.root, ID, 'issue.md')).not.toBeNull()
   expect(titles(w.db, 'pr_path')).toEqual(['let an internal plan run'])
+})
+
+const KEYCHAIN = 'kotlin/src/main/kotlin/com/solana/keychain'
+
+test('a standing brief keeps the files a ruling added', async () => {
+  const w = world()
+  await tick(w.db, w.root, stub(CARRIED))
+  approve(w.db, w.target)
+  await tick(w.db, w.root, stub(CARRIED))
+  await tick(w.db, w.root, stub(CARRIED, 1))
+  edit(w.db, 1, 'add', `${KEYCHAIN}/RemoteHttp.kt`, 'ruling', 'the client it wraps')
+  advance(w.db, plan(w.db, 1), 1)
+
+  expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'pass', note: 'the brief stands' })
+  expect(filesOf(w.db, 1).map((f) => f.path)).toEqual(['src/hello.ts', `${KEYCHAIN}/RemoteHttp.kt`])
+  const fence = fenceFor(w.db, 1, seat(w.root, 'kotlin_specialist').manifest.write_paths)
+  expect(refuse(srcDir(w.root, 1), fence, `${KEYCHAIN}/RemoteHttp.kt`)).toBeNull()
+  expect(refuse(srcDir(w.root, 1), fence, `${KEYCHAIN}/Other.kt`)).toMatchObject({ origin_ref: 'seat.write_paths' })
+})
+
+test('an unbuilt plan whose brief stands records its files', async () => {
+  const w = mine()
+  for (let at = 0; at < 2; at += 1) await tick(w.db, w.root, stub(CARRIED))
+  record(w.db, ID, [])
+  advance(w.db, plan(w.db, ID), 1)
+
+  expect((await tick(w.db, w.root, stub(CARRIED)))[0]).toMatchObject({ step: 1, outcome: 'pass', note: 'the brief stands' })
+  expect(listed(w)).toEqual(['src/hello.ts'])
 })
 
 test('D5: a built plan with issue.md keeps the brief standing', async () => {

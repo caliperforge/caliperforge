@@ -10,7 +10,7 @@ import type { Part } from './brief.ts'
  * answer that the ticket is more than one job; `split` is that answer filed, which ends the plan.
  * `command` is the brief writer's answer that the whole job is one allow-listed command; `ran` is that
  * command run, which ends the plan. `quiet` is an outcome whose `events` row would repeat the plan's newest
- * row of its kind, so the tick writes none.
+ * row of its kind, so the tick writes none. `stood` is a brief left as the builder last built it, file list included.
  */
 export interface Outcome {
   outcome: Verdict['outcome'] | 'needs_coo'
@@ -26,6 +26,7 @@ export interface Outcome {
   command?: string
   ran?: true
   quiet?: true
+  stood?: true
   /** Main moved under the branch: nobody's fault, so never `shared` or `repeat`. */
   moved?: true
 }

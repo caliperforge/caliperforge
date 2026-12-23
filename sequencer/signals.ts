@@ -11,7 +11,7 @@ import { WIRE, type Wire } from './push.ts'
 import { fixed } from './split.ts'
 import { threads } from './threads.ts'
 import { unruled } from './unruled.ts'
-import { cloned, headSha, maybe, put, srcDir } from './workspace.ts'
+import { CARRY, cloned, drop, headSha, maybe, PR_BRANCH, PR_HEAD, put, srcDir } from './workspace.ts'
 
 interface Started {
   signal: number
@@ -86,11 +86,12 @@ function asked(db: Db, signal: SignalRow, plan: number, root: string | undefined
   inbox(root, signal, plan, step, direct ? (step === BUILD_STEP ? 'build' : 'review') : 'waits for a person', found[0] ?? signal.body ?? '')
 }
 
-/** An adopted plan holds only `issue.md`, so its ask starts from that. */
+/** An adopted plan holds only `issue.md`, so its ask starts from that. A pushed plan loses its `base.sha`, so `checkout` clones its branch's tip again. */
 function reasked(db: Db, signal: SignalRow, plan: number, root: string | undefined, read: Read): void {
   clear(db, plan)
   logged(db, { plan, kind: 'reopened', actor: signal.kind, outcome: 'pass', message: `${signal.repo}#${String(signal.pr)}`, pointer: null, run: null })
   if (root === undefined) return
+  if (maybe(root, plan, PR_BRANCH) !== null || maybe(root, plan, PR_HEAD) !== null) for (const name of ['base.sha', CARRY]) drop(root, plan, name)
   put(root, plan, 'ask.md', `${(maybe(root, plan, 'ask.md') ?? maybe(root, plan, 'issue.md') ?? '').trimEnd()}\n\n${words(signal)}${threads(db, signal, plan, read)}`)
   inbox(root, signal, plan, BRIEF_STEP, 'brief', signal.body ?? '')
 }

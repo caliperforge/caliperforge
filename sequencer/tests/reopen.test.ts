@@ -2,9 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import type { SignalRow } from '../../store/signals.ts'
 import { freshBase } from '../merge.ts'
+import { started } from '../signals.ts'
 import { checkout, cloned, diffOf, drop, maybe, planDir, PR_BRANCH, PR_HEAD, put, recut, srcDir } from '../workspace.ts'
-import { plan, world } from './world.ts'
+import { plan, watched, world } from './world.ts'
 
 const BRANCH = 'widget-12-a1'
 
@@ -188,15 +190,45 @@ test('a src with no base.sha is moved aside and cloned fresh', () => {
 })
 
 /** A commit on a fork branch the plan's clone never fetched, pushed from a second clone. */
-function elsewhere(root: string, files: Record<string, string>): string {
+function elsewhere(root: string, files: Record<string, string>, branch = 'redesign'): string {
   const other = join(root, 'other')
   git(root, ['clone', '-q', join(root, 'remotes', 'caliperforge/widget'), other])
   for (const [path, body] of Object.entries(files)) writeFileSync(join(other, path), body)
   git(other, ['add', '-A'])
   git(other, ['commit', '-qm', 'redesign'])
-  git(other, ['push', '-q', 'origin', 'HEAD:redesign'])
+  git(other, ['push', '-q', 'origin', `HEAD:${branch}`])
   return git(other, ['rev-parse', 'HEAD']).trim()
 }
+
+const said = (kind: SignalRow['kind']): SignalRow => ({ id: 1, repo: 'acme/widget', pr: 7, kind, author: 'maintainer',
+  at: new Date().toISOString(), external_id: 'PRR_1', score: null, plan: 1, body: 'rename it', state: null, head: null })
+
+test('a review on a pushed plan checks out its branch tip', () => {
+  const w = world()
+  const first = checkout(w.root, 1, 'acme/widget', BRANCH)
+  git(first.dir, ['push', '-q', 'origin', 'HEAD:pay-button'])
+  put(w.root, 1, PR_BRANCH, 'pay-button\n')
+  const sha = elsewhere(w.root, { 'redesign.ts': 'export const redesign = 1\n' }, 'pay-button')
+
+  started(w.db, said('review'), w.root, watched([], w.root, 1))
+  const again = checkout(w.root, 1, 'acme/widget', BRANCH)
+  expect(git(again.dir, ['rev-parse', 'HEAD']).trim()).toBe(sha)
+  expect(maybe(w.root, 1, 'base.sha')).toBe(`${first.base}\n`)
+  expect(stale(w.root)).toHaveLength(1)
+})
+
+test('a reopen of an unpushed plan or on red CI keeps base.sha', () => {
+  const w = world()
+  const first = checkout(w.root, 1, 'acme/widget', BRANCH)
+
+  started(w.db, said('comment'), w.root, watched([], w.root, 1))
+  expect(maybe(w.root, 1, 'base.sha')).toBe(`${first.base}\n`)
+  put(w.root, 1, PR_BRANCH, `${BRANCH}\n`)
+  started(w.db, { ...said('ci_red'), id: 2 }, w.root, watched([], w.root, 1))
+  expect(maybe(w.root, 1, 'base.sha')).toBe(`${first.base}\n`)
+  checkout(w.root, 1, 'acme/widget', BRANCH)
+  expect(stale(w.root)).toEqual([])
+})
 
 test('D1 a base.sha HEAD lacks re-checks the branch out there', () => {
   const w = world()

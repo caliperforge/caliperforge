@@ -129,7 +129,7 @@ export async function fireBrief(db: Db, root: string, plan: PlanRow, step: Step,
   const ticket = maybe(root, plan.id, 'issue.md')
   if (ticket === null && maybe(root, plan.id, 'ask.md') === null) return { outcome: 'needs_ceo', spans: ['ask.md'], note: `plan ${String(plan.id)} has no ask.md or issue.md: write the ask to ask.md, then cf retry ${String(plan.id)}` }
   const held = ruled(root, plan.id) === null || builderRan(db, plan.id) ? byHand(step.runs, ticket) : null
-  if (held !== null || (ticket !== null && builderRan(db, plan.id) && !requested(ruled(root, plan.id) ?? ''))) return held ?? stands()
+  if (held !== null || (ticket !== null && builderRan(db, plan.id) && !requested(ruled(root, plan.id) ?? ''))) return held ?? { ...stands(), stood: true }
   const saved = split(maybe(root, plan.id, 'split.md') ?? '')
   if (saved !== null) return splitting(step, saved)
   const ask = overruled(askOf(root, plan.id))

@@ -28,10 +28,11 @@ function replant(root: string, plan: number, from: string): { old: string; main:
   const dir = srcDir(root, plan)
   const old = get(root, plan, 'base.sha').trim(), head = headSha(dir), branch = git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).trim()
   const picks = git(dir, ['rev-list', '--reverse', '--no-merges', `${old}..HEAD`]).split('\n').filter((sha) => sha !== '')
-  git(dir, ['config', '--unset', 'cf.base'])
-  const main = fetchMain(dir)
-  git(dir, ['checkout', '-q', '-B', branch, main])
+  let main = ''
   try {
+    git(dir, ['config', '--unset', 'cf.base'])
+    main = fetchMain(dir)
+    git(dir, ['checkout', '-q', '-B', branch, main])
     if (picks.length > 0) git(dir, [...COMMITTER, 'cherry-pick', ...picks])
   } catch (error) {
     const paths = unmerged(dir)

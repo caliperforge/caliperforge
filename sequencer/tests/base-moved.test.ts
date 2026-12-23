@@ -52,6 +52,27 @@ test('a merged and deleted Base: branch moves onto main', () => {
     message: `feat/x at ${sha} merged and was deleted; moved onto main at ${tip}` }])
 })
 
+test('a failed fetch puts the clone back for the next lap', () => {
+  const { w, upstream, sha, out } = cut()
+  merged(upstream)
+  const tip = headSha(upstream)
+  const origin = git(out.dir, ['remote', 'get-url', 'origin']).trim()
+  const head = headSha(out.dir)
+  git(out.dir, ['remote', 'set-url', 'origin', join(w.root, 'missing')])
+
+  expect(() => outgrown(w.db, w.root, plan(w.db, 1), 'acme/widget', answers('[{"number":375}]'))).toThrow()
+  expect(headSha(out.dir)).toBe(head)
+  expect(assembled(out.dir)).toBe('feat/x')
+  expect(maybe(w.root, 1, 'base.sha')).toBe(`${sha}\n`)
+
+  git(out.dir, ['remote', 'set-url', 'origin', origin])
+  expect(outgrown(w.db, w.root, plan(w.db, 1), 'acme/widget', answers('[{"number":375}]'))).toBe('main')
+  expect(git(out.dir, ['rev-parse', 'HEAD']).trim()).toBe(tip)
+  expect(maybe(w.root, 1, 'base.sha')).toBe(`${tip}\n`)
+  expect(maybe(w.root, 1, 'ask.md')).toBe(`# hello\n\n**Base:** main at ${tip}\n`)
+  expect(eventsOf(w.db, 1, 'base_moved')).toHaveLength(1)
+})
+
 test('a moved plan is checked out again from main', () => {
   const { w, upstream, out } = cut()
   merged(upstream)

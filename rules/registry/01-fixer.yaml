@@ -3,4 +3,5 @@
   table: events
   column: at
   where: actor = 'fixer'
+  while: "EXISTS (SELECT 1 FROM decisions d WHERE d.verb = 'ask_coo' AND d.why NOT LIKE 'repeat: %' AND julianday(d.at) <= julianday($since) AND julianday(d.at) >= julianday((SELECT set_at FROM settings WHERE key = 'fixer.mode')) AND NOT EXISTS (SELECT 1 FROM events e WHERE e.actor = 'fixer' AND e.plan = d.plan AND julianday(e.at) >= julianday(d.at)))"
   gap: 2d

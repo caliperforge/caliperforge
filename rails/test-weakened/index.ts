@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { parse, type FileDiff, type Line } from '../diff.ts'
 import type { Verdict } from '../record.ts'
 import { conventionsOf, QUOTED, TITLE } from './languages.ts'
-import { moved } from './moved.ts'
+import { carried, moved } from './moved.ts'
 
 export { ASSERT } from './languages.ts'
 export const TEST_FILE = /(?:^|\/)[Tt]ests?\/|\.(?:test|spec)\.[jt]sx?$|_test\.(?:go|rb|py)$|_spec\.(?:rb|lua)$|(?:^|\/)test_[^/]*\.py$|Test\.php$/
@@ -24,7 +24,8 @@ export function weakened(diff: string, suite: 'green' | 'red', named = '', remov
   const blocks = [...removed.matchAll(REMOVED)]
   const listed = (path: string): string[] => blocks.flatMap((m) => m[3] === path ? [m[2] ?? ''] : [])
   const files = parse(diff).filter((f) => TEST_FILE.test(f.path) || f.path.endsWith('.rs'))
-  const spans = files.flatMap((f) => judge(f, named, listed(f.path)))
+  const pairs = carried(files)
+  const spans = files.flatMap((f) => judge(f, named, listed(f.path), pairs))
   const unlisted = files.flatMap((f) => titles(f).filter((t) => !listed(f.path).includes(t)).map((t) => `'${t}'`))
   const subject_digest = createHash('sha256').update(`${diff}\n${suite}`).digest('hex')
   if (spans.length === 0 || suite === 'red') {
@@ -45,7 +46,7 @@ function titles(file: FileDiff): string[] {
   return file.removed.flatMap((l) => titleOf(l.text, title) ?? [])
 }
 
-function judge(file: FileDiff, named: string, listed: string[]): string[] {
+function judge(file: FileDiff, named: string, listed: string[], pairs: Set<Line>): string[] {
   const { assert, skip } = conventionsOf(file.path)
   const isMoved = moved(file, skip)
   const skipped = file.added.filter((l) => skip.test(l.text) && !isMoved(l)).map((l) => span(l, 'test.weakened.skipped'))
@@ -55,11 +56,11 @@ function judge(file: FileDiff, named: string, listed: string[]): string[] {
     const asserted = TEST_FILE.test(file.path) || file.removed.some((l) => assert.test(l.text))
     return asserted && !named.includes(file.path) ? [gone(file, assert)] : []
   }
-  const spared = exempt(file.removed, named, listed)
+  const spared = new Set([...exempt(file.removed, named, listed), ...pairs])
   const removed = file.removed.filter((l) => assert.test(l.text) && !spared.has(l))
-  const added = file.added.filter((l) => assert.test(l.text))
+  const added = file.added.filter((l) => assert.test(l.text) && !spared.has(l))
   const loose = file.added.filter((l) => LOOSE.test(l.text))
-  const downgraded = count(file.removed.filter((l) => !spared.has(l)), STRICT) > count(file.added, STRICT) && loose.length > 0
+  const downgraded = count(file.removed.filter((l) => !spared.has(l)), STRICT) > count(file.added.filter((l) => !spared.has(l)), STRICT) && loose.length > 0
   return [
     ...(removed.length > added.length ? [span(removed[0], 'test.weakened.removed')] : []),
     ...(downgraded ? [span(loose[0], 'test.weakened.loosened')] : []),

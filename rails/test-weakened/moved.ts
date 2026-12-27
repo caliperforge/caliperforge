@@ -1,5 +1,6 @@
 import type { FileDiff, Line } from '../diff.ts'
 import { titleOf } from './index.ts'
+import { conventionsOf } from './languages.ts'
 
 type Linked = (prev: Line, next: Line) => boolean
 
@@ -14,6 +15,21 @@ export function moved(file: FileDiff, skip: RegExp): (line: Line) => boolean {
     const key = added.get(line)
     return key !== undefined && base.has(key)
   }
+}
+
+export function carried(files: FileDiff[]): Set<Line> {
+  const open = files.flatMap((f) => f.added.filter((l) => conventionsOf(f.path).assert.test(l.text)))
+  const pairs = new Set<Line>()
+  for (const f of files.filter((f) => !f.deleted)) {
+    const { assert } = conventionsOf(f.path)
+    for (const r of f.removed.filter((l) => assert.test(l.text))) {
+      const a = open.find((l) => l.path !== r.path && l.text.trim() === r.text.trim())
+      if (a === undefined) continue
+      open.splice(open.indexOf(a), 1)
+      pairs.add(r).add(a)
+    }
+  }
+  return pairs
 }
 
 function keyed(lines: Line[], skip: RegExp, linked: Linked): Map<Line, string> {

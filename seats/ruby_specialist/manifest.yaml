@@ -10,5 +10,6 @@ tools:
   - Bash(just:*)
   - Bash(bundle install:*)
   - Bash(bundle exec:*)
+  - Bash(git submodule add:*)
 write_paths:
   - brief:files

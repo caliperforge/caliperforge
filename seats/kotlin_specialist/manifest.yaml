@@ -12,6 +12,7 @@ tools:
   - Bash(go test:*)
   - Bash(go build:*)
   - Bash(go run:*)
+  - Bash(git submodule add:*)
 write_paths:
   - kotlin
   - caliperforge/keychain-diff:brief:files

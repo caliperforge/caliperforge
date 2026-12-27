@@ -7,15 +7,18 @@ import { authority } from '../../../rails/authority/index.ts'
 import { packs } from '../../../reviews/packs.ts'
 import { packet, refuse } from '../../../runner/index.ts'
 import { Seat, rules, seat } from '../../../runner/rules.ts'
+import { repins } from '../../../runner/tests/language-seat.ts'
 import { builder } from '../../../templates/pr-path.ts'
 
 const root = join(import.meta.dirname, '../../..')
+
+repins('kotlin_specialist')
 
 test('the manifest declares seat, model, effort, tools and paths', () => {
   expect(Seat.parse(seat(root, 'kotlin_specialist').manifest)).toMatchObject({
     seat: 'kotlin_specialist',
     effort: 'high',
-    tools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(gradle:*)', 'Bash(./gradlew:*)', 'Bash(go test:*)', 'Bash(go build:*)', 'Bash(go run:*)'],
+    tools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(gradle:*)', 'Bash(./gradlew:*)', 'Bash(go test:*)', 'Bash(go build:*)', 'Bash(go run:*)', 'Bash(git submodule add:*)'],
     write_paths: ['kotlin', 'caliperforge/keychain-diff:brief:files'],
   })
 })

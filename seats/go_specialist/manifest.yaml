@@ -13,5 +13,6 @@ tools:
   - Bash(go -C:*)
   - Bash(gofmt:*)
   - Bash(just:*)
+  - Bash(git submodule add:*)
 write_paths:
   - brief:files

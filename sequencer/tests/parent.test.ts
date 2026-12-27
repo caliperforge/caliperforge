@@ -14,12 +14,17 @@ function committed(dir: string, path: string, body: string): void {
   git(dir, ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-qm', path])
 }
 
-/** A plain clone at `<plan>/src` of an upstream holding `lib/a`, which holds `inner`, and `lib/b`; `<plan>` holds `notes`. */
-function planned(notes: Record<string, string>): string {
-  vi.stubEnv('GIT_CONFIG_COUNT', '1')
+/**
+ * A plain clone at `<plan>/src` of an upstream holding `lib/a`, which holds `inner`, and `lib/b`; `<plan>` holds `notes`.
+ * With `ours`, `lib/a`'s url is `https://github.com/caliperforge/a`, which git reads as `<root>/<ours>/a`.
+ */
+function planned(notes: Record<string, string>, ours?: string): string {
+  vi.stubEnv('GIT_CONFIG_COUNT', '2')
   vi.stubEnv('GIT_CONFIG_KEY_0', 'protocol.file.allow')
   vi.stubEnv('GIT_CONFIG_VALUE_0', 'always')
   const root = mkdtempSync(join(tmpdir(), 'cf-fill-'))
+  vi.stubEnv('GIT_CONFIG_KEY_1', `url.${join(root, ours ?? '')}/.insteadOf`)
+  vi.stubEnv('GIT_CONFIG_VALUE_1', 'https://github.com/caliperforge/')
   for (const name of ['inner', 'a', 'b', 'upstream']) {
     mkdirSync(join(root, name))
     git(join(root, name), ['init', '-q'])
@@ -28,6 +33,7 @@ function planned(notes: Record<string, string>): string {
   git(join(root, 'a'), ['submodule', 'add', '-q', join(root, 'inner'), 'inner'])
   committed(join(root, 'a'), 'README', 'a holds inner\n')
   for (const name of ['a', 'b']) git(join(root, 'upstream'), ['submodule', 'add', '-q', join(root, name), `lib/${name}`])
+  if (ours !== undefined) git(join(root, 'upstream'), ['config', '-f', '.gitmodules', 'submodule.lib/a.url', 'https://github.com/caliperforge/a'])
   committed(join(root, 'upstream'), 'README', 'upstream holds lib\n')
   mkdirSync(join(root, 'plan'))
   git(join(root, 'plan'), ['clone', '-q', join(root, 'upstream'), 'src'])
@@ -42,6 +48,17 @@ test('a plan that names no submodule fetches none', () => {
   const src = planned({})
   fill(src)
   expect(status(src)).toEqual(['empty lib/a', 'empty lib/b'])
+})
+
+test('a submodule our org hosts is fetched unnamed, first level', () => {
+  const src = planned({}, '')
+  fill(src)
+  expect(status(src)).toEqual(['fetched lib/a', 'empty lib/a/inner', 'empty lib/b'])
+})
+
+test('an unresolvable submodule our org hosts throws its path', () => {
+  const src = planned({}, 'missing')
+  expect(() => { fill(src) }).toThrow(/submodule lib\/a does not fetch/)
 })
 
 test('a path issue.md names is fetched alone, first level', () => {

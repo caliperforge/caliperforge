@@ -79,8 +79,30 @@ function declared(s: LanguageSeat): void {
 
 }
 
+const FETCH = 'git -C third_party/solana-keychain fetch https://github.com/solana-foundation/solana-keychain.git 554715b9010eb3bf815b42acba2d11ef3e01da21'
+const PIN = 'git -C third_party/solana-keychain checkout 554715b9010eb3bf815b42acba2d11ef3e01da21'
+
+export function repins(name: string): void {
+  test('the gate fetches and pins a listed submodule', () => {
+    const { manifest, prompt } = seat(root, name)
+    const on = (fence: string[]) => packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'), false, fence)
+    const listed = on(['.gitmodules', 'third_party/solana-keychain'])
+    for (const command of [FETCH, PIN]) {
+      expect(ran(listed, command)).toEqual({ continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } })
+    }
+    const unlisted = on(['third_party/solana-keychain'])
+    for (const [command, verb] of [[FETCH, 'git fetch'], [PIN, 'git checkout']] as const) {
+      expect(ran(unlisted, command)).toMatchObject({
+        continue: true,
+        hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses ${verb} for third_party/solana-keychain: .gitmodules is not on this job's files list (cf files <plan> add .gitmodules)` },
+      })
+    }
+  })
+}
+
 /** What the kernel holds the seat to: the command gate and the brief-files fence. */
 function enforced(s: LanguageSeat): void {
+  if (s.commands.includes('Bash(git submodule add:*)')) repins(s.seat)
   test('own commands pass the gate; any other command is refused', () => {
     const { manifest, prompt } = seat(root, s.seat)
     const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'))

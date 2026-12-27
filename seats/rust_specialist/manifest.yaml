@@ -14,5 +14,6 @@ tools:
   - Bash(cargo fmt:*)
   - Bash(cargo +nightly fmt:*)
   - Bash(cargo run --manifest-path prototypes/:*)
+  - Bash(git submodule add:*)
 write_paths:
   - brief:files

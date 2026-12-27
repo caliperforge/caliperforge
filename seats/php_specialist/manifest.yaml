@@ -10,5 +10,6 @@ tools:
   - Bash(composer:*)
   - Bash(php -l:*)
   - Bash(just:*)
+  - Bash(git submodule add:*)
 write_paths:
   - brief:files

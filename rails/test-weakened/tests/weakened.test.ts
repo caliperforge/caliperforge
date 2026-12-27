@@ -233,6 +233,41 @@ test.each([
   expect(verdict.message).toContain(`not listed: '${title}'`)
 })
 
+const STATUS = 'assertEquals(200, stub.status)'
+const SIGNER = 'src/test/kotlin/SignerTest.kt'
+const STUB = 'src/test/kotlin/HttpsStub.kt'
+const losing = (path = SIGNER, copies = 1): string => `--- a/${path}\n+++ b/${path}\n@@ -1,3 +1,2 @@\n fun signs() {\n${`-    ${STATUS}\n`.repeat(copies)} }\n`
+const gaining = (path = STUB, own = '', from = '/dev/null'): string => `--- ${from}\n+++ b/${path}\n@@ -1,2 +1,3 @@\n fun ok(stub: Stub) {\n${own}+  ${STATUS}\n }\n`
+
+test('passes an assertion moved word for word to another test file', () => {
+  expect(weakened(losing() + gaining(), 'green')).toMatchObject({ outcome: 'pass', spans: [] })
+})
+
+test('refuses that assertion removed with no copy added', () => {
+  expect(weakened(losing(), 'green').spans).toEqual([`${SIGNER}:2 test.weakened.removed`])
+})
+
+test('refuses two removed copies against one added copy', () => {
+  expect(weakened(losing(SIGNER, 2) + gaining(), 'green').spans).toEqual([`${SIGNER}:2 test.weakened.removed`])
+  const other = 'src/test/kotlin/VerifierTest.kt'
+  expect(weakened(losing() + losing(other) + gaining(), 'green').spans).toEqual([`${other}:2 test.weakened.removed`])
+})
+
+test('refuses an assertion moved into a non-test file', () => {
+  expect(weakened(losing() + gaining('src/main/kotlin/Stub.kt'), 'green').spans).toEqual([`${SIGNER}:2 test.weakened.removed`])
+})
+
+test('refuses the receiving file\'s own removal beside a move', () => {
+  const diff = losing() + gaining(STUB, '-  assertTrue(stub.open)\n', `a/${STUB}`)
+  expect(weakened(diff, 'green').spans).toEqual([`${STUB}:2 test.weakened.removed`])
+})
+
+test('refuses a loosened or skipped test beside a passing move', () => {
+  const skip = ['test', 'skip'].join('.')
+  const diff = `--- a/t/a.test.ts\n+++ b/t/a.test.ts\n@@ -1,3 +1,3 @@\n test('a', () => {\n-  expect(a).toBe(1)\n-  expect(b).toBe(2)\n+  expect(b).toBeNull()\n })\n+${skip}('later', () => {})\n--- a/t/helper.test.ts\n+++ b/t/helper.test.ts\n@@ -1,1 +1,2 @@\n export function ok() {\n+  expect(a).toBe(1)\n }\n`
+  expect(weakened(diff, 'green').spans).toEqual(['t/a.test.ts:2 test.weakened.loosened', 't/a.test.ts:4 test.weakened.skipped'])
+})
+
 test('ignores a weakened line outside a test file', () => {
   const diff = '--- a/src/x.ts\n+++ b/src/x.ts\n@@ -1,1 +1,1 @@\n-expect(x).toBe(1)\n+expect(x).toBeDefined()\n'
   expect(weakened(diff, 'green').spans).toEqual([])

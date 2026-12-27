@@ -41,6 +41,9 @@ test('D2: the prompt names the submodule commands', () => {
     '`git submodule add <url> <path>`',
     '`git submodule update --init <path>`',
     '`git -C <path> checkout <sha>`',
+    '`git submodule set-url <path> <url>`',
+    '`git -C <path> fetch <url> <sha>`',
+    'the last three also when',
     'only when the brief lists `.gitmodules` and `<path>`',
     'the index already holds it as a gitlink',
   ])

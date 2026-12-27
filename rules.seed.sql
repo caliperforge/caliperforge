@@ -162,7 +162,7 @@ VALUES
   ('outside_specialist', 'card', 'rules/roster/outside_specialist.yaml', 'dd1d8955289708786b23ae3b9e246e68285a36d10644e7500cbb48fd1684ab19', '2026-09-21'),
   ('php_specialist', 'card', 'rules/roster/php_specialist.yaml', '1a20a776d704a471370aeebd04f72490f31873d5e7ccd4b9b7221f6f4710c7b7', '2026-09-24'),
   ('precedent_writer', 'card', 'rules/roster/precedent_writer.yaml', '8b1558465d1e02b826b6007d328456abf859a8bee419d41c7444b1d669d5a386', '2026-11-01'),
-  ('python_specialist', 'card', 'rules/roster/python_specialist.yaml', '5900a30043b8f6310841b4d96099f7f1a4f3bf6f2a398e819cccce2f7ec08280', '2026-09-24'),
+  ('python_specialist', 'card', 'rules/roster/python_specialist.yaml', '6f0d0c21824984d05660cfb10bbaff05db138a336ad802eaf7a850b1951ab0b7', '2026-09-24'),
   ('ruby_specialist', 'card', 'rules/roster/ruby_specialist.yaml', '3fd8e9c16d5a728c3711b83566ee619da5e4e360fd529fd91f64a6fc995e3e34', '2026-09-24'),
   ('rust_specialist', 'card', 'rules/roster/rust_specialist.yaml', '08e82e578922eef5f2272d128ed8558772c401dc7103793fcd880f6f3328700f', '2026-09-24'),
   ('shape_compare', 'card', 'rules/roster/shape_compare.yaml', '7b0f9b08a37d84f3981b824666732a26cab2a7689604ba7dad9e18dbfc1a5ca5', '2026-11-02'),
@@ -170,6 +170,6 @@ VALUES
   ('solidity_specialist', 'card', 'rules/roster/solidity_specialist.yaml', 'b1b7bc93d0620fe45222fe3ad65341e5c469d1d8db627962454854baa6bc9f30', '2026-09-27'),
   ('swift_specialist', 'card', 'rules/roster/swift_specialist.yaml', 'e82952d468c6fc4e19ae0a8d1e32a0f6d8867fa635c7d9c0b666dc029d1dc6a3', '2026-09-23'),
   ('text_review', 'card', 'rules/roster/text_review.yaml', '1fdabb7364e8a38ff71a59296d2d893746bc8b2cd3d79c969fc3e13dcb64c611', '2026-09-27'),
-  ('typescript_specialist', 'card', 'rules/roster/typescript_specialist.yaml', '1bee7bcf5e3bfbcdaf2c29d79f71412ab7b26ee1134817c0be8257d999eac37b', '2026-09-17'),
-  ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', 'f1116d5f58e308a6a554a5c9fe20adf6d4bed5f78f056df171cd1b36677a6420', '2026-10-04'),
+  ('typescript_specialist', 'card', 'rules/roster/typescript_specialist.yaml', 'fe915ecd6678c1313a340662c43c8fbfffbcfda16a500099fbd05fd7c59b9699', '2026-09-17'),
+  ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', '5a0164fda6271c781cddb024660c3bc2f403dd4493fa00a2779c64af8797602c', '2026-10-04'),
   ('writer', 'card', 'rules/roster/writer.yaml', '3296261439073faf44d291efe74b0f2964e936137b65edd64fda7126eb156008', '2026-09-27');

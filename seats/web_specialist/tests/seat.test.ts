@@ -52,6 +52,7 @@ test('D3 the six checks come before the answer fence', () => {
 test('the prompt names the submodule commands and their condition', () => {
   const prompt = seat(root, 'web_specialist').prompt.replace(/\s+/g, ' ')
   for (const phrase of ['`node --test`', '`git log`', 'only when the brief lists', '`git submodule add <url> <path>`', '`git submodule update --init <path>`', '`git -C <path> checkout <sha>`',
+    '`git submodule set-url <path> <url>`', '`git -C <path> fetch <url> <sha>`', 'the last three also when',
     'the index already holds it as a gitlink']) expect(prompt).toContain(phrase)
 })
 

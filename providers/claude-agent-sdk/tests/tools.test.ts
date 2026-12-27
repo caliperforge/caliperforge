@@ -69,6 +69,9 @@ test('D5 Agent is offered and allowed', async () => {
 
 const ADD = 'git submodule add https://github.com/caliperforge/sky-ui.git site/sky-ui'
 const PIN = 'git -C site/sky-ui checkout 2f257aae'
+const SHA = '554715b9a0c2d1e3f4a5b6c7d8e9f0a1b2c3d4e5'
+const FETCH = `git -C site/sky-ui fetch https://github.com/caliperforge/sky-ui.git ${SHA}`
+const SET_URL = 'git submodule set-url site/sky-ui https://github.com/caliperforge/sky-ui.git'
 
 function listed(paths: string[], tools = ['Read', 'Bash(git submodule add:*)']): Packet {
   return { ...packet(tools), refuse: (path) => paths.includes(path) ? null : { origin_kind: 'ruling', origin_ref: 'seat.write_paths', path } }
@@ -90,17 +93,22 @@ test('a submodule add off the files list names the path', () => {
 test('a pin with .gitmodules unlisted names .gitmodules first', () => {
   const reason = "ruling:seat.tools refuses git checkout for site/sky-ui: .gitmodules is not on this job's files list (cf files <plan> add .gitmodules)"
   for (const paths of [['site/sky-ui'], []]) expect(ran(listed(paths), PIN)).toMatchObject({ permissionDecision: 'deny', permissionDecisionReason: reason })
+  expect(ran(listed(['site/sky-ui']), SET_URL)).toMatchObject({ permissionDecision: 'deny', permissionDecisionReason: reason.replace('git checkout', 'git submodule set-url') })
 })
 
 test('a submodule add and pin with both paths listed are allowed', () => {
-  for (const command of [ADD, PIN]) expect(ran(listed(['.gitmodules', 'site/sky-ui']), command)).toEqual({ hookEventName: 'PreToolUse', permissionDecision: 'allow' })
+  for (const command of [ADD, PIN, FETCH, FETCH.replace('fetch', 'fetch --depth 1'), SET_URL]) expect(ran(listed(['.gitmodules', 'site/sky-ui']), command)).toEqual({ hookEventName: 'PreToolUse', permissionDecision: 'allow' })
 })
 
 test('a malformed submodule command keeps the bare refusal', () => {
   const url = 'git submodule add https://github.com/caliperforge/sky-ui.git'
   const p = listed(['.gitmodules', 'site/sky-ui'])
   for (const command of ['git submodule add --force https://github.com/caliperforge/sky-ui.git site/sky-ui', ADD.replace('https', 'http'),
-    `${url} site/sky-ui/`, `${url} site/../x`, `${ADD}; git push`, 'git status']) {
+    `${url} site/sky-ui/`, `${url} site/../x`, `${ADD}; git push`, 'git status',
+    FETCH.replace('https', 'http'), `git -C site/sky-ui fetch origin ${SHA}`, FETCH.replace('github.com', 'gitlab.com'), FETCH.replace(SHA, '554715b9'),
+    FETCH.replace('fetch', 'fetch --unshallow'), FETCH.replace('fetch', 'fetch --force'), FETCH.replace('site/sky-ui', '../x'),
+    SET_URL.replace('set-url', 'set-url --'), SET_URL.replace('github.com', 'gitlab.com'), `${SET_URL}/`,
+    `${FETCH}; git push`, `${SET_URL} && curl x`]) {
     expect(ran(p, command)).toMatchObject({ permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(command)}` })
   }
   expect(ran(listed(['.gitmodules', 'site/sky-ui'], ['Read']), ADD)).toMatchObject({ permissionDecisionReason: `ruling:seat.tools refuses the command ${JSON.stringify(ADD)}` })

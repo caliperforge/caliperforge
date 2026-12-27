@@ -4,7 +4,7 @@ VALUES
   ('rules/tight.md', 'card', 'rules/tight.md', '9c885ed2e62d432d95211fec25387da43261cd643e4eb56f73b00b9689a6e479', '2026-09-17'),
   ('rules/senior.md', 'card', 'rules/senior.md', '6d25266fef90808af93e1ee93c8cfc2200f41bf3634aba43286fc02f73296026', '2026-10-16'),
   ('rules/registry/00-director.yaml', 'card', 'rules/registry/00-director.yaml', '388f9a5c6b2b1d0337cceb1eaec7782c55e31108a0707f0a8387be8123da9bf1', '2026-10-04'),
-  ('rules/registry/01-fixer.yaml', 'card', 'rules/registry/01-fixer.yaml', 'cd23ed850c09af6e8128eaa2b0b897d6a7779a94bfdcf2173f7b6dca4ed6f00a', '2026-10-04'),
+  ('rules/registry/01-fixer.yaml', 'card', 'rules/registry/01-fixer.yaml', '0ef04a344a876a2cd4e8cf2055a8359ed13546b001c4c456555839ebf79b545a', '2026-10-04'),
   ('rules/registry/03-swift_review.yaml', 'card', 'rules/registry/03-swift_review.yaml', 'd113b6410d3930340787367bdc330d437a0f00a4a79c5545520223a7a8e38db0', '2026-10-04'),
   ('rules/registry/04-kotlin_review.yaml', 'card', 'rules/registry/04-kotlin_review.yaml', 'dc8c880e87ffbb0b11d80c646b45c7ab845387f55b9efcedf2c8529bd0502f84', '2026-10-04'),
   ('rules/registry/05-python_review.yaml', 'card', 'rules/registry/05-python_review.yaml', 'a336683000c34d9d229ecc000145bebb9fb005d65e4f4cc2010ad4088eb147cb', '2026-10-04'),

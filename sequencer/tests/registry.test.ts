@@ -32,6 +32,10 @@ function act(d: Db, at: string, actor = 'fixer'): void {
   logged(d, { plan: 1, kind: 'return', actor, outcome: 'pass', message: 'm', pointer: null, run: null }, at)
 }
 
+function asked(d: Db, at: string, why = 'fix: x'): void {
+  decided(d, { plan: 1, step: 0, wait_reason: 'blocked_on_ceo', verb: 'ask_coo', why, evidence: null, tokens: 0 }, at)
+}
+
 function root(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'registry-'))
   mkdirSync(join(dir, 'rules/registry'), { recursive: true })
@@ -108,6 +112,7 @@ test('fixerEventFresh', () => {
 test('fixerEventStale', () => {
   const d = live()
   act(d, '2026-09-30 10:00:00')
+  asked(d, '2026-10-01 09:00:00')
   expect(drift(d, FIXER, NOW)).toEqual([{ name: 'fixer', state: 'stale', detail: 'newest events.at is 2026-09-30 10:00:00, older than 2d',
     newest: '2026-09-30 10:00:00' }])
 })
@@ -115,6 +120,7 @@ test('fixerEventStale', () => {
 test('otherActorSilent', () => {
   const d = live()
   act(d, '2026-10-02 10:00:00', 'director')
+  asked(d, '2026-10-01 09:00:00')
   expect(drift(d, FIXER, NOW)).toEqual([{ name: 'fixer', state: 'silent', detail: "no row in events WHERE actor = 'fixer'" }])
 })
 
@@ -124,7 +130,37 @@ test('fixerRunSilent', () => {
   addRun(d,{ plan: 1, step: 2, seat: 'fixer', rule_hash: 'a'.repeat(64), provider: 'claude-agent-sdk', model: 'opus', effort: 'high',
     input_tokens: 0, cache_write_tokens: null, cache_write_1h_tokens: null, cache_read_tokens: 0, output_tokens: 0, seconds: 1, exit: 0,
     at: '2026-10-02 10:00:00', transcript_path: 'x.transcript.jsonl', cost_usd: null })
+  asked(d, '2026-10-01 09:00:00')
   expect(drift(d, FIXER, NOW)).toEqual([{ name: 'fixer', state: 'silent', detail: "no row in events WHERE actor = 'fixer'" }])
+})
+
+test('an idle fixer with no fix move raises nothing', () => {
+  const d = live()
+  act(d, '2026-09-30 10:00:00')
+  expect(drift(d, FIXER, NOW)).toEqual([])
+})
+
+test('a fix move under 2d old raises nothing', () => {
+  const d = live()
+  act(d, '2026-09-30 10:00:00')
+  asked(d, '2026-10-02 10:00:00')
+  expect(drift(d, FIXER, NOW)).toEqual([])
+})
+
+test('a fix move the fixer answered raises nothing', () => {
+  const d = live()
+  asked(d, '2026-10-01 08:00:00')
+  act(d, '2026-10-01 09:00:00')
+  expect(drift(d, FIXER, NOW)).toEqual([])
+})
+
+test('a repeat or pre-live ask_coo is no pending fix move', () => {
+  const d = live()
+  act(d, '2026-09-29 10:00:00')
+  asked(d, '2026-10-01 09:00:00', 'repeat: x')
+  expect(drift(d, FIXER, NOW)).toEqual([])
+  asked(d, '2026-09-30 11:00:00')
+  expect(drift(d, FIXER, NOW)).toEqual([])
 })
 
 test('designOnMainSeen D5', () => {

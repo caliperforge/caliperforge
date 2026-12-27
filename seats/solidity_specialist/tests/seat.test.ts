@@ -19,7 +19,7 @@ test('the manifest declares seat, model, effort, tools and paths', () => {
     effort: 'high',
     tools: [
       'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(forge:*)', 'Bash(cast:*)', 'Bash(python3:*)',
-      'Bash(medusa:*)', 'Bash(echidna:*)', 'Bash(slither:*)', 'Bash(slither-mutate:*)',
+      'Bash(medusa:*)', 'Bash(echidna:*)', 'Bash(slither:*)', 'Bash(slither-mutate:*)', 'Bash(git submodule add:*)',
     ],
     write_paths: ['sample', 'test', 'index', ...['src', 'bench', 'smoke', 'targets', 'tests', 'suites'].map((p) => `caliperforge/fuzz-bench:${p}`)],
   })
@@ -100,5 +100,22 @@ test('forge cast python3 medusa echidna slither slither-mutate run', () => {
     const denied = ran(p, command, true)
     expect(denied).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: 'deny' } })
     expect(denied.stopReason).toBeUndefined()
+  }
+})
+
+test("a listed submodule's fetch and pin pass the gate", () => {
+  const { manifest, prompt } = seat(root, SEAT)
+  const fenced = (fence: string[]) => packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'), false, fence)
+  const dir = 'third_party/solana-keychain'
+  const sha = '554715b9010eb3bf815b42acba2d11ef3e01da21'
+  for (const [command, verb] of [
+    [`git -C ${dir} fetch https://github.com/solana-foundation/solana-keychain.git ${sha}`, 'git fetch'],
+    [`git -C ${dir} checkout ${sha}`, 'git checkout'],
+  ] as const) {
+    expect(ran(fenced(['.gitmodules', dir]), command)).toEqual({ continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } })
+    expect(ran(fenced([dir]), command)).toMatchObject({
+      continue: true,
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses ${verb} for ${dir}: .gitmodules is not on this job's files list (cf files <plan> add .gitmodules)` },
+    })
   }
 })

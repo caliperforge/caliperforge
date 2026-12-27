@@ -9,6 +9,7 @@ tools:
   - Grep
   - Bash(xcodebuild:*)
   - Bash(swift:*)
+  - Bash(git submodule add:*)
 write_paths:
   - Atelier
   - AtelierTests

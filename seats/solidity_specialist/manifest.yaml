@@ -14,6 +14,7 @@ tools:
   - Bash(echidna:*)
   - Bash(slither:*)
   - Bash(slither-mutate:*)
+  - Bash(git submodule add:*)
 write_paths:
   - sample
   - test

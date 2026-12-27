@@ -11,5 +11,6 @@ tools:
   - Bash(luajit:*)
   - Bash(luacheck:*)
   - Bash(busted:*)
+  - Bash(git submodule add:*)
 write_paths:
   - brief:files

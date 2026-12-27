@@ -28,7 +28,7 @@ test('the manifest declares seat, model, effort, tools and paths', () => {
   expect(Seat.parse(seat(root, SEAT).manifest)).toMatchObject({
     seat: SEAT,
     effort: 'high',
-    tools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(xcodebuild:*)', 'Bash(swift:*)'],
+    tools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(xcodebuild:*)', 'Bash(swift:*)', 'Bash(git submodule add:*)'],
     write_paths: ['Atelier', 'AtelierTests', 'Atelier.xcodeproj', 'swift'],
   })
 })
@@ -184,4 +184,21 @@ test('both prompt commands cap each test at 60s and pass the gate', () => {
   expect(prompt).not.toContain('.cf-derived test')
   const p = packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'))
   expect(ran(p, `xcodebuild -project Atelier.xcodeproj -scheme Atelier -destination 'platform=macOS' ${flagged}`)).toEqual({ continue: true })
+})
+
+test("a listed submodule's fetch and pin pass the gate", () => {
+  const { manifest, prompt } = seat(root, SEAT)
+  const fenced = (fence: string[]) => packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'), false, fence)
+  const dir = 'third_party/solana-keychain'
+  const sha = '554715b9010eb3bf815b42acba2d11ef3e01da21'
+  for (const [command, verb] of [
+    [`git -C ${dir} fetch https://github.com/solana-foundation/solana-keychain.git ${sha}`, 'git fetch'],
+    [`git -C ${dir} checkout ${sha}`, 'git checkout'],
+  ] as const) {
+    expect(ran(fenced(['.gitmodules', dir]), command)).toEqual({ continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } })
+    expect(ran(fenced([dir]), command)).toMatchObject({
+      continue: true,
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses ${verb} for ${dir}: .gitmodules is not on this job's files list (cf files <plan> add .gitmodules)` },
+    })
+  }
 })

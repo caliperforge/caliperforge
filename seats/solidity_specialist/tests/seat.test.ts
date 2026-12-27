@@ -6,6 +6,7 @@ import type { Packet } from '../../../providers/kind.ts'
 import { authority } from '../../../rails/authority/index.ts'
 import { packet, refuse } from '../../../runner/index.ts'
 import { Seat, rules, seat } from '../../../runner/rules.ts'
+import { repins } from '../../../runner/tests/language-seat.ts'
 import { fenceFor } from '../../../sequencer/route.ts'
 import { putPlan } from '../../../store/plans.ts'
 
@@ -103,19 +104,4 @@ test('forge cast python3 medusa echidna slither slither-mutate run', () => {
   }
 })
 
-test("a listed submodule's fetch and pin pass the gate", () => {
-  const { manifest, prompt } = seat(root, SEAT)
-  const fenced = (fence: string[]) => packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'), false, fence)
-  const dir = 'third_party/solana-keychain'
-  const sha = '554715b9010eb3bf815b42acba2d11ef3e01da21'
-  for (const [command, verb] of [
-    [`git -C ${dir} fetch https://github.com/solana-foundation/solana-keychain.git ${sha}`, 'git fetch'],
-    [`git -C ${dir} checkout ${sha}`, 'git checkout'],
-  ] as const) {
-    expect(ran(fenced(['.gitmodules', dir]), command)).toEqual({ continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } })
-    expect(ran(fenced([dir]), command)).toMatchObject({
-      continue: true,
-      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses ${verb} for ${dir}: .gitmodules is not on this job's files list (cf files <plan> add .gitmodules)` },
-    })
-  }
-})
+repins(SEAT)

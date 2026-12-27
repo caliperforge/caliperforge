@@ -1,8 +1,6 @@
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { gate } from '../../../providers/claude-agent-sdk/index.ts'
 import { packs } from '../../../reviews/packs.ts'
-import { packet } from '../../../runner/index.ts'
 import { seat } from '../../../runner/rules.ts'
 import { languageSeat } from '../../../runner/tests/language-seat.ts'
 
@@ -42,22 +40,4 @@ test('D2: review mode reads What to check before the profile', () => {
   const at = out.indexOf('## What to check')
   expect(at).toBeGreaterThan(-1)
   expect(at).toBeLessThan(out.indexOf('## Profile'))
-})
-
-test("a listed submodule's fetch and pin pass the gate", () => {
-  const { manifest, prompt } = seat(root, 'lua_specialist')
-  const ran = (fence: string[], command: string) =>
-    gate(packet(manifest, prompt, '', '', root, join(root, 'x.transcript.jsonl'), false, fence), { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never)
-  const dir = 'third_party/solana-keychain'
-  const sha = '554715b9010eb3bf815b42acba2d11ef3e01da21'
-  for (const [command, verb] of [
-    [`git -C ${dir} fetch https://github.com/solana-foundation/solana-keychain.git ${sha}`, 'git fetch'],
-    [`git -C ${dir} checkout ${sha}`, 'git checkout'],
-  ] as const) {
-    expect(ran(['.gitmodules', dir], command)).toEqual({ continue: true, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } })
-    expect(ran([dir], command)).toMatchObject({
-      continue: true,
-      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: `ruling:seat.tools refuses ${verb} for ${dir}: .gitmodules is not on this job's files list (cf files <plan> add .gitmodules)` },
-    })
-  }
 })

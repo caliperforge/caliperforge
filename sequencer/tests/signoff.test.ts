@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -407,6 +407,48 @@ test('a card a failed create made is opened, not filed again', async () => {
   put(w.root, 1, 'signoff.filing', `${digest} ${now.toISOString()}\n`)
   hidden = true
   expect(signoffs(w.db, w.root, desk, none, new Date(now.getTime() + 10 * 60_000))).toEqual([{ plan: 1, card: 101, did: 'opened' }])
+})
+
+test('a card filed then unread is never filed twice', async () => {
+  const w = await AT_BATCH()
+  drop(w.root, 1, 'signoff')
+  const dotGit = join(srcDir(w.root, 1), '.git')
+  const desk = fake()
+  const [open, listed] = [desk.open, desk.listed]
+  desk.open = (title, body) => {
+    const made = open(title, body)
+    renameSync(dotGit, `${dotGit}.off`)
+    return made
+  }
+  const now = new Date()
+  signoffs(w.db, w.root, desk, none, now)
+  renameSync(`${dotGit}.off`, dotGit)
+  let failing = true
+  blipping(desk, 100, () => failing)
+  desk.listed = () => listed().filter((c) => c.no !== 100)
+  expect(signoffs(w.db, w.root, desk, none, new Date(now.getTime() + 10 * 60_000))).toEqual([])
+  failing = false
+  expect(signoffs(w.db, w.root, desk, none, new Date(now.getTime() + 10 * 60_000))).toEqual([])
+  expect(desk.log).toEqual(['open 100'])
+  expect(signoffFile(w)).toMatch(/^100 /)
+  expect(pointers(w.db, 'signoff_unread')).toEqual(['100'])
+})
+
+test('a read that fails before the card is filed files none', async () => {
+  const w = await AT_BATCH()
+  drop(w.root, 1, 'signoff')
+  const dotGit = join(srcDir(w.root, 1), '.git')
+  const desk = fake()
+  const rehearsal = desk.rehearsal
+  desk.rehearsal = (fork, branch) => {
+    if (existsSync(dotGit)) renameSync(dotGit, `${dotGit}.off`)
+    return rehearsal(fork, branch)
+  }
+  expect(signoffs(w.db, w.root, desk, none)).toEqual([])
+  renameSync(`${dotGit}.off`, dotGit)
+  expect(desk.log).toEqual([])
+  expect(existsSync(join(w.root, '.cf/work/1/signoff.filing'))).toBe(false)
+  expect(eventsOf(w.db, 1, 'signoff_unread')).toHaveLength(1)
 })
 
 test('an open card at another digest is superseded, not adopted', async () => {

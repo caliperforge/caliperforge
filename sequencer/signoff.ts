@@ -143,15 +143,15 @@ function opening(db: Db, root: string, card: Card, desk: Desk, read: Read, now: 
   }
   if (found === undefined && filing !== null && now.getTime() - filing < PENDING) return []
   const body = found?.body ?? bodyFor(db, root, card, desk, read)
+  const flagged = [['open_findings', outstanding(db, root, card.id, headOf(root, card.id).sha).open], ['skipped_tests', tested(diffOf(root, card.id)).skipped]] as const
   if (found === undefined) put(root, card.id, FILING, `${card.digest} ${now.toISOString()}\n`)
   const made = found ?? desk.open(titleFor(db, root, card.id), body)
+  save(root, card.id, { no: made.no, digest: card.digest, url: made.url, shut: false })
+  drop(root, card.id, FILING)
   const sheeted = body.startsWith('**Fact sheet**')
   logged(db, { plan: card.id, kind: 'card_facts', actor: 'signoff', outcome: sheeted ? 'pass' : 'refuse',
     message: sheeted ? 'with fact sheet' : 'without fact sheet', pointer: made.url, run: null })
-  const flagged = [['open_findings', outstanding(db, root, card.id, headOf(root, card.id).sha).open], ['skipped_tests', tested(diffOf(root, card.id)).skipped]] as const
   for (const [kind, all] of flagged) if (all.length > 0) logged(db, { plan: card.id, kind, actor: 'signoff', outcome: 'refuse', message: all.join(' '), pointer: made.url, run: null })
-  save(root, card.id, { no: made.no, digest: card.digest, url: made.url, shut: false })
-  drop(root, card.id, FILING)
   tell(root, card, 'signoff', `sign it off: ${made.url}`, now)
   return [{ plan: card.id, card: made.no, did: 'opened' }]
 }

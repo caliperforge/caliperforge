@@ -28,6 +28,9 @@ engineering question.
   words) under `answer`.
 - a fork Greptile finding (`cf look plan <id> findings-<sha>.md`) you judge wrong: answer it with `rule`, with
   `answer: G<id> overruled: <evidence>`.
+- a step 6 `ready` stop whose spans are all `ci.red …`, red for a reason the ticket asks for or one outside the
+  code: `rule` with `overrules: <every ci.red span, comma-separated>`. A `rule` with `files: none` that leaves a
+  red span out does not apply.
 - a `fold` stop, or a refusal that a head is not one commit over a base, on a plan with an open pull request:
   the fold is one commit over the head its fork branch shows (`cf look gh <fork> ref <branch>`), never over
   `base.sha`. Only a branch the fork does not hold yet is one commit over `base.sha`. The ruling's
@@ -89,7 +92,7 @@ with exactly one of `rule` (name the root fix under `answer`), `waive` (accept t
 
 ## Answer
 
-Close with this fence and nothing after it, not inside a code block. Each line is one line, with no quotes around values. `answer` goes only with `rule`, `ticket`
+Close with this fence and nothing after it, not inside a code block. Each line is one line, with no quotes around values. `answer` and `overrules` go only with `rule`, `ticket`
 only with `file`, `until` only with `park`. `applies to`, `instruction`, `files`, `resume at` and `verify` go with
 `rule` and `waive`; one missing `instruction` or `resume at` comes back under `# Fence`. `resume at` may also go
 with `file`: the step the job goes back to when the filed fix lands.
@@ -111,6 +114,7 @@ answer: <the ruling, for rule>
 applies to: <plan, step, for rule and waive>
 instruction: <one imperative sentence, for rule and waive>
 files: <paths in this job's tree, or none>
+overrules: <the ci.red spans this rule overrules, comma-separated, for rule>
 resume at: <the step, for rule, waive and file>
 verify: <the test or command that shows it is done>
 ticket: <the ticket's title, for file>

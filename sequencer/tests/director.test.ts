@@ -412,6 +412,36 @@ async function unexcused() {
   }
 }
 
+const RED = (line: string) => `---\nmove: rule\nwhy: the runner is flaky\nanswer: the runner lost its keychain\n${line}\n${CARRIES}\n---\n`
+
+async function overrules() {
+  const { db, home, sha } = redStop('  - ci.red smoke\n')
+  await run(db, home, RED('overrules: ci.red smoke'))
+  expect(maybe(home, 7, 'rulings.md')).toBe(
+    `\noverruled:\n  head: ${sha.slice(0, 12)}\n  spans: ci.red smoke\n  reason: the runner lost its keychain\n`)
+  expect(row(db)).toMatchObject({ step: 6, state: 'queued' })
+}
+
+async function unoverruled() {
+  for (const [line, lacks] of [['overrules: ci.red keychain-307', 'ci.red src CI'], ['files: none', 'ci.red keychain-307, ci.red src CI']] as const) {
+    const { db, home } = redStop(`${KEYCHAIN}  - ci.red src CI\n`)
+    await run(db, home, RED(line))
+    expect(maybe(home, 7, 'rulings.md')).toBeNull()
+    expect(maybe(home, 7, 'issue.md')).toBe(ISSUE)
+    expect(row(db)).toMatchObject({ step: 6, state: 'blocked_on_ceo' })
+    expect(ofKind(db, 'retry')).toEqual([])
+    expect(told(db)).toEqual([{ actor: 'director', outcome: 'needs_coo',
+      message: `rule did not apply, overrules: lacks ${lacks}: the runner is flaky` }])
+  }
+}
+
+async function coded() {
+  const { db, home } = redStop(KEYCHAIN)
+  await run(db, home, RED('files: src/x.ts'))
+  expect(maybe(home, 7, 'rulings.md')).toBeNull()
+  expect(row(db).step).toBe(2)
+}
+
 const elsewhere = () => {
   const at = join(mkdtempSync(join(tmpdir(), 'cf-other-')), 'site.ts')
   writeFileSync(at, '')
@@ -636,6 +666,9 @@ describe('rule', () => {
   test('a rails stop or no open ids writes no rulings.md', LONG, unaccepted)
   test('a rule overruling every red span returns to step 6', excuses)
   test('a rule leaving a span unruled goes to step 2', LONG, unexcused)
+  test('a rule whose overrules: names every red span goes to step 6', overrules)
+  test('a partial overrules: or files: none starts no build', LONG, unoverruled)
+  test('a rule naming a code change at a red stop goes to step 2', coded)
   test('a rule naming a path in or out of the repo applies', LONG, reached)
   test('a rule naming .cf/work/8/ask.md is held by the coo', foreign)
   test('an outside-files rule returns to step 2 or step 3', outside)

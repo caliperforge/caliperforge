@@ -31,7 +31,7 @@ import { builderWork, outOfReach, WAITING } from './reach.ts'
 import { WIRE, type Wire } from './push.ts'
 import { redundant } from './redundant.ts'
 import { repeating, twice } from './refiling.ts'
-import { accepted, edits, excusing, fenced, opened, owned, rule, stray } from './rule.ts'
+import { accepted, edits, excusing, fenced, lacked, opened, overruled, owned, rule, stray } from './rule.ts'
 import { recorded } from './seat.ts'
 import { parted } from './split.ts'
 import { mapOf } from './steps.ts'
@@ -53,7 +53,7 @@ const Said = z.object({
   ticket: z.string().trim().min(1).transform((t) => t.slice(0, 140)).optional(),
   class: z.coerce.number().int().min(1).max(4).optional(),
   until: z.string().trim().min(1).refine((t) => !Number.isNaN(Date.parse(t))).optional(),
-  'applies to': field, instruction: field, files: field, 'resume at': field, verify: field,
+  'applies to': field, instruction: field, files: field, 'resume at': field, verify: field, overrules: field,
 }).strict().refine((m) => m.move !== 'rule' || m.answer !== undefined, { path: ['answer'] })
   .refine((m) => m.move !== 'file' || m.ticket !== undefined, { path: ['ticket'] })
   .refine((m) => m.move !== 'ask_ceo' || m.class !== undefined, { path: ['class'] })
@@ -110,7 +110,7 @@ export async function cooLite(db: Db, root: string, plan: PlanRow, provider: Pro
     held(db, plan.id, coo ? 'coo' : 'ceo', m.why)
     return told(db, root, plan, now, { outcome: 'needs_coo', message: `${coo ? `ask_ceo held for coo: ${m.why}` : message}${'block' in ceo ? `\n\n${ceo.block}` : ''}` }, post)
   }
-  const failed = `${m.move} did not apply, ${done instanceof Error ? done.message : UNAPPLIED[m.move]}${m.move === 'rule' ? ` (${stray(root, plan, written(m)) ?? ''})` : ''}: ${m.why}`
+  const failed = (m.move === 'rule' && stray(root, plan, written(m)) === null ? lacked(root, plan, m) : null) ?? `${m.move} did not apply, ${done instanceof Error ? done.message : UNAPPLIED[m.move]}${m.move === 'rule' ? ` (${stray(root, plan, written(m)) ?? ''})` : ''}: ${m.why}`
   const stuck = (): void => { needsCeo(db, plan); held(db, plan.id, 'coo', failed.split('\n')[0] ?? failed) }
   if (m.move !== 'fix' && !(m.move === 'widen' && plan.wait_reason === 'lane_over_cap' && eventsOf(db, plan.id, 'director').at(-1)?.message.startsWith('widen did not apply, ') === true && lookedSince(db, plan.id, now.toISOString().slice(0, 10)))) return handUp(db, root, plan, { outcome: 'needs_coo', message: failed }, said, provider, now, post, wire, stuck)
   stuck()
@@ -278,9 +278,9 @@ export function read(text: string): Move | null {
   if (parts !== null) return { move: 'split', why: `${String(parts.length)} jobs, not one`, parts }
   const fence = /^---\n([\s\S]*?)\n---$/m.exec(text)?.[1]
   if (fence === undefined) return null
-  const got = Said.safeParse(prose(fence, ['why', 'answer', 'ticket', ...FIELDS]))
+  const got = Said.safeParse(prose(fence, ['why', 'answer', 'ticket', ...FIELDS, 'overrules']))
   if (got.success) return got.data
-  const lined = Said.safeParse(Object.fromEntries([...fence.matchAll(/^(move|why|answer|ticket|class|until|applies to|instruction|files|resume at|verify):[ \t]*(.+)$/gm)]
+  const lined = Said.safeParse(Object.fromEntries([...fence.matchAll(/^(move|why|answer|ticket|class|until|applies to|instruction|files|resume at|verify|overrules):[ \t]*(.+)$/gm)]
     .map((m) => [m[1], (m[2] ?? '').trim()])))
   return lined.success ? lined.data : null
 }
@@ -329,11 +329,11 @@ function parked(db: Db, root: string, plan: PlanRow, m: z.infer<typeof Said>, no
 function apply(db: Db, root: string, plan: PlanRow, m: Move, wire: Wire, now: Date): boolean | string {
   switch (m.move) {
     case 'rule': {
-      const to = rule(db, root, plan, 'director', written(m))
+      const to = lacked(root, plan, m) === null ? rule(db, root, plan, 'director', written(m)) : null
       if (to === null) return false
       opened(db, root, plan.id)
       const at = resumeAt(plan, m)
-      if (to === 'ask.md') { clear(db, plan.id); unhold(db, root, plan.id, 'director', at !== undefined && at < plan.step ? at : undefined) } else afresh(root, plan.id, (owned(root, plan, m.answer ?? '') ? !edits(root, plan, m.answer ?? '') : accepted(root, plan, m.answer ?? '') || excusing(root, plan, m.answer ?? '')) ? returnToLane(db, plan.id, 'director') : db.transaction(() => { clear(db, plan.id); return retry(db, plan, at) })())
+      if (to === 'ask.md') { clear(db, plan.id); unhold(db, root, plan.id, 'director', at !== undefined && at < plan.step ? at : undefined) } else afresh(root, plan.id, (owned(root, plan, m.answer ?? '') ? !edits(root, plan, m.answer ?? '') : accepted(root, plan, m.answer ?? '') || excusing(root, plan, m.answer ?? '', overruled(m))) ? returnToLane(db, plan.id, 'director') : db.transaction(() => { clear(db, plan.id); return retry(db, plan, at) })())
       return true
     }
     case 'waive':

@@ -6,8 +6,10 @@ import type { Db } from '../store/index.ts'
 import { builderRan, type PlanRow } from '../store/plans.ts'
 import { cited, fresh, newest } from './cited.ts'
 import { GITLINK } from './gitlinked.ts'
+import { reds, unexcused } from './unexcused.ts'
 import { unruled } from './unruled.ts'
 import { get, maybe, planDir, put, srcDir, tried } from './workspace.ts'
+export { lacked, overruled, unexcused } from './unexcused.ts'
 
 const OUTSIDE = /^ {2}- (\S+):1 authority\.outside_files$/gm
 
@@ -72,11 +74,9 @@ export function accepted(root: string, plan: PlanRow, answer: string): boolean {
 }
 
 /** A ruling on a red-CI stop at ready that overrules every red span excuses those runs at this head only. */
-export function excusing(root: string, plan: PlanRow, answer: string): boolean {
-  const text = maybe(root, plan.id, 'refusal.md') ?? ''
-  const rows = (/^spans:\n((?: {2}.*(?:\n|$))*)/m.exec(text)?.[1] ?? '').split('\n').filter((l) => l.startsWith('  - ')).map((l) => l.slice(4))
-  if (!text.startsWith(`step ${String(plan.step)} ready `) || rows.length === 0
-    || !rows.every((r) => r.startsWith('ci.red ') && answer.includes(`${r} overruled`))) return false
+export function excusing(root: string, plan: PlanRow, answer: string, overrules: string[] = []): boolean {
+  const rows = reds(root, plan)
+  if (rows === null || unexcused(root, plan, answer, overrules)?.length !== 0) return false
   const sha = head(root, plan)
   if (sha === null) return false
   put(root, plan.id, 'rulings.md', `${maybe(root, plan.id, 'rulings.md') ?? ''}\noverruled:\n  head: ${sha.slice(0, 12)}\n  spans: ${

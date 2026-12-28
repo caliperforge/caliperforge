@@ -12,9 +12,9 @@ import { amend } from '../../store/lanes.ts'
 import { planById } from '../../store/plans.ts'
 import type { Wire } from '../push.ts'
 import { woke } from '../director.ts'
-import { accepted, excusing, fenced, opened, owned } from '../rule.ts'
+import { accepted, excusing, fenced, opened, owned, unexcused } from '../rule.ts'
 import { fenceFor } from '../route.ts'
-import { git, maybe, put, srcDir } from '../workspace.ts'
+import { git, headSha, maybe, put, srcDir } from '../workspace.ts'
 
 const repo = join(import.meta.dirname, '../..')
 const now = new Date('2026-09-28T17:00:00.000Z')
@@ -179,6 +179,25 @@ test('a clone with no HEAD accepts and excuses nothing', () => {
   put(home, 7, 'refusal.md', 'step 6 ready refused\n\nspans:\n  - ci.red CI\n')
   expect(excusing(home, plan, 'ci.red CI overruled')).toBe(false)
   expect(maybe(home, 7, 'rulings.md')).toBeNull()
+})
+
+test('an overrules list naming every red span writes the block', () => {
+  const { db, home } = seeded(6)
+  const plan = planById(db, 7)
+  put(home, 7, 'refusal.md', 'step 6 ready refused\n\nspans:\n  - ci.red CI\n  - ci.red smoke\n')
+  expect(excusing(home, plan, 'flaky', ['ci.red CI'])).toBe(false)
+  expect(unexcused(home, plan, 'flaky', ['ci.red CI'])).toEqual(['ci.red smoke'])
+  expect(maybe(home, 7, 'rulings.md')).toBeNull()
+  put(home, 7, 'refusal.md', 'step 6 ready refused\n\nspans:\n  - ci.red CI\n')
+  expect(excusing(home, plan, 'the runner   is flaky', ['ci.red CI'])).toBe(true)
+  expect(maybe(home, 7, 'rulings.md')).toBe(
+    `\noverruled:\n  head: ${headSha(srcDir(home, 7)).slice(0, 12)}\n  spans: ci.red CI\n  reason: the runner is flaky\n`)
+})
+
+test('a stop that is not ready on red CI alone is not unexcused', () => {
+  const { db, home } = seeded(6)
+  put(home, 7, 'refusal.md', 'step 6 fork refused\n\nspans:\n  - ci.red CI\n')
+  expect(unexcused(home, planById(db, 7), '', ['ci.red CI'])).toBeNull()
 })
 
 test('seeding a clone leaves no git process to write into it', () => {

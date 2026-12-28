@@ -345,6 +345,14 @@
   where: "kind = 'swallowed' AND actor = 'workspace' AND message LIKE '%couldn''t find remote ref%'"
   gap: 7d
   expected: 0
+- name: director_ci_overrule
+  switch: { key: director.apply, value: '1' }
+  evidence: a ready refusal on ci.red that repeats at the same head after a director rule; expected none
+  table: refusals
+  column: at
+  where: "step = 6 AND span LIKE '%ci.red%' AND EXISTS (SELECT 1 FROM refusals p JOIN events d ON d.plan = p.plan AND d.kind = 'director' AND d.outcome = 'pass' AND d.message GLOB 'rule:*' AND julianday(d.at) > julianday(p.at) AND julianday(d.at) < julianday(refusals.at) WHERE p.plan = refusals.plan AND p.step = 6 AND p.id < refusals.id AND p.fingerprint = refusals.fingerprint AND p.diff IS refusals.diff)"
+  gap: 7d
+  expected: 0
 - name: go_specialist
   table: runs
   column: at

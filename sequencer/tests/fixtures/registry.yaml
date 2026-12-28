@@ -178,11 +178,6 @@
   evidence: director events (kind = 'director', message LIKE 'rule:%') in the last 7d against GitHub comments starting "Ruled by director" made after this lands
   gap: 7d
   expected: 0
-- name: text_review
-  table: runs
-  column: at
-  where: seat = 'text_review'
-  gap: 2d
 - name: writer_catchup
   table: desk_posts
   column: proof_at

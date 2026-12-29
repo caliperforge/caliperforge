@@ -55,7 +55,6 @@ VALUES
   ('rules/registry/140-director_coo_hand_step.yaml', 'card', 'rules/registry/140-director_coo_hand_step.yaml', '9f487faee9d539caf2405318fcef3179be565484421a4b36133e76db20467115', '2026-12-18'),
   ('rules/registry/141-pr_base.yaml', 'card', 'rules/registry/141-pr_base.yaml', 'bf638699074fbcf19a6f58efaad9d3360e0c94acaded59b694634859c1002318', '2026-12-18'),
   ('rules/registry/142-deleted_prose.yaml', 'card', 'rules/registry/142-deleted_prose.yaml', '9ac39debb9942eeb508ac3ab0fe3c669362e190e825cda7c38bc9fbd7b615c7e', '2026-12-19'),
-  ('rules/registry/143-review_no_reopen.yaml', 'card', 'rules/registry/143-review_no_reopen.yaml', 'abba6d208974309838d71ab117e64b22cbabf1cfc6a7fc6ece986c74bf174ed3', '2026-12-19'),
   ('rules/registry/144-disk_wait.yaml', 'card', 'rules/registry/144-disk_wait.yaml', '6c8371f4911d4272988890ffab03cac2f4752f885a3ac6b287296dbdc761313f', '2026-12-21'),
   ('rules/registry/146-refiling_after_landing.yaml', 'card', 'rules/registry/146-refiling_after_landing.yaml', '4c4372d8b734ab6b29fcef5014750cd42a8a1c92b4cf4fde7b513fd0b5fdf589', '2026-12-23'),
   ('rules/registry/147-base_branch_merged.yaml', 'card', 'rules/registry/147-base_branch_merged.yaml', '508eed38f6f349477a7d9a9ad99b67a87112535889e0d79bc978c8fb9d36142f', '2026-12-23'),

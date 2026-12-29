@@ -1728,6 +1728,29 @@ test('a re-run still too old refuses with its own output', () => {
   expect(calls.filter((call) => call.startsWith('rustup'))).toHaveLength(1)
 })
 
+const NO_FMT = "error: 'cargo-fmt' is not installed for the toolchain '1.88.0-aarch64-apple-darwin'.\nhelp: run `rustup component add --toolchain 1.88.0-aarch64-apple-darwin rustfmt` to install it\n"
+const UNFORMATTABLE: Ran = { ok: false, code: '1', output: NO_FMT }
+const ADD = 'rustup component add --toolchain 1.88.0-aarch64-apple-darwin rustfmt'
+
+test('a toolchain missing rustfmt adds it and re-runs fmt', () => {
+  const src = nested(PAY)
+  const at = join(src, 'rust')
+  const { run, calls } = answered(UNFORMATTABLE)
+  const lines: string[] = []
+  expect(checks(src, {}, run, [], KIT, [], undefined, (line) => lines.push(line))).toBeNull()
+  expect(calls.slice(0, 3)).toEqual([`cargo fmt --all -- --check @${at}`, `${ADD} @${at}`, `cargo fmt --all -- --check @${at}`])
+  expect(lines).toEqual(['rustfmt is not installed for 1.88.0-aarch64-apple-darwin: rustup added it'])
+})
+
+test('a failed rustfmt add refuses with no second fmt run', () => {
+  const { run, calls } = answered(UNFORMATTABLE, { ok: false, code: '1', output: 'error: component unavailable\n' })
+  expect(checks(nested(PAY), {}, run, [], KIT)).toMatchObject({ script: 'format', code: '1', output: `${ADD} exited 1\nerror: component unavailable\n` })
+  expect(calls.filter((call) => call.startsWith('cargo fmt'))).toHaveLength(1)
+  const again = answered(UNFORMATTABLE, OK, UNFORMATTABLE)
+  expect(checks(nested(PAY), {}, again.run, [], KIT)).toMatchObject({ script: 'format', code: '1', output: NO_FMT })
+  expect(again.calls.filter((call) => call.startsWith('rustup'))).toHaveLength(1)
+})
+
 test('a red test, red fmt or non-cargo gate runs no rustup', () => {
   const reds: Ran[][] = [[OK, { ok: false, code: '101', output: 'test b ... FAILED\n' }], [{ ok: false, code: '1', output: 'Diff in src/lib.rs\n' }], [OK, OK]]
   for (const answers of reds) {
@@ -1735,9 +1758,11 @@ test('a red test, red fmt or non-cargo gate runs no rustup', () => {
     checks(nested(PAY), {}, run, [], KIT)
     expect(calls.join('\n')).not.toContain('rustup')
   }
-  const { run, calls } = answered({ ok: false, code: '1', output: MSRV })
-  expect(gated(tmpdir(), [{ script: 'test', bin: 'npm', args: ['test'], dir: '' }], run)).toMatchObject({ output: MSRV })
-  expect(calls).toHaveLength(1)
+  for (const output of [MSRV, NO_FMT]) {
+    const { run, calls } = answered({ ok: false, code: '1', output })
+    expect(gated(tmpdir(), [{ script: 'test', bin: 'npm', args: ['test'], dir: '' }], run)).toMatchObject({ output })
+    expect(calls).toHaveLength(1)
+  }
 })
 
 test('a program that never starts is named', () => {

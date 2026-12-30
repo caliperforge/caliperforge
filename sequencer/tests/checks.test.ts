@@ -1729,25 +1729,32 @@ test('a re-run still too old refuses with its own output', () => {
 })
 
 const NO_FMT = "error: 'cargo-fmt' is not installed for the toolchain '1.88.0-aarch64-apple-darwin'.\nhelp: run `rustup component add --toolchain 1.88.0-aarch64-apple-darwin rustfmt` to install it\n"
-const UNFORMATTABLE: Ran = { ok: false, code: '1', output: NO_FMT }
 const ADD = 'rustup component add --toolchain 1.88.0-aarch64-apple-darwin rustfmt'
+const NO_CLIPPY = "error: 'cargo-clippy' is not installed for the toolchain '1.88.0-aarch64-apple-darwin'.\nhelp: run `rustup component add --toolchain 1.88.0-aarch64-apple-darwin clippy` to install it\n"
+const LINTED: Outside = { ...KIT, ours: true }
+const UNINSTALLED = [
+  { component: 'rustfmt', proxy: 'fmt', script: 'format', gate: 'cargo fmt --all -- --check', output: NO_FMT, add: ADD, outside: KIT, lead: [] as Ran[] },
+  { component: 'clippy', proxy: 'clippy', script: 'lint', gate: 'cargo clippy --all-targets -- -D warnings', output: NO_CLIPPY,
+    add: 'rustup component add --toolchain 1.88.0-aarch64-apple-darwin clippy', outside: LINTED, lead: [OK] },
+]
 
-test('a toolchain missing rustfmt adds it and re-runs fmt', () => {
+test.each(UNINSTALLED)('a toolchain missing $component adds it and re-runs $proxy', ({ component, gate, output, add, outside, lead }) => {
   const src = nested(PAY)
   const at = join(src, 'rust')
-  const { run, calls } = answered(UNFORMATTABLE)
+  const { run, calls } = answered(...lead, { ok: false, code: '1', output })
   const lines: string[] = []
-  expect(checks(src, {}, run, [], KIT, [], undefined, (line) => lines.push(line))).toBeNull()
-  expect(calls.slice(0, 3)).toEqual([`cargo fmt --all -- --check @${at}`, `${ADD} @${at}`, `cargo fmt --all -- --check @${at}`])
-  expect(lines).toEqual(['rustfmt is not installed for 1.88.0-aarch64-apple-darwin: rustup added it'])
+  expect(checks(src, {}, run, [], outside, [], undefined, (line) => lines.push(line))).toBeNull()
+  expect(calls.slice(lead.length, lead.length + 3)).toEqual([`${gate} @${at}`, `${add} @${at}`, `${gate} @${at}`])
+  expect(lines).toEqual([`${component} is not installed for 1.88.0-aarch64-apple-darwin: rustup added it`])
 })
 
-test('a failed rustfmt add refuses with no second fmt run', () => {
-  const { run, calls } = answered(UNFORMATTABLE, { ok: false, code: '1', output: 'error: component unavailable\n' })
-  expect(checks(nested(PAY), {}, run, [], KIT)).toMatchObject({ script: 'format', code: '1', output: `${ADD} exited 1\nerror: component unavailable\n` })
-  expect(calls.filter((call) => call.startsWith('cargo fmt'))).toHaveLength(1)
-  const again = answered(UNFORMATTABLE, OK, UNFORMATTABLE)
-  expect(checks(nested(PAY), {}, again.run, [], KIT)).toMatchObject({ script: 'format', code: '1', output: NO_FMT })
+test.each(UNINSTALLED)('a failed $component add refuses with no second $proxy run', ({ script, gate, output, add, outside, lead }) => {
+  const missing: Ran = { ok: false, code: '1', output }
+  const { run, calls } = answered(...lead, missing, { ok: false, code: '1', output: 'error: component unavailable\n' })
+  expect(checks(nested(PAY), {}, run, [], outside)).toMatchObject({ script, code: '1', output: `${add} exited 1\nerror: component unavailable\n` })
+  expect(calls.filter((call) => call.startsWith(gate))).toHaveLength(1)
+  const again = answered(...lead, missing, OK, missing)
+  expect(checks(nested(PAY), {}, again.run, [], outside)).toMatchObject({ script, code: '1', output })
   expect(again.calls.filter((call) => call.startsWith('rustup'))).toHaveLength(1)
 })
 
@@ -1758,7 +1765,10 @@ test('a red test, red fmt or non-cargo gate runs no rustup', () => {
     checks(nested(PAY), {}, run, [], KIT)
     expect(calls.join('\n')).not.toContain('rustup')
   }
-  for (const output of [MSRV, NO_FMT]) {
+  const lints = answered(OK, { ok: false, code: '101', output: 'error: unused variable: `x`\n' })
+  checks(nested(PAY), {}, lints.run, [], LINTED)
+  expect(lints.calls.join('\n')).not.toContain('rustup')
+  for (const output of [MSRV, NO_FMT, NO_CLIPPY]) {
     const { run, calls } = answered({ ok: false, code: '1', output })
     expect(gated(tmpdir(), [{ script: 'test', bin: 'npm', args: ['test'], dir: '' }], run)).toMatchObject({ output })
     expect(calls).toHaveLength(1)

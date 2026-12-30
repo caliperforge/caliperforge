@@ -227,9 +227,12 @@ test('a waive after review passes with no build after it is seen', () => {
 test('directorToFixerSeen D7', () => {
   const entry = REGISTRY.filter((e) => e.name === 'director_to_fixer')
   const at = '2026-10-02 10:00:00'
-  const told = (d: Db, message = 'rule did not apply, x'): void => {
-    logged(d, { plan: 1, kind: 'director', actor: 'director', outcome: 'needs_coo', message, pointer: null, run: null }, at)
+  const told = (d: Db, message = 'rule did not apply, x', plan: number | null = 1): void => {
+    logged(d, { plan, kind: 'director', actor: 'director', outcome: 'needs_coo', message, pointer: null, run: null }, at)
   }
+  const found = db()
+  told(found, 'finding 191: director_to_fixer is seen, x', null)
+  expect(drift(found, entry, NOW)).toEqual([])
   const meant = db()
   told(meant, 'return: refused by the fence, the plan stopped at its build cap')
   told(meant, 'ask_coo: director answered this plan twice today')

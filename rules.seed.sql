@@ -110,7 +110,7 @@ VALUES
   ('rules/registry/68-refile_carries.yaml', 'card', 'rules/registry/68-refile_carries.yaml', 'e6c9e48d0ed14aed118be49f557da3693fb31b403a3fc3c42319929a98a9ef23', '2026-10-19'),
   ('rules/registry/69-offline_hold.yaml', 'card', 'rules/registry/69-offline_hold.yaml', '8c17956ff58ebb74f0f48e784743caf24ff92302b68478994269bafcdce212b3', '2026-10-20'),
   ('rules/registry/72-ruling_unmoved.yaml', 'card', 'rules/registry/72-ruling_unmoved.yaml', '05523275f4f654095ab535c2552abaf9797959230619cae15645d8ee7b586d41', '2026-10-21'),
-  ('rules/registry/73-director_to_fixer.yaml', 'card', 'rules/registry/73-director_to_fixer.yaml', '5888a44d6d7355bab64df77a2e3f8358b7fc0477d7235c7abc2e8a8661c6b068', '2026-10-22'),
+  ('rules/registry/73-director_to_fixer.yaml', 'card', 'rules/registry/73-director_to_fixer.yaml', '945985fcdc0346c1ca9132ab3dd6faa73a6bf28581fedbb4fc6bcaeecb151ffa', '2026-10-22'),
   ('rules/registry/74-return_at.yaml', 'card', 'rules/registry/74-return_at.yaml', '6d68a19908b915064dbafb29db93f91d5c605ec16e7bc95ada9f823bdacc2a81', '2026-10-22'),
   ('rules/registry/76-director_close_unbuilt.yaml', 'card', 'rules/registry/76-director_close_unbuilt.yaml', '000894af8e9f2c56fce595ba32242d728dfd8e4b92cb27620723c52ec80d838a', '2026-10-23'),
   ('rules/registry/77-waits_closed_released.yaml', 'card', 'rules/registry/77-waits_closed_released.yaml', 'f7ef1100b7d7cdd017397719a0aff39879bbc7eda1ebf3bfe49a76ea42918e04', '2026-10-23'),

@@ -297,12 +297,6 @@
   column: at
   where: staffed = 'web_specialist'
   while: EXISTS (SELECT 1 FROM plans WHERE origin GLOB 'https://github.com/caliperforge/atelier-web/*' AND state IN ('queued', 'running', 'blocked_on_ceo') AND queued_at >= $since)
-- name: director_coo_hand_step
-  switch: { key: director.apply, value: '1' }
-  evidence: a class 4 ask_ceo on a ticket that names a COO hand step, held for the COO
-  table: events
-  column: at
-  where: "kind = 'director' AND outcome = 'needs_coo' AND message LIKE 'ask_ceo held for coo: %'"
 - name: pr_base
   evidence: "each upstream pull request step 8 opened for a plan whose ask.md names `Base: <branch>` reads that branch as its baseRefName (gh pr view <url> --json baseRefName); expected none on the default branch"
 - name: deleted_prose

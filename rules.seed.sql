@@ -52,7 +52,6 @@ VALUES
   ('rules/registry/138-deleted_rows.yaml', 'card', 'rules/registry/138-deleted_rows.yaml', 'a032f9c1dc409c701413b830e0c4ddd13c4d66b02d5d515c297acb2a48291d51', '2026-12-17'),
   ('rules/registry/139-director_still_sweep.yaml', 'card', 'rules/registry/139-director_still_sweep.yaml', '2aa2dc644b605ae93c404758c133d6508ee41918873734777568d172e0f6a9db', '2026-12-17'),
   ('rules/registry/14-web_specialist.yaml', 'card', 'rules/registry/14-web_specialist.yaml', '01d3bd111786bd34680cee256a90965a461f897db7dc8ec99a7041ea63aab779', '2026-10-04'),
-  ('rules/registry/140-director_coo_hand_step.yaml', 'card', 'rules/registry/140-director_coo_hand_step.yaml', '9f487faee9d539caf2405318fcef3179be565484421a4b36133e76db20467115', '2026-12-18'),
   ('rules/registry/141-pr_base.yaml', 'card', 'rules/registry/141-pr_base.yaml', 'bf638699074fbcf19a6f58efaad9d3360e0c94acaded59b694634859c1002318', '2026-12-18'),
   ('rules/registry/142-deleted_prose.yaml', 'card', 'rules/registry/142-deleted_prose.yaml', '9ac39debb9942eeb508ac3ab0fe3c669362e190e825cda7c38bc9fbd7b615c7e', '2026-12-19'),
   ('rules/registry/144-disk_wait.yaml', 'card', 'rules/registry/144-disk_wait.yaml', '6c8371f4911d4272988890ffab03cac2f4752f885a3ac6b287296dbdc761313f', '2026-12-21'),

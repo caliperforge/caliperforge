@@ -7,6 +7,7 @@ import { languageSeat } from '../../../runner/tests/language-seat.ts'
 languageSeat({
   seat: 'python_specialist',
   language: 'python',
+  model: 'claude-opus-5-6',
   commands: ['Bash(uv run:*)', 'Bash(uv sync:*)', 'Bash(just:*)', 'Bash(git submodule add:*)'],
   allowed: [
     'uv run --no-project --with pytest python -m pytest tests/test_smoke_leak.py',

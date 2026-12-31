@@ -19,6 +19,7 @@ const root = join(import.meta.dirname, '../..')
 export interface LanguageSeat {
   seat: string
   language: string
+  model: string
   commands: string[]
   /** Commands the seat runs before it hands back; each must pass the gate. */
   allowed: string[]
@@ -43,7 +44,7 @@ function declared(s: LanguageSeat): void {
   test('the manifest declares seat, model, effort, tools and fence', () => {
     expect(Seat.parse(seat(root, s.seat).manifest)).toMatchObject({
       seat: s.seat,
-      model: 'claude-opus-5-5',
+      model: s.model,
       effort: 'high',
       tools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', ...s.commands],
       write_paths: [BRIEF_FILES],

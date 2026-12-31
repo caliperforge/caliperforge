@@ -26,7 +26,8 @@ test('review_examples: idle with no greptile.accepted', () => {
 
 test('review_examples: idle when accepted predates learned', () => {
   const d = db()
-  event(d, '2026-09-19T10:00:00Z', 'greptile.accepted')
+  grade(d, EARLIER)
+  accept(d, '2026-09-19T10:00:00Z')
   event(d, OLD, 'examples.learned')
   expect(drift(d, examples, NOW)).toEqual([])
 })

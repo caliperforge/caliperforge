@@ -9,7 +9,6 @@ const root = join(import.meta.dirname, '../../..')
 languageSeat({
   seat: 'lua_specialist',
   language: 'lua',
-  model: 'claude-opus-5-5',
   commands: ['Bash(just:*)', 'Bash(luajit:*)', 'Bash(luacheck:*)', 'Bash(busted:*)', 'Bash(git submodule add:*)'],
   allowed: ['just --justfile lua/Justfile test', 'just --justfile lua/Justfile lint', 'luacheck lua/pay_kit', 'luajit tests/run.lua'],
   listed: 'lua/pay_kit/internal/config.lua',

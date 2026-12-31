@@ -9,7 +9,6 @@ const root = join(import.meta.dirname, '../../..')
 languageSeat({
   seat: 'php_specialist',
   language: 'php',
-  model: 'claude-opus-5-5',
   commands: ['Bash(composer:*)', 'Bash(php -l:*)', 'Bash(just:*)', 'Bash(git submodule add:*)'],
   allowed: ['composer -d php test', 'composer -d php run lint', 'just --justfile php/Justfile test', 'php -l php/src/Config.php'],
   listed: 'php/src/Config.php',

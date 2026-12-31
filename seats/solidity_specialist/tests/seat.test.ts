@@ -16,7 +16,7 @@ const SEAT = 'solidity_specialist'
 test('the manifest declares seat, model, effort, tools and paths', () => {
   expect(Seat.parse(seat(root, SEAT).manifest)).toMatchObject({
     seat: SEAT,
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6',
     effort: 'high',
     tools: [
       'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(forge:*)', 'Bash(cast:*)', 'Bash(python3:*)',

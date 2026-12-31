@@ -37,7 +37,7 @@ test('build: design_lead steps 4 and 5 match a web plan', () => {
 
 test('D1: the manifest writes DESIGN.md and design/tickets', () => {
   expect(seat(root, 'design_lead').manifest).toEqual({
-    seat: 'design_lead', model: 'claude-opus-5-5', effort: 'high', tools: ['Read', 'Write', 'Glob', 'Grep'], write_paths: ['DESIGN.md', 'design/tickets'],
+    seat: 'design_lead', model: 'claude-opus-5-6', effort: 'high', tools: ['Read', 'Write', 'Glob', 'Grep'], write_paths: ['DESIGN.md', 'design/tickets'],
   })
 })
 

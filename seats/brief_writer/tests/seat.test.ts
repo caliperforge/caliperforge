@@ -16,7 +16,7 @@ const servicesOnly = (brief: string): boolean => {
   return rows.length > 0 && rows.every((row) => /^- AtelierTests\/\w+(Service|Model)Tests\.swift /.test(row))
 }
 
-const card = { seat: 'brief_writer', model: 'claude-opus-5-5', effort: 'high', tools: ['Read', 'Glob', 'Grep', 'Bash(cf look:*)'], write_paths: [] }
+const card = { seat: 'brief_writer', model: 'claude-opus-5-6', effort: 'high', tools: ['Read', 'Glob', 'Grep', 'Bash(cf look:*)'], write_paths: [] }
 
 test('D4: the manifest holds cf look, and no write path', () => {
   const manifest = Seat.parse(seat(root, 'brief_writer').manifest)

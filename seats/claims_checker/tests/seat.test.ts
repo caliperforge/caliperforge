@@ -7,7 +7,7 @@ const root = join(import.meta.dirname, '../../..')
 
 test('D5: the manifest holds Read and no write tool or path', () => {
   const card = seat(root, 'claims_checker').manifest
-  expect(card).toEqual({ seat: 'claims_checker', model: 'claude-opus-5-5', effort: 'high', tools: ['Read'], write_paths: [] })
+  expect(card).toEqual({ seat: 'claims_checker', model: 'claude-opus-5-6', effort: 'high', tools: ['Read'], write_paths: [] })
   expect(card.tools.filter((t) => WRITERS.has(bare(t)))).toEqual([])
 })
 

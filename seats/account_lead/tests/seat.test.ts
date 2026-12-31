@@ -18,7 +18,7 @@ function copied(): string {
 test('D1: the manifest is read-only with gh api and cf look', () => {
   expect(seat(root, 'account_lead').manifest).toEqual({
     seat: 'account_lead',
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6',
     effort: 'medium',
     tools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch', 'Bash(gh api:*)', 'Bash(cf look:*)'],
     write_paths: [],

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { CARRY, FORK, git, maybe, planDir, put, tried, type Checkout } from './workspace.ts'
 
 /** A split parent's builder diff, which its first part that is not a measure part is cut with. */
@@ -13,7 +13,7 @@ export function cut(root: string, plan: number, dir: string, branch: string, hea
 }
 
 /**
- * Only never-initialised submodules (`-`) the plan's `issue.md` or `rulings.md` names, or whose `.gitmodules` url is a caliperforge repo on github, first level, shallow: a plain update moves a builder's pinned submodule back to the index's commit.
+ * Only never-initialised submodules (`-`) the plan's `issue.md` or `rulings.md` names, or whose `.gitmodules` url is a caliperforge repo on github, or any on a checkout whose upstream is a caliperforge repo, first level, shallow: a plain update moves a builder's pinned submodule back to the index's commit.
  * `status` fails on a gitlink with no `.gitmodules` url, which no update could fetch either.
  */
 export function fill(dir: string): void {
@@ -24,7 +24,9 @@ export function fill(dir: string): void {
     const path = /^\s*path\s*=\s*(.+?)\s*$/m.exec(block)?.[1]
     return path !== undefined && /^\s*url\s*=\s*(.+?)\s*$/m.exec(block)?.[1]?.startsWith(`https://github.com/${FORK}/`) === true ? [path] : []
   }))
-  for (const path of empty.map((line) => line.slice(line.indexOf(' ') + 1)).filter((path) => named.has(path) || ours.has(path))) {
+  const upstream = empty.length === 0 ? undefined : tried(dir, ['config', 'remote.upstream.url'])?.trim()
+  const own = upstream !== undefined && basename(dirname(upstream)) === FORK
+  for (const path of empty.map((line) => line.slice(line.indexOf(' ') + 1)).filter((path) => own || named.has(path) || ours.has(path))) {
     try {
       git(dir, ['submodule', 'update', '--init', '--depth', '1', '--', path])
     } catch (error) {

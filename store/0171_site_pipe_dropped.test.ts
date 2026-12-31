@@ -39,7 +39,7 @@ const SETTINGS = "SELECT * FROM settings WHERE key <> 'comms.site_dir' ORDER BY 
 it('0171 moves site plans onto a new internal pipe, once', () => {
   const db = seeded()
   const [plans, settings, kept] = [all(db, 'SELECT * FROM plans ORDER BY id'), all(db, SETTINGS), pipes(db).filter((p) => p.name !== 'site')]
-  expect(migrate(db, schema)).toEqual(['0171_site_pipe_dropped.sql'])
+  expect(migrate(db, schema)).toEqual(['0171_site_pipe_dropped.sql', '0172_prices_opus_56.sql'])
   const internal = pipeNamed(db, 'internal')
   expect(internal).toMatchObject({ enabled: 0, window_start: '07:00', window_end: '22:00', max_concurrent: 1 })
   expect(pipes(db)).toEqual([...kept, internal])

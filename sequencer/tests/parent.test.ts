@@ -61,6 +61,27 @@ test('an unresolvable submodule our org hosts throws its path', () => {
   expect(() => { fill(src) }).toThrow(/submodule lib\/a does not fetch/)
 })
 
+test('our own repo fetches every empty submodule, first level', () => {
+  const src = planned({})
+  git(src, ['config', 'remote.upstream.url', 'https://github.com/caliperforge/keychain-diff.git'])
+  fill(src)
+  expect(status(src)).toEqual(['fetched lib/a', 'empty lib/a/inner', 'fetched lib/b'])
+})
+
+test("a stranger's upstream fetches no unnamed submodule", () => {
+  const src = planned({})
+  git(src, ['config', 'remote.upstream.url', 'https://github.com/acme/kit.git'])
+  fill(src)
+  expect(status(src)).toEqual(['empty lib/a', 'empty lib/b'])
+})
+
+test('an unresolvable submodule on our own repo throws its path', () => {
+  const src = planned({})
+  git(src, ['config', 'remote.upstream.url', 'https://github.com/caliperforge/keychain-diff.git'])
+  git(src, ['config', '-f', '.gitmodules', 'submodule.lib/b.url', join(src, 'missing')])
+  expect(() => { fill(src) }).toThrow(/submodule lib\/b does not fetch/)
+})
+
 test('a path issue.md names is fetched alone, first level', () => {
   const src = planned({ 'issue.md': 'Read `lib/a`.\n' })
   fill(src)

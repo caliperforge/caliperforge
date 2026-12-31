@@ -225,7 +225,7 @@ test('D1 D2 D3 D6 a dead lap\'s transcript is kept and charged', async () => {
     input_tokens: 1110, cache_read_tokens: 11000, output_tokens: 70, cache_write_tokens: 1000, cache_write_1h_tokens: 400 })
   expect(runOf(w.db, rows[0]?.id ?? 0).cost_computed_usd).toBeCloseTo(0.01555, 8)
   expect(runOf(w.db, rows[0]?.id ?? 0).seconds).toBeGreaterThanOrEqual(59)
-  expect(JSON.parse(readFileSync(note, 'utf8'))).toEqual({ seat: 'brief_writer', model: 'claude-opus-5-5', effort: 'high' })
+  expect(JSON.parse(readFileSync(note, 'utf8'))).toEqual({ seat: 'brief_writer', model: 'claude-opus-5-6', effort: 'high' })
 })
 
 test('D4 a dead lap\'s transcript with no packet is kept uncharged', async () => {

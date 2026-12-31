@@ -9,6 +9,7 @@ import { languageSeat } from '../../../runner/tests/language-seat.ts'
 languageSeat({
   seat: 'rust_specialist',
   language: 'rust',
+  model: 'claude-opus-5-6',
   commands: ['Bash(cargo test:*)', 'Bash(cargo check:*)', 'Bash(cargo build:*)', 'Bash(cargo clippy:*)', 'Bash(cargo fmt:*)', 'Bash(cargo +nightly fmt:*)',
     'Bash(cargo run --manifest-path prototypes/:*)', 'Bash(git submodule add:*)'],
   allowed: ['cargo test -p surfpool-core', 'cargo +nightly fmt --all -- --check', 'cargo fmt --manifest-path rust/Cargo.toml --all -- --check', 'cargo clippy -p surfpool-core --all-targets'],

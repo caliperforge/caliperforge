@@ -19,6 +19,7 @@ const root = join(import.meta.dirname, '../../..')
 languageSeat({
   seat: 'web_specialist',
   language: 'web',
+  model: 'claude-opus-5-6',
   commands: ['Bash(node --check:*)', 'Bash(node --test:*)', 'Bash(git log:*)', 'Bash(git submodule add:*)', 'Bash(gh api:*)'],
   allowed: ['node --check public/app.js', 'node --test public/app.test.mjs', 'git log --numstat main', 'gh api repos/x/y/actions/runs'],
   listed: 'public/app.js',

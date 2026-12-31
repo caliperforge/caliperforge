@@ -9,6 +9,7 @@ const root = join(import.meta.dirname, '../../..')
 languageSeat({
   seat: 'ruby_specialist',
   language: 'ruby',
+  model: 'claude-opus-5-5',
   commands: ['Bash(just:*)', 'Bash(bundle install:*)', 'Bash(bundle exec:*)', 'Bash(git submodule add:*)'],
   allowed: ['just --justfile ruby/Justfile test', 'just --justfile ruby/Justfile lint', 'bundle exec standardrb', 'bundle install'],
   listed: 'ruby/lib/pay_kit/config.rb',

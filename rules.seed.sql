@@ -167,7 +167,7 @@ VALUES
   ('solana_specialist', 'card', 'rules/roster/solana_specialist.yaml', '661972252d37b4442d790920ec85a3f1667e5f11974f7ff8d8d100575d3820ea', '2026-09-27'),
   ('solidity_specialist', 'card', 'rules/roster/solidity_specialist.yaml', '6d9cab3b1e9d39c93a74cb7c866df60c80b0b5ab74f4aa90c434ede9630eca50', '2026-09-27'),
   ('swift_specialist', 'card', 'rules/roster/swift_specialist.yaml', 'a176abc753dba186f8f3ece39f01312ac566b19beffc390db86e821d99493609', '2026-09-23'),
-  ('text_review', 'card', 'rules/roster/text_review.yaml', '1fdabb7364e8a38ff71a59296d2d893746bc8b2cd3d79c969fc3e13dcb64c611', '2026-09-27'),
+  ('text_review', 'card', 'rules/roster/text_review.yaml', 'a4f3a22fe87c1428306258d687d72afa5ca8e89cd08755dafbef4bef2fe91e84', '2026-09-27'),
   ('typescript_specialist', 'card', 'rules/roster/typescript_specialist.yaml', 'cff3630edb2dde92754868b6a6b7cf34dd8f7106eeaad6ae4386aef4111b7f56', '2026-09-17'),
   ('web_specialist', 'card', 'rules/roster/web_specialist.yaml', '0459277acca3a970c42325238c028d8e45f97566660ebdd2deff416c01095666', '2026-10-04'),
-  ('writer', 'card', 'rules/roster/writer.yaml', '3296261439073faf44d291efe74b0f2964e936137b65edd64fda7126eb156008', '2026-09-27');
+  ('writer', 'card', 'rules/roster/writer.yaml', '7a7b5343c3ba93da860ef26b688ffe0bc1f219b0527d772d0de51e0a85fce6de', '2026-09-27');

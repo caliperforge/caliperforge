@@ -296,7 +296,7 @@ async function sentBack(note: string, edit: (w: World) => void = () => undefined
 test('D1 D3 D4 an identifiers refusal repairs the hand-back alone', async () => {
   const { w, seen, before } = await sentBack(IDENTIFIERS)
   expect(seen).toHaveLength(1)
-  expect(seen[0]).toMatchObject({ tools: [], effort: 'low', model: seat(w.root, 'typescript_specialist').manifest.model })
+  expect(seen[0]).toMatchObject({ tools: [], effort: 'low', model: seat(w.root, 'outside_specialist').manifest.model })
   expect(seen[0]?.refuse('src/hello.ts')).not.toBeNull()
   expect(seen[0]?.refuse(join(planDir(w.root, 1), 'step-2.handback.md'))).toBeNull()
   expect(newestMode(w.db)).toBe('handback')

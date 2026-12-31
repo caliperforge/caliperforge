@@ -52,6 +52,15 @@ test('D2 run 3367 with 10000 of its writes at 5 minutes', () => {
   expect(computed(id)).toBeCloseTo(0.2165278, 7)
 })
 
+test('Opus 5.6 runs price at 1-hour writes from 2026-01-01', () => {
+  const { db, log, computed } = setup()
+  const id = log({ input: 35266, write: 20089, write_1h: 20089, cache: 2139, output: 1234 }, 'claude-opus-5-6')
+  expect(computed(id)).toBeCloseTo(0.2465278, 7)
+  db.prepare("UPDATE runs SET at = '2025-12-31 00:00:00', cost_computed_usd = NULL WHERE id = ?").run(id)
+  repriced(db)
+  expect(computed(id)).toBeNull()
+})
+
 test('D3 a negative 1-hour count or price fails its CHECK', () => {
   const { db, log } = setup()
   expect(() => log({ ...usage, write_1h: -1 })).toThrow(/CHECK constraint failed: cache_write_1h_tokens/)

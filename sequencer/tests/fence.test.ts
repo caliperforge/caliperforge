@@ -229,12 +229,40 @@ test('D3 only an unlisted failing test on a changed path returns', () => {
   expect(broken(src, [], ['store/y.ts'], ['store/x.ts'])).toBeNull()
 })
 
+const NOTED = `## Deleted
+
+- rules/registry/140-director_coo_hand_step.yaml
+
+I removed the \`director_coo_hand_step\` row (formerly line 55) from \`rules.seed.sql\`. I also removed the 6-line block from \`sequencer/tests/fixtures/registry.yaml\` and the name from the \`fresh\` list in \`sequencer/tests/drift-check.test.ts\`. Every other row, hash and date is unchanged. I left \`sequencer/director.ts\` and \`rules/registry/73-director_to_fixer.yaml\` alone.
+
+What I ran:
+- **\`npm run typecheck\`, \`npm run lint\`:** both clean.
+- **\`npm run tight\`:** "3 file(s) and the description are Tight".
+- **\`npm run test -- checks/ratchet.test.ts\`:** 17 passed.
+- **\`npm run test -- sequencer/tests/drift-check.test.ts sequencer/tests/registry.test.ts\`:** 3 failed, 54 passed. These are the three tests above, all caused by the file not yet being deleted.
+
+What I did not check:
+- These tests going green once the file is gone. I have no shell to delete it, so step 3 shows that.
+- The digest \`check\` (D4). There is no npm script for it here, so I didn't run it.
+\`\`\`
+---
+summary: x
+done:
+  - id: D1
+    status: done
+---
+\`\`\`
+`
+
 test('a `+` path reads, a pathless row is unread, blanks skipped', () => {
   const plus = 'Atelier/Services/Dashboard/DashboardSource+Spend.swift'
   expect(deletions(`## Deleted\n\n- ${plus}\n`)).toEqual({ paths: [plus], unread: [] })
   expect(deletions('## Deleted\n\n- fuzz_bench.egg-info/PKG-INFO\n')).toEqual({ paths: ['fuzz_bench.egg-info/PKG-INFO'], unread: [] })
   expect(deletions('## Deleted\n\n- src/a.ts — why\n\n- the old spend file\n\n---\ndone:\n---\n'))
-    .toEqual({ paths: ['src/a.ts'], unread: ['- the old spend file'] })
+    .toEqual({ paths: ['src/a.ts'], unread: [] })
+  expect(deletions('## Deleted\n\n- src/a.ts\n\nWhat I ran:\n- **`npm run lint`:** clean.\n- 3 failed, 54 passed.\n'))
+    .toEqual({ paths: ['src/a.ts'], unread: [] })
+  expect(deletions(NOTED)).toEqual({ paths: ['rules/registry/140-director_coo_hand_step.yaml'], unread: [] })
   expect(deletions('## Deleted\n- src/a.ts\n\n```\n---\nsummary: x\n---\n```\n'))
     .toEqual({ paths: ['src/a.ts'], unread: [] })
   expect(deletions('## Deleted\n\n- a/b.rs\n\nThe test now checks the edge.\nIt also covers the empty case.\n'))

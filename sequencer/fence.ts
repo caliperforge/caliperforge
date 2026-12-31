@@ -74,13 +74,13 @@ const GONE = /^\s*[-*]\s*`?([A-Za-z0-9_+./-]+(?:\.[A-Za-z0-9]+|\/[A-Za-z0-9_+-]+
 /**
  * The paths a build says to remove. A builder holds Read, Write, Edit, Glob and Grep and no
  * shell, so a build that should drop a file can only empty it; it names the paths here instead and
- * the kernel does the removing. Named twice is named once. A `-` or `*` row before the closing fence
- * that names no path is unread; a prose line, a ``` code-fence line wrapping the list or the done block, or a
- * `- removed:` line the test-weakened rail reads, is not a row.
+ * the kernel does the removing. Named twice is named once. Once a `-` or `*` row before the closing fence names a path, every
+ * other row is a note; until then each is unread but a `- removed:` line the test-weakened rail reads. A ``` code-fence line wrapping the list or the done block is not a row.
  */
 export function deletions(handback: string): { paths: string[]; unread: string[] } {
-  const rows = rowsUnder(handback, '## Deleted').filter((l) => /^[-*]/.test(l) && retired(l) === '')
-  return { paths: [...new Set(rows.flatMap((l) => GONE.exec(l)?.[1] ?? []))], unread: rows.filter((l) => !GONE.test(l)) }
+  const rows = rowsUnder(handback, '## Deleted').filter((l) => /^[-*]/.test(l))
+  const paths = [...new Set(rows.flatMap((l) => GONE.exec(l)?.[1] ?? []))]
+  return { paths, unread: paths.length > 0 ? [] : rows.filter((l) => retired(l) === '') }
 }
 
 export const rowsUnder = (handback: string, heading: string): string[] =>

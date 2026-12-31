@@ -1771,7 +1771,7 @@ const deleted = async ({ from, id, paths, before }: Deletion, ticked: boolean, c
 const REFUSED: (Deletion & { span: string; note?: string; stays?: string })[] = [
   { from: BRIEFED, id: 1, paths: ['src/elsewhere.ts'], span: 'src/elsewhere.ts', note: 'outside the fence', stays: 'src/elsewhere.ts',
     before: (src) => { writeFileSync(join(src, 'src/elsewhere.ts'), 'export const elsewhere = 1\n') } },
-  { from: BRIEFED, id: 1, paths: ['src/hello.ts', 'the old spend file'], span: '- the old spend file', note: 'names no path', stays: 'src/hello.ts' },
+  { from: BRIEFED, id: 1, paths: ['the old spend file'], span: '- the old spend file', note: 'names no path', stays: 'src/hello.ts' },
   { from: MINE_BUILDING, id: MINE, paths: ['../issue.md'], span: '../issue.md', stays: '../issue.md' },
   { from: MINE_BUILDING, id: MINE, paths: ['.git/objects/pack/x.pack'], span: '.git/objects/pack/x.pack', note: 'is under .git',
     stays: '.git/objects/pack/x.pack', before: pack },
@@ -1797,7 +1797,7 @@ const PASSED: (Deletion & { gone: string; diff?: { has?: string; lacks?: string 
   { from: MINE_BUILDING, id: MINE, paths: ['src/a+b.ts'], gone: 'src/a+b.ts', diff: { lacks: 'export const ab = 1' },
     before: (src) => { writeFileSync(join(src, 'src/a+b.ts'), 'export const ab = 1\n') } },
   { from: BRIEFED, id: 1, paths: ['uv.lock'], gone: 'uv.lock', before: (src) => { writeFileSync(join(src, 'uv.lock'), 'version = 1\n') } },
-  { from: MINE_BUILDING, id: MINE, paths: ['src/hello.ts'], gone: 'src/hello.ts', diff: { has: 'deleted file' } },
+  { from: MINE_BUILDING, id: MINE, paths: ['src/hello.ts', 'the old spend file'], gone: 'src/hello.ts', diff: { has: 'deleted file' } },
   { from: MINE_BUILDING, id: MINE, paths: ['src/hello.ts'], gone: 'src/hello.ts', diff: { has: 'deleted file' },
     before: (src) => { rmSync(join(src, 'src/hello.ts'), { force: true }) } },
   { from: MINE_BUILDING, id: MINE, paths: ['src/twice.ts', 'src/twice.ts'], gone: 'src/twice.ts',

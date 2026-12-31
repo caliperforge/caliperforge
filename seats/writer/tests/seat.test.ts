@@ -11,7 +11,7 @@ const examples = (mode: string): string[] => modeFile(mode).split(/### Example \
 
 test('D1: the manifest holds Read and no write tool or path', () => {
   const card = Seat.parse(seat(root, 'writer').manifest)
-  expect(card).toEqual({ seat: 'writer', model: 'claude-opus-5-5', effort: 'medium', tools: ['Read'], write_paths: [] })
+  expect(card).toEqual({ seat: 'writer', model: 'claude-opus-5-6', effort: 'medium', tools: ['Read'], write_paths: [] })
   expect(card.tools.filter((t) => WRITERS.has(bare(t)))).toEqual([])
 })
 

@@ -13,7 +13,7 @@ const reply = (name: string): string => readFileSync(join(import.meta.dirname, n
 
 test('D1: the manifest holds Read and no write tool or path', () => {
   const card = seat(root, 'text_review').manifest
-  expect(card).toEqual({ seat: 'text_review', model: 'claude-opus-5-5', effort: 'high', tools: ['Read'], write_paths: [] })
+  expect(card).toEqual({ seat: 'text_review', model: 'claude-opus-5-6', effort: 'high', tools: ['Read'], write_paths: [] })
   expect(card.tools.filter((t) => WRITERS.has(bare(t)))).toEqual([])
 })
 

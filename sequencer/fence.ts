@@ -74,7 +74,7 @@ const GONE = /^\s*[-*]\s*`?([A-Za-z0-9_+./-]+(?:\.[A-Za-z0-9]+|\/[A-Za-z0-9_+-]+
 /**
  * The paths a build says to remove. A builder holds Read, Write, Edit, Glob and Grep and no
  * shell, so a build that should drop a file can only empty it; it names the paths here instead and
- * the kernel does the removing. Named twice is named once. Once a `-` or `*` row before the closing fence names a path, every
+ * the kernel does the removing. Named twice is named once. Once a `-` or `*` row before the next heading or the closing fence names a path, every
  * other row is a note; until then each is unread but a `- removed:` line the test-weakened rail reads. A ``` code-fence line wrapping the list or the done block is not a row.
  */
 export function deletions(handback: string): { paths: string[]; unread: string[] } {
@@ -84,7 +84,7 @@ export function deletions(handback: string): { paths: string[]; unread: string[]
 }
 
 export const rowsUnder = (handback: string, heading: string): string[] =>
-  (section(handback, heading).split(/^---$/m)[0] ?? '').split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('```'))
+  (section(handback, heading).split(/^(?:---|#{1,6}\s.*)$/m)[0] ?? '').split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('```'))
 
 /** A migration a diff creates: `--- /dev/null` over `+++ b/schema/NNNN_*.sql`. */
 const MADE = /^--- \/dev\/null\n\+\+\+ b\/(schema\/(\d{4})_[^\n/]*\.sql)$/gm

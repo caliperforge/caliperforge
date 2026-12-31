@@ -274,6 +274,11 @@ test('a `+` path reads, a pathless row is unread, blanks skipped', () => {
   expect(deletions('## Deleted\n\n- removed: x | file: a/b.test.ts | why: replaced by \'y\'\n')).toEqual({ paths: [], unread: [] })
   expect(deletions('## Deleted\n\n- removed: x | file: a/b.test.ts\n'))
     .toEqual({ paths: [], unread: ['- removed: x | file: a/b.test.ts'] })
+  expect(deletions('## Deleted\n\n- a/b.rs\n\n## Checks I ran\n- npm run lint: clean\n')).toEqual({ paths: ['a/b.rs'], unread: [] })
+  expect(deletions('## Deleted\n\n- a/b.rs\n\n### Checks I ran\n- src/c.ts\n- npm run lint: clean\n'))
+    .toEqual({ paths: ['a/b.rs'], unread: [] })
+  expect(deletions('## Deleted\n\n- the old spend file\n\n### What I couldn\'t run\n- the browser check\n'))
+    .toEqual({ paths: [], unread: ['- the old spend file'] })
 })
 
 test('a code-fence line is not a row; a prose row is still unread', () => {
@@ -286,6 +291,8 @@ test('a mode row reads; another mode or prose is unread', () => {
   expect(modes('## Modes\n\n```\n- 100755 scripts/build\n- 100644 `src/a.ts`\n```\n\n---\ndone:\n---\n'))
     .toEqual({ rows: [['100755', 'scripts/build'], ['100644', 'src/a.ts']], unread: [] })
   expect(modes('## Modes\n\n- 100777 src/a.ts\n- make it executable\n')).toEqual({ rows: [], unread: ['- 100777 src/a.ts', '- make it executable'] })
+  expect(modes('## Modes\n\n- 100755 scripts/build\n\n### Checks I ran\n- npm run lint: clean\n'))
+    .toEqual({ rows: [['100755', 'scripts/build']], unread: [] })
   expect(modes('built\n')).toEqual({ rows: [], unread: [] })
 })
 

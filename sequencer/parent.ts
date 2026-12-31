@@ -24,7 +24,7 @@ export function fill(dir: string): void {
     const path = /^\s*path\s*=\s*(.+?)\s*$/m.exec(block)?.[1]
     return path !== undefined && /^\s*url\s*=\s*(.+?)\s*$/m.exec(block)?.[1]?.startsWith(`https://github.com/${FORK}/`) === true ? [path] : []
   }))
-  const upstream = tried(dir, ['config', 'remote.upstream.url'])?.trim()
+  const upstream = empty.length === 0 ? undefined : tried(dir, ['config', 'remote.upstream.url'])?.trim()
   const own = upstream !== undefined && basename(dirname(upstream)) === FORK
   for (const path of empty.map((line) => line.slice(line.indexOf(' ') + 1)).filter((path) => own || named.has(path) || ours.has(path))) {
     try {

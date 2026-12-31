@@ -319,7 +319,7 @@ test('the packet carries Tight, the seat prompt and the issue', () => {
   const p = packet(seat(root, 'typescript_specialist').manifest, 'SEAT', 'TIGHT', 'ISSUE', cwd, TRANSCRIPT)
   expect(p.prompt.indexOf('TIGHT')).toBeLessThan(p.prompt.indexOf('SEAT'))
   expect(p.prompt.indexOf('SEAT')).toBeLessThan(p.prompt.indexOf('ISSUE'))
-  expect(p.model).toBe('claude-opus-5-5')
+  expect(p.model).toBe('claude-opus-5-6')
 })
 
 test('the rules loader hashes roster, rails and Tight into rules', () => {
@@ -436,7 +436,7 @@ test('one fired step writes one runs row with the rule hash sent', async () => {
   const { id } = await fire(db, root, 'typescript_specialist', cwd, 'ISSUE', stub)
   expect(runOf(db, id)).toMatchObject({
     step: 2, seat: 'typescript_specialist', rule_hash: seat(root, 'typescript_specialist').hash,
-    provider: 'claude-agent-sdk', model: 'claude-opus-5-5', effort: 'high',
+    provider: 'claude-agent-sdk', model: 'claude-opus-5-6', effort: 'high',
     input_tokens: 11, cache_read_tokens: 22, output_tokens: 33, seconds: 1.5, exit: 0, cost_usd: null,
   })
 })

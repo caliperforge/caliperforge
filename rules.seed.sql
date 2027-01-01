@@ -131,7 +131,7 @@ VALUES
   ('rules/registry/96-open_findings_at_signoff.yaml', 'card', 'rules/registry/96-open_findings_at_signoff.yaml', 'aca1cdc12734245d9e7f6967de7d78c12c125f2d925b5e06455c11ddec89b992', '2026-11-11'),
   ('rules/registry/96-throttle_no_stuck.yaml', 'card', 'rules/registry/96-throttle_no_stuck.yaml', 'a1f1e9936414429209ba0f53b2bad50d4b3fd37cb90ea8ccdeb4e1f13c76d0de', '2026-11-12'),
   ('rules/registry/97-director_silent_run.yaml', 'card', 'rules/registry/97-director_silent_run.yaml', 'e9a273c07ec0924985bf4f1d0bc06c4b3d6c0a2d08598b7ea6f02c35f8f650cd', '2026-11-12'),
-  ('rules/registry/98-director_repark_held.yaml', 'card', 'rules/registry/98-director_repark_held.yaml', 'e0224c1d0a568f6b71be9274bb3f39c2aef1764690f53cfbc5f8ffff01536678', '2026-11-12'),
+  ('rules/registry/98-director_repark_held.yaml', 'card', 'rules/registry/98-director_repark_held.yaml', '5f2571382c70f88b9d1f24682bdf915f51bb797cb8f002486c2a3f61a2dc3143', '2026-11-12'),
   ('rules/registry/99-plan_add_landed.yaml', 'card', 'rules/registry/99-plan_add_landed.yaml', '740501c31ae2f3c6c8a8e9b8cfe1b0d256d75ed06d8eb1a567cb99ba41a73c6b', '2026-11-14'),
   ('rules/repo-classes.yaml', 'card', 'rules/repo-classes.yaml', 'deaf34870d419639a3eda3e17120eb257ee7b8549ed429bf431c1e6f623a29cb', '2026-10-16'),
   ('rules/hardware.yaml', 'card', 'rules/hardware.yaml', 'bee455a7b793606cb8f6bcff18d38296d34079eb73d666d44572f10dde561b21', '2026-11-09'),

@@ -43,10 +43,13 @@ export function openJobs(db: Db, plan: number): { id: number; state: string; ste
 }
 
 export function unmoved(db: Db, now: Date): { id: number; waits_on: number | null; moved: string }[] {
-  return db.prepare(`SELECT id, waits_on, strftime('%Y-%m-%dT%H:%M:%fZ', moved) AS moved
+  return db.prepare(`WITH RECURSIVE reach(start, plan) AS (SELECT id, id FROM plans WHERE waits_on IS NOT NULL
+      UNION SELECT r.start, p.waits_on FROM reach r JOIN plans p ON p.id = r.plan WHERE p.state = 'blocked_on_ceo' AND p.waits_on IS NOT NULL)
+    SELECT id, waits_on, strftime('%Y-%m-%dT%H:%M:%fZ', moved) AS moved
     FROM (SELECT *, coalesce((SELECT max(at) FROM events WHERE plan = plans.id), queued_at) AS moved FROM plans)
     WHERE state = 'blocked_on_ceo' AND held_by IS NOT 'ceo' AND (waits_on IS NOT NULL
-      OR (held_by = 'coo' AND (julianday(held_until) <= julianday(@at) OR (held_until IS NULL AND julianday(moved) < julianday(@at, '-1 day')))))
+      AND id NOT IN (SELECT r.start FROM reach r JOIN plans p ON p.id = r.plan WHERE julianday(p.held_until) > julianday(@at))
+      OR (held_by = 'coo' AND (julianday(held_until) <= julianday(@at) OR (held_until IS NULL AND waits_on IS NULL AND julianday(moved) < julianday(@at, '-1 day')))))
     ORDER BY id`).all({ at: now.toISOString() }) as { id: number; waits_on: number | null; moved: string }[]
 }
 

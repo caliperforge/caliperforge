@@ -1778,6 +1778,34 @@ async function ceoHeld() {
   expect(sweeps(db)[0]?.message).toBe(RING(9, 8))
 }
 
+async function sweptWith(park: (db: Db, home: string) => void): Promise<number[]> {
+  const { db, home } = ringed(null)
+  park(db, home)
+  const fired: number[] = []
+  await sweep(db, home, sweptBy(REPLY.rule ?? '', fired), now, () => undefined, wire())
+  return [...new Set(fired)]
+}
+
+async function datedChain() {
+  const until = (h: number) => sweptWith((db, home) => {
+    hold(db, home, 9, 'waits on plan 10', hoursOn(-7), 10)
+    hold(db, home, 10, 'held to a date', hoursOn(-7), null, hoursOn(h))
+  })
+  expect(await until(24)).toEqual([7])
+  expect(await until(0)).toEqual([7, 8, 9, 10])
+  expect(await until(-1)).toEqual([7, 8, 9, 10])
+  expect(await sweptWith((db, home) => { hold(db, home, 9, 'waits on plan 11', hoursOn(-7), 11, hoursOn(24)) })).toEqual([7])
+}
+
+async function undatedWait() {
+  const on11 = (state: string) => sweptWith((db, home) => {
+    hold(db, home, 9, 'waits on plan 11', hoursOn(-7), 11)
+    db.exec(`UPDATE plans SET state = '${state}' WHERE id = 11`)
+  })
+  expect(await on11('blocked_on_ceo')).toEqual([7, 8, 9, 11])
+  expect(await on11('running')).toEqual([7, 8, 9])
+}
+
 const daysAgo = (days: number) => hoursOn(-24 * days).toISOString()
 const accepted = (days: number) => ({ event: 'labeled', created_at: daysAgo(days), label: { name: 'accepted' } })
 
@@ -1838,6 +1866,8 @@ describe('sweep', () => {
   test('return on a parked ring member unparks it', ringReturned)
   test('an unchanged item is offered once a day, hourly at most', onceADay)
   test('a plan held by the ceo is never swept', ceoHeld)
+  test('a wait on a dated hold is swept once the date passes', datedChain)
+  test('a wait on an undated hold or a running plan is swept', undatedWait)
   test('a target accepted after its refusal is lifted, not approved', liftedNotApproved)
   test('an unapplied lift is proposed once a day', liftProposed)
 })

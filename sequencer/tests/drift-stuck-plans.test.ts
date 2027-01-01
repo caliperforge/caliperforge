@@ -136,9 +136,13 @@ test('throttleNoStuckSeen', () => {
 
 test('directorReparkHeldSeen', () => {
   const entry = REGISTRY.filter((e) => e.name === 'director_repark_held')
-  const seen = (until: string | null, ats: string[]): Drifted[] => {
+  const sql = (until: string | null): string => until === null ? 'NULL' : `'${until}'`
+  const seen = (until: string | null, ats: string[], awaited?: string | null): Drifted[] => {
     const d = db()
-    d.exec(`UPDATE plans SET state = 'blocked_on_ceo', held_until = ${until === null ? 'NULL' : `'${until}'`} WHERE id = 1`)
+    d.exec(`UPDATE plans SET state = 'blocked_on_ceo', held_until = ${sql(until)} WHERE id = 1`)
+    if (awaited !== undefined) d.exec(`INSERT INTO plans (pipe_id, template, state, queued_at, lane, seat, origin, step, priority, held_until)
+      SELECT pipe_id, template, state, queued_at, lane, seat, 'https://github.com/a/b/issues/2', step, priority, ${sql(awaited)} FROM plans WHERE id = 1;
+      UPDATE plans SET waits_on = 2 WHERE id = 1`)
     for (const at of ats) logged(d, { plan: 1, kind: 'director', actor: 'director', outcome: 'pass', message: 'park: x', pointer: null, run: null }, at)
     return drift(d, entry, NOW)
   }
@@ -147,6 +151,10 @@ test('directorReparkHeldSeen', () => {
   expect(seen(later, ['2026-10-03 09:00:00'])).toEqual([])
   expect(seen(later, ['2026-10-03 06:00:00', '2026-10-03 09:00:00'])).toEqual([])
   expect(seen(null, ['2026-10-03 08:00:00', '2026-10-03 09:00:00'])).toEqual([])
+  expect(seen(null, ['2026-10-03 03:00:00', '2026-10-03 09:00:00'], later)).toMatchObject([{ name: 'director_repark_held', state: 'seen' }])
+  expect(seen(null, ['2026-10-03 03:00:00', '2026-10-03 09:00:00'], null)).toEqual([])
+  expect(seen(null, ['2026-10-03 09:00:00'], later)).toEqual([])
+  expect(seen(null, ['2026-10-02 08:00:00', '2026-10-03 09:00:00'], later)).toEqual([])
 })
 
 test('stuckRestarts', () => {

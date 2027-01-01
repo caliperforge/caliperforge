@@ -23,7 +23,7 @@ function limited(tools: string[]): void {
 
 test('D1: the manifest loads past its digests', () => {
   expect(seat(root, 'house_generator').manifest).toEqual({
-    seat: 'house_generator', model: 'claude-opus-5-5', effort: 'high', tools: TOOLS, write_paths: ['test/fizz'],
+    seat: 'house_generator', model: 'claude-opus-5-6', effort: 'high', tools: TOOLS, write_paths: ['test/fizz'],
   })
 })
 

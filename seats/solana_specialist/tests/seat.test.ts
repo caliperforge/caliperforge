@@ -8,7 +8,7 @@ import { Seat, rules, seat } from '../../../runner/rules.ts'
 
 const root = join(import.meta.dirname, '../../..')
 
-const card = { seat: 'solana_specialist', model: 'claude-opus-5-5', effort: 'high', tools: ['Read', 'Glob', 'Grep'], write_paths: [] }
+const card = { seat: 'solana_specialist', model: 'claude-opus-5-6', effort: 'high', tools: ['Read', 'Glob', 'Grep'], write_paths: [] }
 
 test('D1: the manifest holds Read, Glob and Grep, no write path', () => {
   expect(seat(root, 'solana_specialist').manifest).toEqual(card)
